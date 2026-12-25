@@ -20,7 +20,7 @@ const fits=(x,kit)=>!angles(kit).length||canDo(x,kit)||!canDo(x,anyAngle(kit));
 /* ---------- storage ----------
    Everything lives in this phone's localStorage. The web address is shared with another app,
    so every key starts with PRE and nothing here may ever call localStorage.clear(). */
-const PRE='workoutlog.',LISTS=['exercises','collections','prefs','workouts','favourites','me'];
+const PRE='workoutlog.',LISTS=['exercises','collections','prefs','workouts','favourites','me','weights'];
 const isObj=o=>!!o&&typeof o==='object'&&!Array.isArray(o);
 let db,LAST,GROUPS,saveFailed=false;
 const read=k=>{try{const o=JSON.parse(localStorage.getItem(PRE+k));return isObj(o)?o:{}}catch{return{}}};
@@ -285,16 +285,16 @@ function home(){
       return `<div class="box ask" role="group" aria-label="${n}, choose ${w?'weight':'reps'}"><b class="nm">${n}</b>${o.map((k,i)=>`<button class="o ${k===cur&&!v.none?'same':''}" data-a="${w?'log':'reps'}" data-id="${esc(e)}" data-n="${k}" id="op${i}">${w?(k?k+' '+unit():'No weight'):plural(k,'rep')}</button>`).join('')}<footer><button data-a="${w?'pick':'unpick'}" data-id="${esc(e)}" id="bk"><span aria-hidden="true">‹ </span>${w?plural(S.pick.r,'rep'):'Back'}</button>${w&&canGap(e,c)?`<button data-a="gaps" data-id="${esc(e)}" data-p="${esc(c.id)}" id="gp" aria-label="Gaps between weights">Gaps</button>`:''}<button data-a="other" data-id="${esc(e)}" id="ot">Other</button></footer></div>`}
     return `<div class="box${next?' next':''}"><button class="hit" data-a="pick" data-id="${esc(e)}" id="b-${esc(e)}"><span class="art">${pic(picKey(x))}<span class="pips">${'<i></i>'.repeat(Math.min(done.length,8))}${q?'<i class="no"></i>'.repeat(Math.max(0,Math.min(q.sets,8)-done.length)):''}</span>${next?'<span class="tag">Next</span>':full?'<span class="tag did">✓ Done</span>':''}</span><span class="cap"><span class="nm">${n}</span><small>${q&&!full&&q.w?(done.length?`Set ${q.done+1} of ${q.sets}`:plural(q.sets,'set'))+', try '+weightText(q.w,q.u):q&&!done.length?plansets(q):done.length?(q?`${q.done} of ${plural(q.sets,'set')}`:plural(done.length,'set'))+', '+esc(fmt(done.at(-1))):p?'Last '+esc(fmt(p)):'Not logged yet'}</small></span></button>${q?full?'':`<button class="swp once" data-a="swapex" data-id="${esc(e)}" id="sx-${esc(e)}" aria-label="Swap ${n}"><span>Swap</span></button>`:`<button class="fav" data-a="star" data-id="${esc(e)}" id="st-${esc(e)}" aria-pressed="${isFav(e)}" aria-label="Favourite: ${n}">${star(isFav(e))}</button>`}<button class="how" data-a="go" data-v="ex/${esc(e)}" id="h-${esc(e)}" aria-label="How to do ${n}"><span>?</span></button></div>`}).join('')}</div>
  ${pv&&pl.left.length>1?'<div class="pad"><button class="fill wide" data-a="go" data-v="next" id="different">Do a different one next</button></div>':'<div class="pad"><button class="fill wide" data-a="editpart" data-v="place/items" id="change">Change exercises</button></div>'}
-  <button class="today" data-a="go" data-v="workout" id="today"><span>${pl?.total?`<b>${pl.left.length?'Your plan':'Plan done'}</b> ${pl.got} of ${plural(pl.total,'set')}`:`<b>This workout</b> ${mine.length?plural(mine.length,'set'):'No sets yet'}`}</span><span>${restPref()?'':'<span id="rest"></span>'}<span aria-hidden="true"> ›</span></span></button>${restBar()}`}
+  <button class="today" data-a="go" data-v="workout" id="today"><span>${pl?.total?`<b>${pl.left.length?'Your plan':'Plan done'}</b> ${pl.got} of ${plural(pl.total,'set')}`:`<b>This workout</b> ${mine.length?plural(mine.length,'set'):'No sets yet'}`}</span><span><span aria-hidden="true"> ›</span></span></button>${restBar()}`}
 
-// How long to rest is picked before starting, and kept for next time. 0 is no timer.
-const RESTS=[60,90,120,0],restPref=()=>all('prefs').main?.rest??90,restName=n=>n?(n===90?'1½':n/60)+' min':'Off';
+// How long to rest is picked before starting, and kept for next time. 0 is no limit: the bar just counts up, and never turns orange.
+const RESTS=[60,90,120,0],restPref=()=>all('prefs').main?.rest??90,restName=n=>n?(n===90?'1½':n/60)+' min':'Count up';
 const restPick=()=>`<section class="restpick"><h2 id="resth">Rest between sets</h2><div role="group" aria-labelledby="resth">${RESTS.map(n=>`<button data-a="restlen" data-n="${n}" id="rl-${n}" aria-pressed="${restPref()===n}">${restName(n)}</button>`).join('')}</div></section>`;
 // The countdown runs from the last set's own time, so it is still right after the app has been closed. S.rest holds changes to this one rest.
-function resting(){const s=restPref()&&doneNow().at(-1);if(!s)return;const mine=S.rest?.t===s.t?S.rest:{t:s.t,add:0},all=restPref()+mine.add,left=all-(Date.now()-s.t)/1000;return mine.skip||left<-600?null:{s,all,left}}
+function resting(){const s=doneNow().at(-1);if(!s)return;const mine=S.rest?.t===s.t?S.rest:{t:s.t,add:0},all=restPref()+mine.add,left=all-(Date.now()-s.t)/1000;return mine.skip||left<(restPref()?-600:-3600)?null:{s,all,left}}
 const restBar=()=>'<section id="resting" class="resting" aria-label="Rest timer" hidden><div><b id="restleft"></b><span id="restsay" role="status"></span></div><button data-a="restadd" data-n="-15" id="restless" aria-label="15 seconds less">−15</button><button data-a="restadd" data-n="15" id="restmore" aria-label="15 seconds more">+15</button><button data-a="restskip" id="restskip">Skip</button><i id="restline"></i></section>';
-function drawRest(){const el=$('resting');if(!el)return;const r=resting(),over=r&&r.left<=0;el.hidden=!r;document.body.classList.toggle('hasrest',!!r);if(!r)return;el.classList.toggle('over',over);
-  $('restleft').textContent=clock(Math.ceil(Math.abs(r.left)));const say=over?'over. Time for your next set':'rest left';if($('restsay').textContent!==say)$('restsay').textContent=say;$('restless').hidden=$('restmore').hidden=over;$('restskip').textContent=over?'Hide':'Skip';$('restline').style.width=over?'100%':Math.min(100,r.left/r.all*100)+'%'}
+function drawRest(){const el=$('resting');if(!el)return;const r=resting(),free=!restPref(),over=r&&!free&&r.left<=0;el.hidden=!r;document.body.classList.toggle('hasrest',!!r);if(!r)return;el.classList.toggle('over',over);
+  $('restleft').textContent=clock(r.left>0?Math.ceil(r.left):Math.floor(-r.left));const say=free?'resting':over?'over. Time for your next set':'rest left';if($('restsay').textContent!==say)$('restsay').textContent=say;$('restless').hidden=$('restmore').hidden=over||free;$('restskip').textContent=over||free?'Hide':'Skip';$('restline').hidden=free;$('restline').style.width=free?0:over?'100%':Math.min(100,r.left/r.all*100)+'%'}
 
 // The start screen: a card for each place.
 function start(){
@@ -331,7 +331,7 @@ function planList(c){
 function nextPage(g){
   const c=nextChoices(g.left.map(q=>q.ex)),l=doneNow().at(-1),was=l&&g.list.find(q=>q.ex===l.ex&&q.done>=q.sets);
   const row=(id,tag,first)=>{const q=g.left.find(q=>q.ex===id);return `<button class="row once ${first?'rec':'alt'}" data-a="choosenext" data-id="${esc(id)}" id="nx-${esc(id)}"><span class="th">${pic(picKey(ex(id)))}</span><span class="tx">${tag?`<span class="tag${first?'':' did'}">${tag}</span>`:''}<b>${esc(nameOf(id))}</b><small>${q.w?`${plural(q.sets-q.done,'set')}${q.done?' left':''} at ${weightText(q.w,q.u)}`:q.done?plural(q.sets-q.done,'set')+' left':plansets(q)}</small></span></button>`};
-  return `${backBar()}${notice()}<div class="pad ex"><h1>${l?'What’s next?':'Where do you want to start?'}</h1><p class="soft">${was?esc(nameOf(was.ex))+' done.':'If it’s busy, pick another. Nothing drops out of your plan.'}${restPref()?'':' <span id="rest"></span>'}</p><div class="recs">${row(c.first,'Next in your plan',1)}</div>
+  return `${backBar()}${notice()}<div class="pad ex"><h1>${l?'What’s next?':'Where do you want to start?'}</h1><p class="soft">${was?esc(nameOf(was.ex))+' done.':'If it’s busy, pick another. Nothing drops out of your plan.'}</p><div class="recs">${row(c.first,'Next in your plan',1)}</div>
   ${c.more.length?`<h2>Or do one of these first</h2><div class="recs">${c.more.map(q=>row(q.id,q.best?'Best alternative':'')).join('')}</div>`:''}</div>${restBar()}`}
 // Adding to the end of the plan going on. Offered on its last exercise and after it, however many have been added.
 function addPage(g,c){
@@ -376,13 +376,27 @@ function exercise(id){
    <h2>Your sets</h2>${log.length?`<p class="soft">Best ${esc(fmt(best(log.flatMap(([,l])=>l))))}. Tap a set to change it.</p>${log.slice(0,S.more||30).map(([d,l])=>`<h3 class="exn">${dayTitle(d)}</h3>${chips(l,d)}`).join('')}${log.length>(S.more||30)?'<button class="fill wide" data-a="more" id="more">Show older days</button>':''}`:'<p class="soft">None logged yet.</p>'}</div>
    ${ex(id)?`<div class="foot">${cur()&&has(here())?`<button class="go" data-a="logthis" data-id="${esc(id)}" id="logthis">Log a set</button>`:`<p class="soft" id="nolog">${cur()?'Not one of your exercises at '+esc(here().name):'Start a workout to log this'}</p>`}</div>`:''}`}
 
+// The week, Monday to Sunday. S.week is how many weeks back, S.wday the day picked.
+const weekDays=n=>{const d=new Date();d.setHours(12,0,0,0);d.setDate(d.getDate()-(d.getDay()+6)%7-7*n);return Array.from({length:7},(_,i)=>{const e=new Date(d);e.setDate(d.getDate()+i);return dayId(e)})};
+// What a day's sets trained: 2 for the muscles an exercise is for, 1 for the ones that help.
+function workedOn(ds){const m={};for(const d of ds)for(const s of listDay(d))for(const[k,v]of Object.entries(trainsOf(s.ex)))m[k]=Math.max(m[k]||0,v>=1?2:1);return m}
+const workedMap=(m,side)=>{const b=SIDES[side],at=n=>{const l=Object.keys(b).filter(k=>(m[k]||0)===n).map(k=>b[k]);return l.length?both(...l):''};return `<svg viewBox="0 0 100 182" aria-hidden="true"><path fill="#4b525f" d="${BODY_SKIN}"/>${[[0,LEVELS[0][1]],[1,LEVELS[1][1]],[2,'#ff6a13']].map(([n,c])=>`<path fill="${c}" d="${at(n)}"/>`).join('')}</svg>`};
+function calendar(){
+  const back=S.week||0,w=weekDays(back),today=dayId(),on=w.filter(d=>listDay(d).length),pick=w.includes(S.wday)?S.wday:on.at(-1),name=k=>MUSCLE_LIST.find(q=>q[0]===k)[1].toLowerCase(),said=l=>{const t=listOf(l.map(name));return t[0].toUpperCase()+t.slice(1)};
+  const title=back?back===1?'Last week':dayName(w[0],{day:'numeric',month:'short'})+' to '+dayName(w[6],{day:'numeric',month:'short'}):'This week',oldest=days().at(-1),m=pick?workedOn([pick]):{},gs=pick?groups().filter(g=>g.d===pick):[],main=Object.keys(m).filter(k=>m[k]===2),help=Object.keys(m).filter(k=>m[k]===1);
+  return `<section class="panel week" id="week"><div class="wh"><button data-a="week" data-n="1" id="wk-back" aria-label="Week before"${oldest<w[0]?'':' disabled'}>‹</button><h2>${title}</h2><button data-a="week" data-n="-1" id="wk-on" aria-label="Week after"${back?'':' disabled'}>›</button></div>
+  <div class="wd">${w.map(d=>{const t=on.includes(d),q=workedOn([d]),bk=['back','lowback','glutes','hamstrings'].filter(k=>q[k]===2).length>['chest','core','quads'].filter(k=>q[k]===2).length;return `<button data-a="wday" data-d="${d}" id="wd-${d}" class="${t?'yes':''}${d===today?' now':''}" aria-pressed="${t&&d===pick}"${t?'':' disabled'} aria-label="${esc(dayName(d,{weekday:'long',day:'numeric',month:'long'}))}, ${t?'trained':'no workout'}"><small>${dayName(d,{weekday:'narrow'})}</small><b>${+d.slice(8)}</b>${t?workedMap(q,bk?'back':'front'):'<i></i>'}</button>`}).join('')}</div>
+  <p class="wt">${on.length?`${plural(on.length,'day')} trained, ${plural(on.reduce((a,d)=>a+listDay(d).length,0),'set')}`:'No workouts this week'}</p>
+  ${pick?`<div class="wday" role="status"><div class="wm">${workedMap(m,'front')}${workedMap(m,'back')}</div><div><h3>${d3(pick)}</h3>${main.length?`<p><b>${said(main)}</b></p>`:''}${help.length?`<p class="small soft">Also helped: ${listOf(help.map(name))}</p>`:''}${gs.map(g=>`<button class="fill" data-a="go" data-v="${g.live?'workout':'w/'+esc(g.id)}" id="wo-${esc(g.id)}">${esc(placeName(g))||'Workout'}, ${plural(g.sets.length,'set')} ›</button>`).join('')}</div></div>`:''}</section>`}
+const d3=d=>d===dayId()?'Today':dayName(d,{weekday:'long'});
+
 function history_(){
   const ds=days(),by=S.by==='ex';let h='';
   if(!ds.length)h='<p class="pad soft" style="padding-top:18px">Sets you log will show up here.</p>';
   else if(by)h=uniq(ds.flatMap(d=>listDay(d).reverse().map(s=>s.ex))).map(id=>{const l=setsByDay(id).flatMap(([,l])=>l);return `<button class="row" data-a="go" data-v="ex/${esc(id)}" id="r-${esc(id)}"><span class="th">${pic(picKey(ex(id)||{id}))}</span><span class="tx"><b>${esc(nameOf(id))}</b><small>Last ${esc(fmt(setsByDay(id)[0][1].at(-1)))}, best ${esc(fmt(best(l)))}</small></span><span aria-hidden="true">›</span></button>`}).join('');
   else h=groups().slice(0,S.more||30).map(g=>{const l=g.sets,t=g.live?'This workout':dayTitle(g.d),n=placeName(g);
     return `<button class="day" data-a="go" data-v="${g.live?'workout':'w/'+esc(g.id)}" id="w-${esc(g.id)}" aria-label="${t}, ${n?esc(n)+', ':''}${plural(l.length,'set')}. Open to change sets"><span class="dh"><b>${t}</b><small>${n?esc(n)+', ':''}${plural(l.length,'set')}${g.mins>0?`, ${g.mins} min`:''} ›</small></span>${calOf(g)?`<span class="cal soft small">${calText(calOf(g))}</span>`:''}${uniq(l.map(s=>s.ex)).map(e=>{const s=l.filter(x=>x.ex===e);return `<span class="dr"><span>${esc(ex(e)?.name||s[0].n)}</span><span>${esc(s.map(fmt).join(', '))}</span></span>`}).join('')}</button>`}).join('')+(groups().length>(S.more||30)?'<div class="pad" style="padding-top:14px"><button class="fill wide" data-a="more" id="more">Show older workouts</button></div>':'');
-  return `<div class="head2"><div class="top"><h1>History</h1></div><div class="seg">${[['day','By workout'],['ex','By exercise']].map(([k,n])=>`<button data-a="by" data-k="${k}" id="by-${k}" aria-pressed="${by===(k==='ex')}">${n}</button>`).join('')}</div></div>${notice()}${h}`}
+  return `<div class="head2"><div class="top"><h1>History</h1></div>${ds.length?calendar():''}<div class="seg">${[['day','By workout'],['ex','By exercise']].map(([k,n])=>`<button data-a="by" data-k="${k}" id="by-${k}" aria-pressed="${by===(k==='ex')}">${n}</button>`).join('')}</div></div>${notice()}${h}`}
 
 /* ---------- progress ---------- */
 // Every set there is, by workout, for the sums in progress.js.
@@ -402,14 +416,29 @@ function musclePart(k,n,log,span){
   return `<div class="mpart" id="mpart" role="status"><h3>${name}</h3><p class="small">${plural(n[k],'set')} ${span===7?'in the last 7 days':'a week on average'}. ${['Nothing yet.','Under 4 a week does a little.','4 to 9 a week is a solid amount.','10 or more a week is a good amount for building muscle.'][levelOf(n[k])]}</p>
   ${Object.entries(by).sort((a,b)=>b[1]-a[1]).slice(0,5).map(([id,c])=>`<p class="dr"><span>${esc(nameOf(id))}</span><span>${plural(c,'set')}${span===28?' in 4 weeks':''}${trainsOf(id)[k]<1?', half counts':''}</span></p>`).join('')}
   ${at.length?`<div class="mplans">${at.map(c=>`<button data-a="planarea" data-p="${esc(c.id)}" data-k="${area}" id="mp-${esc(c.id)}">Plan ${area.toLowerCase()} at ${esc(c.name)}</button>`).join('')}</div>`:''}</div>`}
+// Body weight: one entry a day, { w, u }. The newest is also the weight in Your details, which the calories use.
+const weighIns=()=>Object.entries(all('weights')).sort(([a],[b])=>a<b?-1:1).map(([d,o])=>({d,w:o.u===unit()?o.w:Math.round((unit()==='lb'?o.w*2.20462:o.w/2.20462)*10)/10}));
+const noon=d=>{const[y,m,n]=d.split('-').map(Number);return+new Date(y,m-1,n,12)};
+function weightPanel(){
+  const l=weighIns(),z=l.at(-1),span=(S.wspan||12)*7*DAY,from=Date.now()-span,v=l.filter(o=>noon(o.d)>from),a=v[0],ch=z&&a&&z!==a?Math.round((z.w-a.w)*10)/10:0;
+  return `<section class="panel bw" id="bw"><h2>Body weight</h2>${z?`<p class="bwn"><b>${z.w}</b> ${unit()} <span class="soft">${z.d===dayId()?'today':'on '+dayName(z.d,{day:'numeric',month:'short'})}</span></p><p class="small">${ch?`${ch>0?'Up':'Down'} ${Math.abs(ch)} ${unit()} since ${dayName(a.d,{day:'numeric',month:'short'})}`:v.length>1?'No change since '+dayName(a.d,{day:'numeric',month:'short'}):'Add another to see how it changes'}</p>`:'<p class="soft">Keep track of your weight next to your lifting. It stays on this phone and in your backups.</p>'}
+  ${S.wadd?`<div class="wadd"><label for="bwin">Weight ${all('weights')[dayId()]?'today (replaces the last one)':'today'}</label><div class="num"><input class="txt" id="bwin" inputmode="decimal" autocomplete="off" value="${esc(S.wadd.v)}"><span class="soft">${unit()}</span><button class="go" data-a="savew" id="savew">Save</button></div>${S.wadd.bad?`<p class="err" role="alert">Enter a weight between ${unit()==='lb'?'45 and 880':'20 and 400'}</p>`:''}</div>`:`<button class="${z?.d===dayId()?'more':'go'} wide" data-a="addw" id="addw">${z?.d===dayId()?'Change today’s weight':'Add today’s weight'}</button>`}
+  ${v.length>1?twoCharts(v,from):''}${l.length?`<button class="wide quiet" data-a="wlist" id="wlist" aria-expanded="${!!S.wlist}">${S.wlist?'Hide entries':'Show all entries'}</button>${S.wlist?l.slice().reverse().map(o=>`<p class="dr wr"><span>${dayName(o.d)}</span><span>${o.w} ${unit()}</span><button data-a="dropw" data-d="${o.d}" id="dw-${o.d}" aria-label="Delete ${dayName(o.d)}">Delete</button></p>`).join(''):''}`:''}</section>`}
+// Weight as a line, and under it what was lifted each week, over the same dates.
+function twoCharts(v,from){
+  const now=Date.now(),X0=40,X1=346,x=t=>X0+(t-from)/(now-from)*(X1-X0),ws=v.map(o=>o.w),lo=Math.floor(Math.min(...ws)-.5),hi=Math.ceil(Math.max(...ws)+.5),y=w=>104-(w-lo)/(hi-lo)*88,weeks=S.wspan||12;
+  const wk=Array.from({length:weeks},(_,i)=>{const a=from+i*7*DAY;return groups().filter(g=>g.at>a&&g.at<=a+7*DAY).flatMap(g=>g.sets).reduce((t,s)=>t+kilos(s)*s.r,0)*(unit()==='lb'?2.20462:1)}),top=Math.max(...wk,1),bw=(X1-X0)/weeks,nice=n=>n>=1000?Math.round(n/100)/10+'k':Math.round(n);
+  const dates=[from+DAY,(from+now)/2,now].map((t,i)=>`<text x="${[X0,(X0+X1)/2,X1][i]}" y="222" text-anchor="${['start','middle','end'][i]}">${dayName(dayId(new Date(t)),{day:'numeric',month:'short'})}</text>`).join('');
+  return `<div class="seg" style="margin-top:14px">${[[12,'12 weeks'],[52,'1 year']].map(([n,t])=>`<button data-a="wspan" data-n="${n}" id="ws-${n}" aria-pressed="${weeks===n}">${t}</button>`).join('')}</div><h3 class="ch">Your weight, ${unit()}</h3><svg class="chart" viewBox="0 0 356 116" role="img" aria-label="Body weight from ${v[0].w} to ${v.at(-1).w} ${unit()}">${uniq([lo,Math.round((lo+hi)/2),hi]).map(w=>`<path class="gr" d="M${X0} ${y(w).toFixed(1)}H${X1}"/><text x="32" y="${(y(w)+4).toFixed(1)}" text-anchor="end">${w}</text>`).join('')}<polyline points="${v.map(o=>x(noon(o.d)).toFixed(1)+' '+y(o.w).toFixed(1)).join(' ')}"/>${v.map(o=>`<circle cx="${x(noon(o.d)).toFixed(1)}" cy="${y(o.w).toFixed(1)}" r="${o===v.at(-1)?5:2.5}"/>`).join('')}</svg>
+  <h3 class="ch">Lifted each week, ${unit()}</h3><svg class="chart" viewBox="0 118 356 110" role="img" aria-label="Weight lifted each week, most ${Math.round(top)} ${unit()}"><path class="gr" d="M${X0} 126H${X1}M${X0} 204H${X1}"/><text x="32" y="130" text-anchor="end">${nice(top)}</text><text x="32" y="208" text-anchor="end">0</text>${wk.map((t,i)=>t?`<path class="wb" d="M${(X0+i*bw+Math.min(3,bw*.15)).toFixed(1)} 204V${(204-t/top*78).toFixed(1)}H${(X0+(i+1)*bw-Math.min(3,bw*.15)).toFixed(1)}V204Z"/>`:'').join('')}${dates}</svg>`}
 function progress(){
-  const log=progressLog(),now=Date.now(),span=S.span||7;if(!log.some(d=>d.sets.length))return `<div class="top"><h1>Progress</h1></div>${notice()}<div class="nofav" id="noprog"><h2>Nothing to show yet</h2><p class="soft">Finish your first workout and you’ll see which muscles it trained. Your charts and bests build up from there.</p></div>`;
+  const log=progressLog(),now=Date.now(),span=S.span||7;if(!log.some(d=>d.sets.length))return `<div class="top"><h1>Progress</h1></div>${notice()}<div class="nofav" id="noprog"><h2>Nothing to show yet</h2><p class="soft">Finish your first workout and you’ll see which muscles it trained. Your charts and bests build up from there.</p></div>${weightPanel()}`;
   const n=muscleSets(log,now,span),none=MUSCLE_LIST.filter(([k])=>!n[k]).map(q=>q[1].toLowerCase()),top=Math.max(10,...Object.values(n)),ids=uniq([...log].flatMap(d=>d.sets.map(s=>s.id).reverse()));
   const mine=uniq(log.filter(d=>d.t>now-span*DAY).flatMap(d=>d.sets.map(s=>s.id))).filter(id=>!moveOf(id));
   const ser=Object.fromEntries(ids.map(id=>[id,seriesOf(id,log)])),past=log.filter(d=>!d.live),done=Object.fromEntries(ids.map(id=>[id,seriesOf(id,past)]));
   const stuck=ids.map(id=>[id,stuckSince(done[id],now)]).filter(q=>q[1]),ch=ids.flatMap(id=>changesOf(id,done[id])).sort((a,b)=>b.t-a.t);
   const row=(id,icon,b,small,key,extra='')=>`<button class="row chg" data-a="go" data-v="lift/${esc(id)}" id="${key}">${icon}<span class="tx"><b>${b}</b><small>${small}</small></span>${extra||'<span aria-hidden="true">›</span>'}</button>`;
-  return `<div class="top"><h1>Progress</h1></div>${notice()}${totalLifted()}<section class="panel"><h2>Sets for each muscle</h2><div class="seg">${[[7,'Last 7 days'],[28,'4 week average']].map(([d,t])=>`<button data-a="span" data-n="${d}" id="sp-${d}" aria-pressed="${span===d}">${t}</button>`).join('')}</div>
+  return `<div class="top"><h1>Progress</h1></div>${notice()}${totalLifted()}${weightPanel()}<section class="panel"><h2>Sets for each muscle</h2><div class="seg">${[[7,'Last 7 days'],[28,'4 week average']].map(([d,t])=>`<button data-a="span" data-n="${d}" id="sp-${d}" aria-pressed="${span===d}">${t}</button>`).join('')}</div>
   <div class="maps" id="maps" aria-hidden="true">${bodyMap(n)}</div><div class="keys" aria-hidden="true">${LEVELS.map(([t,c])=>`<span><i style="background:${c}"></i>${t}</span>`).join('')}</div>
   ${S.mus?musclePart(S.mus,n,log,span):`<p class="small" id="mushint">${none.length?`Not trained: ${listOf(none)}. Tap a muscle for more.`:'Every muscle trained. Tap one for more.'}</p>`}
   ${mine.length?`<p class="small soft" id="offmap" style="margin-top:8px">Not on the map: ${esc(listOf(mine.map(nameOf)))}. The app doesn’t know which muscles ${mine.length===1?'it works':'they work'}.</p>`:''}
@@ -635,10 +664,9 @@ function soft(){dirty=true;if(idle())render()}
 function tick(){
   if(shownDay!==dayId()||autoEnd())dirty=true;
   if(dirty&&idle()&&!leaving)return render();
-  drawRest();const w=cur(),r=$('rest'),m=$('mins'),pl=m&&going();
+  drawRest();const w=cur(),m=$('mins'),pl=m&&going();
   if(m&&w){const n=Math.floor((($('done')?endOf(w):Date.now())-w.at)/6e4);m.textContent=$('done')||$('cancel')?minsOf(n):(n<1?'Just started':n+' min')+(pl?.left.length?`, about ${planMins(pl.left.map(q=>({ex:q.ex,sets:q.sets-q.done})))} min to go`:'')}
-  const k=$('cal');if(k&&w)k.textContent=calText(kcal(Math.floor((endOf(w)-w.at)/6e4),w.effort||'normal',new Date(w.at).getFullYear()))||'Too short to estimate yet';
-  if(r){const s=doneNow().at(-1),n=s?(Date.now()-s.t)/1000:1e9;r.textContent=n<3600?'Rest '+clock(Math.max(0,n))+(pl?' of '+clock(restFor(s.ex)):''):''}}
+  const k=$('cal');if(k&&w)k.textContent=calText(kcal(Math.floor((endOf(w)-w.at)/6e4),w.effort||'normal',new Date(w.at).getFullYear()))||'Too short to estimate yet';}
 function toast(m,u,label='Undo',more=''){undo=u;$('toast').innerHTML=`<span>${esc(m)}${more?'<br>'+esc(more):''}</span>${u?`<button data-a="undo">${label}</button>`:'<span style="min-height:44px"></span>'}`;$('toast').hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>$('toast').hidden=true,6000)}
 const vals=()=>S.sheet.v;
 const parse=(k,t)=>{const n=parseFloat(t.replace(',','.'));return isFinite(n)&&n>=0?Math.min(9999,k==='w'?Math.round(n*100)/100:Math.round(n)):null};
@@ -689,6 +717,14 @@ const A={
  nav(b){S.pick=S.mus=S.seeAs=null;S.more=S.moreCh=S.moreEx=0;if(route()===b.v)show();else if(!b.v)leave();else if(route())swap(b.v);else go(b.v)},
  undo(){const u=undo;undo=null;$('toast').hidden=true;u?.();render()},
  more(){S.more=(S.more||30)+30;render()},
+ week(b){S.week=Math.max(0,(S.week||0)+Number(b.n));S.wday=null;render()},
+ wday(b){S.wday=b.d;render()},
+ addw(){const z=weighIns().at(-1),m=all('me').main;S.wadd={v:String(z?.w??(m?conv(m.w,m.u):''))};render();$('bwin').focus();$('bwin').select()},
+ savew(){const t=$('bwin').value,n=Math.round(parseFloat(t.replace(',','.'))*10)/10,lb=unit()==='lb';if(!(n>=(lb?45:20)&&n<=(lb?880:400))){S.wadd={v:t,bad:1};render();return $('bwin').focus()}
+  const d=dayId(),m=all('me').main;keepCalories();put('weights',d,{w:n,u:unit()});if(m){put('me','main',{...m,w:n,u:unit()});keepCalories();S.me=null}S.wadd=null;render();toast('Weight saved')},
+ dropw(b){const old=all('weights')[b.d];put('weights',b.d,null);render();toast('Entry deleted',()=>put('weights',b.d,old))},
+ wlist(){S.wlist=!S.wlist;render()},
+ wspan(b){S.wspan=+b.n;render()},
  restlen(b){setPref({rest:+b.n});render()},
  restadd(b){const r=resting();if(!r)return;S.rest={t:r.s.t,add:r.all-restPref()+Number(b.n)};drawRest()},
  restskip(){const r=resting();if(!r)return;S.rest={t:r.s.t,add:0,skip:true};drawRest()},

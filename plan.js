@@ -38,7 +38,9 @@ const TIMES = [[0, 'Any'], [20, '20 min'], [30, '30 min'], [45, '45 min'], [60, 
 const bare = id => LIB.some(x => x.id === id) ? id.slice(2) : '';
 const moveOf = id => Object.hasOwn(MOVES, bare(id)) ? MOVES[bare(id)] : null;
 const oneSide = id => ONE_SIDE.includes(bare(id));
-const restFor = id => moveOf(id)?.[1] ? 120 : 90; // seconds
+// Seconds of rest: the length picked in the app, or by the exercise when that is 0 (count up).
+let chosenRest = 0;
+const restFor = id => chosenRest || (moveOf(id)?.[1] ? 120 : 90);
 const rangeFor = id => LIB.find(x => x.id === id)?.body ? [8, 15] : !moveOf(id) || moveOf(id)[1] ? [8, 12] : [10, 15];
 const repsFor = id => rangeFor(id).join(' to ');
 // On these the weight helps, so a harder set has less of it.

@@ -351,13 +351,22 @@ const pairsIn=p=>(p.pairs||[]).filter(l=>l.every(e=>p.list.some(q=>q.ex===e)));
 const minsFor=p=>{const t=planTime(p.list)-sum(pairsIn(p).map(([a])=>(p.list.find(q=>q.ex===a).sets-1)*restFor(a)));return Math.max(1,Math.ceil(t/60))};
 // Good pairs work different muscles, so one rests while the other works.
 const clash=(a,b)=>Object.keys(trainsOf(a)).some(k=>trainsOf(b)[k]);
-function goodPair(p){const l=p.list.map(q=>q.ex).filter(e=>!mate(pairsIn(p),e)&&Object.keys(trainsOf(e)).length);for(const[i,a]of l.entries())for(const b of l.slice(i+1))if(!clash(a,b))return[a,b];return null}
+function goodPair(p){const l=p.list.map(q=>q.ex).filter(e=>!mate(pairsIn(p),e)&&Object.keys(trainsOf(e)).length&&!(p.free&&isMachine(e)));for(const[i,a]of l.entries())for(const b of l.slice(i+1))if(!clash(a,b))return[a,b];return null}
 // Puts two exercises next to each other, with the same number of sets.
 function pairUp(p,a,b){const at=e=>p.list.findIndex(q=>q.ex===e),[i,k]=[at(a),at(b)].sort((x,y)=>x-y),one=p.list[i],two={...p.list[k],sets:one.sets,first:one.sets};return{...p,list:[...p.list.slice(0,i),one,two,...p.list.slice(i+1).filter(q=>q.ex!==two.ex)],pairs:[...pairsIn(p),[one.ex,two.ex]]}}
-// The switch on the plan page. On pairs every exercise that has a good partner; how it was before is kept for turning it off.
-const pairAll=p=>{let q={...p,loose:p.list};for(let g;g=goodPair(q);)q=pairUp(q,...g);return q};
-const withPairs=p=>all('prefs').main?.ss?pairAll(p):p;
-const ssSwitch=p=>p.list.length<2?'':`<button class="ssw" role="switch" aria-checked="${!!pairsIn(p).length}" data-a="supersets" id="supersets"><span class="tx"><b>Supersets</b><small>${pairsIn(p).length?'A set of each in a pair, then rest':goodPair(p)?`Pair exercises up and save about ${minsFor(p)-minsFor(pairAll(p))} min`:'Nothing here makes a good pair'}</small></span><i></i></button>`;
+// Free weights only: machines are swapped for the closest dumbbell, barbell or kettlebell exercise here. One with no match stays, but isn't paired.
+const isMachine=id=>needOf(ex(id)||{})==='machine',isFree=id=>/dumbbell|barbell|kettlebell/.test(needOf(ex(id)||{}));
+function freeUp(p){const freed={};let list=p.list;for(const q of p.list)if(isMachine(q.ex)){const e=swapsFor(q.ex,haveAt(here()).filter(e=>e.id===q.ex||isFree(e.id)),list.map(q=>q.ex),favIds(),p.bench).rec[0];if(e){freed[e.id]=q.ex;list=list.map(o=>o===q?planItem(e.id,q.sets):o)}}return{...p,list,freed}}
+// The switch on the plan page. On pairs every exercise that has a good partner; how the plan was before is kept for turning it off.
+const ssOn=p=>!!p.ss||pairsIn(p).length>0;
+const pairAll=p=>{let q={...p,ss:1,loose:p.list};if(p.free)q=freeUp(q);for(let g;g=goodPair(q);)q=pairUp(q,...g);return q};
+function unpairAll(p){const o=p.loose||[],was=q=>o.find(x=>x.ex===(p.freed?.[q.ex]||q.ex)),n=q=>{const i=o.indexOf(was(q));return i<0?99:i};
+  return{...p,ss:0,pairs:[],loose:null,freed:null,list:[...p.list].sort((a,b)=>n(a)-n(b)).map(q=>p.freed?.[q.ex]?was(q)||q:was(q)?{...q,sets:was(q).sets,first:was(q).first}:q)}}
+const withPairs=p=>all('prefs').main?.ss?pairAll({...p,free:!!all('prefs').main.ssf}):p;
+const swRow=(id,on,name,text)=>`<button class="ssw" role="switch" aria-checked="${!!on}" data-a="${id}" id="${id}"><span class="tx"><b>${name}</b><small>${text}</small></span><i></i></button>`;
+function ssSwitch(p){if(p.list.length<2)return'';const on=ssOn(p),ids=boxes(here()).map(x=>x.id),stuck=p.list.filter(q=>isMachine(q.ex)).map(q=>nameOf(q.ex)),n=Object.keys(p.freed||{}).filter(k=>p.list.some(q=>q.ex===k)).length;
+  return swRow('supersets',on,'Supersets',on?pairsIn(p).length?'A set of each in a pair, then rest':'Nothing here makes a good pair':goodPair(p)?`Pair exercises up and save about ${Math.max(1,minsFor(p)-minsFor(pairAll({...p,free:0})))} min`:'Nothing here makes a good pair')
+  +(on&&ids.some(isMachine)&&ids.some(isFree)?swRow('freeonly',p.free,'Free weights only',p.free?stuck.length?`No free weight match here for ${esc(listOf(stuck))}, so ${stuck.length>1?"they stay":"it stays"}`:n?`${plural(n,'machine')} swapped for free weights`:'No machines in this plan':'So you don’t need two machines at once'):'')}
 const pairTools=p=>S.pairing?'<section class="offer" id="pairbox"><p>Tap two exercises to pair</p><small>You do a set of one, then a set of the other, then rest.</small><div><button class="skip" data-a="pairing" id="pairoff">Cancel</button></div></section>':pairsIn(p).length&&p.list.filter(q=>!mate(pairsIn(p),q.ex)).length>1?'<div class="pad"><button class="fill wide" data-a="pairing" id="pairing">Pair two more</button></div>':'';
 
 // The start screen: a card for each place.
@@ -803,7 +812,8 @@ const A={
  pairing(){S.pairing=S.pairing?null:[];render()},
  pickpair(b){const l=S.pairing;l.includes(b.id)?l.splice(l.indexOf(b.id),1):l.push(b.id);if(l.length===2)return A.pairthese({l:l.join()});render()},
  pairthese(b){const old=S.plan;S.plan=pairUp(old,...b.l.split(','));S.pairing=null;render();toast('Paired as a superset',()=>{S.plan=old})},
- supersets(){const p=S.plan,on=!pairsIn(p).length;if(on&&!goodPair(p))return;setPref({ss:on?1:0});if(on)S.plan=pairAll(p);else{const o=p.loose||[],n=q=>{const i=o.findIndex(x=>x.ex===q.ex);return i<0?99:i};S.plan={...p,pairs:[],loose:null,list:p.list.map(q=>({...q,...(o.find(x=>x.ex===q.ex)?{sets:o.find(x=>x.ex===q.ex).sets,first:o.find(x=>x.ex===q.ex).first}:{})})).sort((a,b)=>n(a)-n(b))}}render()},
+ supersets(){const p=S.plan,on=!ssOn(p),f=!!all('prefs').main?.ssf;if(on&&!goodPair(p))return;setPref({ss:on?1:0});S.plan=on?pairAll({...p,free:f}):unpairAll(p);render()},
+ freeonly(){const p=S.plan,free=!p.free;setPref({ssf:free?1:0});S.plan=pairAll({...unpairAll(p),free});render()},
  unpair(b){S.plan={...S.plan,pairs:S.plan.pairs.filter(p=>!p.includes(b.id))};render()},
  note(b){S.sheet={t:'note',id:b.id,p:b.p,name:noteOf(b.id,b.p)};sheet();$('notein').focus()},
  savenote(){const{id,p,name}=S.sheet,o={...all('notes')[id]},n=name.trim();if(n)o[p]=n;else delete o[p];put('notes',id,Object.keys(o).length?o:null);A.close()},

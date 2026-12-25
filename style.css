@@ -212,3 +212,4 @@ dialog::backdrop{background:#0009}
 .dr small+*,.dr span:has(small){color:var(--ink)}
 .box:has(.nt){height:auto;min-height:240px}
 .ssw{display:flex;align-items:center;gap:14px;width:100%;padding:12px 16px;border-radius:0;border-bottom:1px solid var(--line);background:none;text-align:start;font-weight:400}.ssw i{position:relative;flex:none;width:52px;height:30px;border-radius:15px;background:var(--choice)}.ssw i::after{content:"";position:absolute;left:4px;top:4px;width:22px;height:22px;border-radius:50%;background:var(--ink);transition:left .15s}.ssw[aria-checked=true] i{background:var(--neon)}.ssw[aria-checked=true] i::after{left:26px}
+#freeonly{padding-left:34px}#freeonly b{font-size:18px}

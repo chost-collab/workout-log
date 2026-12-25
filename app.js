@@ -115,7 +115,7 @@ function samePlaces(b){
     for(const d in b.days)for(const s of Object.values(b.days[d]))if(s.p===id)s.p=mine.id;
     if(b.prefs.main?.place===id)b.prefs.main.place=mine.id;
   }}
-function restore(b){samePlaces(b);if(b.saved)(b.prefs.main??={}).backup=Math.max(b.saved,db.prefs.main?.backup||0);for(const l of LISTS)for(const id in b[l])db[l][id]=l==='prefs'?{...db[l][id],...b[l][id]}:b[l][id];for(const d in b.days)db.days[d]={...db.days[d],...b.days[d]};LAST=null;writeAll()}
+function restore(b){samePlaces(b);for(const id in b.collections)b.collections[id].kit||=db.collections[id]?.kit||null;if(b.saved)(b.prefs.main??={}).backup=Math.max(b.saved,db.prefs.main?.backup||0);for(const l of LISTS)for(const id in b[l])db[l][id]=l==='prefs'?{...db[l][id],...b[l][id]}:b[l][id];for(const d in b.days)db.days[d]={...db.days[d],...b.days[d]};LAST=null;writeAll()}
 function writeAll(){let bad=false;for(const l of LISTS){write(l,db[l]);bad||=saveFailed}for(const d in db.days){write('day.'+d,db.days[d]);bad||=saveFailed}saveFailed=bad}
 
 /* ---------- sheets ---------- */
@@ -123,7 +123,7 @@ function sheet(){
   const d=$('dlg'),s=S.sheet;if(!s){if(d.open)d.close();return}
   const f=document.activeElement?.id,y=d.scrollTop;let h='';
   if(s.t==='place')h=`<h2>${s.id?'Edit '+esc(places().find(c=>c.id===s.id)?.name):'New place'}</h2><label class="small" for="cname">Name</label><input class="txt" id="cname" maxlength="24" autocomplete="off" placeholder="Gym, home, hotel" value="${esc(s.name)}">
-   ${s.kit?`<h3>Your equipment</h3><p class="soft">Add the weights you own. You can type several at once.</p>${Object.entries(WK).map(([k,n])=>`<div class="kit"><b>${n}</b>${s.kit.w[k]?.length?`<div class="opt">${s.kit.w[k].map(x=>conv(...x)).map(w=>`<button class="fill" data-a="unown" data-k="${k}" data-n="${w}" id="kw-${k}-${w}" aria-label="Remove ${w} ${unit()} ${n}">${w} ${unit()}</button>`).join('')}</div>`:''}<form data-k="${k}"><input class="txt" id="kit-${k}" inputmode="text" autocomplete="off" aria-label="${n} weights in ${unit()}" placeholder="${k==='barbell'?'Total weights, e.g. 20 30 40':'e.g. 5 10 15'}" value="${esc(s.typed?.[k])}"><button class="go" id="kb-${k}">Add</button></form></div>`).join('')}
+   ${s.kit?`<h3>Your equipment</h3><p class="soft">Add the weights you own. You can type several at once.</p>${Object.entries(WK).map(([k,n])=>`<div class="kit"><b>${n}</b>${s.kit.w[k]?.length?`<div class="opt">${s.kit.w[k].map(x=>conv(...x)).map(w=>`<button class="fill" data-a="unown" data-k="${k}" data-n="${w}" id="kw-${k}-${w}" aria-label="Remove ${w} ${unit()} ${n}">${w} ${unit()}</button>`).join('')}</div>`:''}<form data-k="${k}"><input class="txt" id="kit-${k}" inputmode="text" autocomplete="off" aria-label="${n} weights in ${unit()}" placeholder="${k==='barbell'?'Total weights, e.g. 20 30 40':'e.g. 5 10 15'}" value="${esc(s.typed?.[k])}"><button class="go" id="kb-${k}">Add</button></form>${s.kitHint===k?'<p class="small" style="margin-top:6px" role="alert">Type the weights as numbers, such as 5 10 15.</p>':''}</div>`).join('')}
    <h3 style="margin-bottom:8px">Other things you have</h3><div class="opt">${Object.entries(GEAR).map(([k,n])=>`<button data-a="gear" data-k="${k}" id="g-${k}" aria-pressed="${s.kit.has.includes(k)}">${n}</button>`).join('')}</div>`:`<button class="fill" style="width:100%;margin-top:18px" data-a="usekit" id="usekit">List the weights and equipment here</button>`}
    <h3>What can you do here?</h3><p class="soft" style="margin-bottom:10px">${s.kit?'These work with your equipment. Tap the ones you want to see.':'Tap everything this place has.'}</p><input class="txt" id="find" placeholder="Search or type a new one" autocomplete="off" aria-label="Search or type a new exercise" value="${esc(s.q)}"><div id="res">${results()}</div>
    <div class="end">${s.id?'<button class="fill" data-a="delplace" id="delplace">Delete</button>':''}<button class="fill" data-a="close" id="x">Cancel</button><button class="go" data-a="saveplace" id="saveplace">${saveLabel()}</button></div>`;
@@ -167,7 +167,7 @@ function addSet(e,r,w){const x=ex(e),D=dayId(),id=uid();putSet(D,id,{p:here().id
 const newKit=()=>({u:unit(),w:{},has:[]});
 // Reads weights as people type them: "1, 4.5 10 and 15kg", "2x10kg" (a pair of tens), "4,5" (four and a half).
 const readWeights=t=>t.replace(/\d+\s*[x×]\s*(?=\d)/gi,'').replace(/(kg|lbs?)\s*[x×]\s*\d+/gi,'$1').split(/\s+/).map(w=>w.replace(/^(\d+),5(?=\D*$)/,'$1.5')).join(' ').split(/[^\d.]+/).map(Number).filter(v=>v>0&&v<=999);
-function addKit(k){const s=S.sheet,l=s.kit.w[k]||[];for(const n of readWeights(s.typed?.[k]||''))if(!l.some(x=>conv(...x)===n))l.push([n,unit()]);if(l.length)s.kit.w[k]=l.sort((a,b)=>conv(...a)-conv(...b));if(s.typed)s.typed[k]=''}
+function addKit(k){const s=S.sheet,l=s.kit.w[k]||[],t=s.typed?.[k]||'',found=readWeights(t);s.kitHint=t.trim()&&!found.length?k:'';if(!found.length)return;for(const n of found)if(!l.some(x=>conv(...x)===n))l.push([n,unit()]);if(l.length)s.kit.w[k]=l.sort((a,b)=>conv(...a)-conv(...b));s.typed[k]=''}
 const A={
  backup(){
   const url=URL.createObjectURL(new Blob([backupText()],{type:'application/json'})),a=document.createElement('a');a.href=url;a.download='workout-log-backup-'+dayId()+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),60000);

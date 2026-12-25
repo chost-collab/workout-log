@@ -1,0 +1,155 @@
+// QA checks: everyday use, awkward input, and bugs found by hand.
+// Tests marked `test.fail` describe a known bug. Once the bug is fixed they report
+// "expected to fail, but passed": change `test.fail` to `test` in the same commit.
+const { test, expect } = require('@playwright/test');
+const fs = require('fs');
+
+test.use({ viewport: { width: 412, height: 891 }, isMobile: true, hasTouch: true });
+let errors;
+test.beforeEach(async ({ page }) => { errors = []; page.on('pageerror', e => errors.push(e.message)); await page.goto('./'); });
+test.afterEach(() => expect(errors).toEqual([]));
+
+const choices = page => page.locator('.ask .o').allTextContents();
+const chips = page => page.locator('.chips button');
+const data = page => page.evaluate(() => Object.fromEntries(Object.entries(localStorage).sort()));
+const upload = (page, text) => page.setInputFiles('#file', { name: 'b.json', mimeType: 'application/json', buffer: Buffer.from(text) });
+const ready = page => page.evaluate(async () => { await navigator.serviceWorker.ready; while (!navigator.serviceWorker.controller) await new Promise(r => setTimeout(r, 50)); });
+async function gym(page, ...ids) { await page.tap('#fg'); for (const id of ids) await page.tap('#a-x-' + id); await page.tap('#saveplace'); }
+async function log(page, id, w, r) { await page.tap('#b-x-' + id); await page.tap('#ot'); await page.fill('#vw-sheet', w); await page.fill('#vr-sheet', r); await page.tap('#logother'); }
+async function addPlace(page, name, id) { await page.tap('#newplace'); await page.fill('#cname', name); await page.tap('#a-x-' + id); await page.tap('#saveplace'); }
+async function saveBackup(page) { await page.tap('#t-settings'); const [d] = await Promise.all([page.waitForEvent('download'), page.tap('#backup')]); return fs.readFileSync(await d.path(), 'utf8'); }
+
+/* ---------- known bugs ---------- */
+
+test.fail('tapping the Log tab while choosing a weight does not lose the set', async ({ page }) => {
+  await gym(page, 'leg-press');
+  await page.tap('#b-x-leg-press'); await page.tap('#op1'); await page.tap('#t-home');
+  // Either the box closes, or the weights still on screen must work.
+  if (await page.locator('.ask').count()) { await page.tap('#op1'); await expect(chips(page)).toHaveCount(1); }
+  expect(errors).toEqual([]);
+});
+
+test.fail('a light last weight is one of the three choices', async ({ page }) => {
+  await gym(page, 'lateral-raise'); await log(page, 'lateral-raise', '2', '10');
+  await page.tap('#b-x-lateral-raise'); await page.tap('#op1');
+  expect(await choices(page)).toContain('2 kg');
+});
+
+test.fail('a last set of 2 reps is one of the three choices', async ({ page }) => {
+  await gym(page, 'leg-press'); await log(page, 'leg-press', '200', '2');
+  await page.tap('#b-x-leg-press');
+  expect(await choices(page)).toContain('2 reps');
+});
+
+test.fail('editing a gym set while Home is selected steps by gym weights', async ({ page }) => {
+  await gym(page, 'biceps-curl'); await log(page, 'biceps-curl', '30', '8');
+  await page.tap('#newplace'); await page.fill('#cname', 'Home'); await page.tap('#usekit');
+  await page.fill('#kit-dumbbell', '1 4.5 10 15'); await page.tap('#kb-dumbbell');
+  await page.tap('#a-x-biceps-curl'); await page.tap('#saveplace');
+  await page.tap('#t-history'); await page.tap('.chips button'); await page.tap('#pw-sheet');
+  expect(await page.inputValue('#vw-sheet')).toBe('32.5');
+});
+
+test.fail('the selected place is visible when there are several', async ({ page }) => {
+  await gym(page, 'leg-press');
+  for (const n of ['Home', 'Hotel', 'Work gym', 'Parents']) await addPlace(page, n, 'leg-press');
+  await expect(page.locator('.places [aria-current]')).toHaveText('Parents');
+  await expect(page.locator('.places [aria-current]')).toBeInViewport({ ratio: 0.9 });
+});
+
+test.fail('a new exercise typed but not created is not silently dropped on save', async ({ page }) => {
+  await page.tap('#fg'); await page.tap('#a-x-leg-press');
+  await page.fill('#find', 'Sled push'); await page.tap('#saveplace');
+  // Saving may add it, or keep the sheet open so it can be created.
+  const kept = await page.locator('dialog[open]').count() || await page.locator('.box', { hasText: 'Sled push' }).count();
+  expect(kept).toBeGreaterThan(0);
+});
+
+test.fail('looking at lb and back leaves the owned weights as typed', async ({ page }) => {
+  await page.tap('#fh'); await page.fill('#kit-dumbbell', '1.25 4.5'); await page.tap('#kb-dumbbell'); await page.tap('#tickall'); await page.tap('#saveplace');
+  await page.tap('#t-settings'); await page.tap('#u-lb');
+  await page.tap('#t-home'); await page.tap('#editplace'); await page.tap('#saveplace');
+  await page.tap('#t-settings'); await page.tap('#u-kg'); await page.tap('#t-home'); await page.tap('#editplace');
+  expect(await page.locator('[data-a=unown]').allTextContents()).toEqual(['1.25 kg', '4.5 kg']);
+});
+
+test.fail('the main screen moves on to the new day at midnight', async ({ page }) => {
+  await page.clock.install({ time: new Date(2026, 5, 1, 23, 58) }); await page.reload();
+  await gym(page, 'leg-press'); await log(page, 'leg-press', '80', '8');
+  await page.clock.runFor(5 * 60000);
+  expect(await page.textContent('.info')).toContain('No sets here yet today');
+});
+
+/* ---------- working today, and must stay that way ---------- */
+
+test('three quick taps in one spot log one set, not several', async ({ page }) => {
+  await gym(page, 'leg-press');
+  const b = await page.locator('#b-x-leg-press').boundingBox();
+  for (let i = 0; i < 3; i++) await page.touchscreen.tap(b.x + b.width / 2, b.y + 130);
+  await expect(page.locator('.chips button')).toHaveCount(1);
+});
+
+test('refuses a set with no reps', async ({ page }) => {
+  await gym(page, 'leg-press'); await log(page, 'leg-press', '80', '0');
+  await expect(page.locator('dialog')).toBeVisible();
+  await page.tap('#x'); await expect(chips(page)).toHaveCount(0);
+});
+
+test('takes a comma as a decimal point in a set', async ({ page }) => {
+  await gym(page, 'leg-press'); await log(page, 'leg-press', '82,5', '8');
+  await expect(chips(page)).toHaveText(['82.5 kg × 8']);
+});
+
+test('deleting a place keeps its sets, and undo brings the place back', async ({ page }) => {
+  await gym(page, 'leg-press'); await log(page, 'leg-press', '80', '8');
+  await page.tap('#editplace'); await page.tap('#delplace'); await page.tap('#toast button');
+  await expect(page.locator('#b-x-leg-press small')).toHaveText('1 set, 80 kg × 8');
+  await page.tap('#editplace'); await page.tap('#delplace');
+  await page.tap('#t-history'); await expect(chips(page)).toHaveText(['80 kg × 8']);
+});
+
+test('switching units does not change saved sets', async ({ page }) => {
+  await gym(page, 'leg-press'); await log(page, 'leg-press', '101.25', '8');
+  await page.tap('#t-settings'); await page.tap('#u-lb'); await page.tap('#t-history'); await expect(chips(page)).toHaveText(['223 lb × 8']);
+  await page.tap('#t-settings'); await page.tap('#u-kg'); await page.tap('#t-history'); await expect(chips(page)).toHaveText(['101.25 kg × 8']);
+});
+
+test('broken backup files change nothing', async ({ page }) => {
+  await gym(page, 'leg-press'); await log(page, 'leg-press', '80', '8'); await page.tap('#t-settings');
+  const before = await data(page);
+  for (const text of ['', '{"format":"workout-log-backup","v":1,"days":{', '{"format":"workout-log-backup","v":2}', '[]']) {
+    await page.evaluate(() => { document.getElementById('toast').textContent = ''; });
+    await upload(page, text);
+    await expect(page.locator('#toast')).toContainText('isn’t a Workout log backup');
+    await expect(page.locator('dialog')).toBeHidden();
+    expect(await data(page)).toEqual(before);
+  }
+});
+
+test('restoring keeps sets logged after the backup', async ({ page }) => {
+  await gym(page, 'leg-press'); await log(page, 'leg-press', '80', '8');
+  const file = await saveBackup(page);
+  await page.tap('#t-home'); await log(page, 'leg-press', '90', '5');
+  await page.tap('#t-settings'); await upload(page, file); await page.tap('#restore');
+  await page.tap('#t-history'); await expect(chips(page)).toHaveText(['80 kg × 8', '90 kg × 5']);
+});
+
+test('logs and backs up with no signal', async ({ page, context }) => {
+  await gym(page, 'leg-press'); await ready(page); await context.setOffline(true);
+  await log(page, 'leg-press', '80', '8'); await page.reload();
+  const b = JSON.parse(await saveBackup(page));
+  expect(Object.values(b.days).flatMap(d => Object.values(d)).map(s => [s.w, s.r])).toEqual([[80, 8]]);
+  await context.setOffline(false);
+});
+
+test('an update that finished downloading can be applied with no signal, midway through a set', async ({ page, context }) => {
+  await gym(page, 'leg-press'); await log(page, 'leg-press', '80', '8'); await ready(page);
+  const before = await data(page);
+  await context.addCookies([{ name: 'release', value: '2', url: 'http://localhost:8321' }]);
+  await page.evaluate(async () => (await navigator.serviceWorker.getRegistration()).update());
+  await expect(page.locator('#update')).toBeVisible();
+  await context.setOffline(true); await page.tap('#b-x-leg-press'); await page.tap('#update');
+  await expect.poll(() => page.evaluate(() => window.release).catch(() => 0)).toBe(2);
+  expect(await data(page)).toEqual(before);
+  await context.setOffline(false);
+});

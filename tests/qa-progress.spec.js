@@ -18,24 +18,24 @@ const seed = async (page, log, more = {}) => {
 const gaps = page => page.evaluate(() => JSON.parse(localStorage.getItem('workoutlog.collections')).g.gaps);
 const openGaps = async page => { await page.tap('#go-g'); await page.tap('#b-' + chest); await page.tap('#op1'); await page.tap('#gp'); };
 
-/* ---------- known bugs ---------- */
+/* ---------- found and fixed ---------- */
 
-test.fail('doing more reps each time past 15 is not called stuck', async ({ page }) => {
+test('doing more reps each time past 15 is not called stuck', async ({ page }) => {
   await seed(page, [[36, curl, 15, 15], [29, curl, 15, 16], [22, curl, 15, 17], [15, curl, 15, 18], [8, curl, 15, 19]]);
   await page.tap('#t-progress'); await expect(page.locator('#l-' + curl)).toBeVisible(); await expect(page.locator('#st-' + curl)).toHaveCount(0, { timeout: 1000 });
 });
 
-test.fail('more reps than ever at the same weight is a personal best, also past 15', async ({ page }) => {
+test('more reps than ever at the same weight is a personal best, also past 15', async ({ page }) => {
   await seed(page, [[5, curl, 10, 16]]); await page.tap('#go-g'); await page.tap('#b-' + curl); await page.tap('#ot'); await page.fill('#vr', '18'); await page.tap('#logother'); await page.tap('#finish');
   await expect(page.locator('#done')).toBeVisible(); await expect(page.locator('#newbest')).toContainText('10 kg × 18', { timeout: 1000 });
 });
 
-test.fail('a muscle that was trained a little does not say Nothing yet', async ({ page }) => {
+test('a muscle that was trained a little does not say Nothing yet', async ({ page }) => {
   await seed(page, [[10, chest, 40, 10]]); await page.tap('#t-progress'); await page.tap('#sp-28'); await page.tap('#aslist'); await page.tap('#mr-triceps');
   await expect(page.locator('#mpart')).toContainText('1 set in 4 weeks'); await expect(page.locator('#mpart')).not.toContainText('Nothing yet', { timeout: 1000 });
 });
 
-test.fail('looking at a machine’s weights in lb and saving does not change them', async ({ page }) => {
+test('looking at a machine’s weights in lb and saving does not change them', async ({ page }) => {
   const m = { min: 2.5, gap: 2.5, bands: [{ from: 40, gap: 5 }], u: 'kg' };
   await seed(page, [[10, chest, 40, 10]], { collections: { g: { ...gym, gaps: { [chest]: m } } }, prefs: { main: { unit: 'lb', place: 'g' } } });
   await openGaps(page); await page.tap('#savegaps'); await expect(page.locator('dialog')).toBeHidden(); expect(await gaps(page)).toEqual({ [chest]: m });

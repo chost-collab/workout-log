@@ -17,26 +17,28 @@ const trainsOf = id => TRAINS[moveOf(id)?.[0]] || {};
 function muscleSets(workouts, now, days = 7) {
   const n = Object.fromEntries(MUSCLE_LIST.map(([k]) => [k, 0]));
   for (const d of workouts) if (d.t <= now && d.t > now - days * DAY) for (const s of d.sets) for (const [m, k] of Object.entries(trainsOf(s.id))) n[m] += k;
-  for (const m in n) n[m] = Math.round(n[m] * 7 / days * 2) / 2;
+  for (const m in n) n[m] = n[m] && Math.max(0.5, Math.round(n[m] * 7 / days * 2) / 2);
   return n;
 }
 const levelOf = n => n >= 10 ? 3 : n >= 4 ? 2 : n > 0 ? 1 : 0; // 4 a week is a useful minimum, about 10 is the aim for size
 // Estimated best single lift (Epley). With no weight, the reps themselves. Reps past 15 say little about strength, so they stop counting there.
 // Where the weight helps, less is better: it is then minus the weight, plus a little for reps.
 const strength = s => helps(s.id) ? s.r / 100 - s.w : s.w ? s.w * (1 + (s.r === 1 ? 0 : Math.min(s.r, 15)) / 30) : s.r;
+// Whether one set is better than another. At the same weight more reps always are, also past 15.
+const beats = (s, a) => strength(s) > strength(a) || s.w === a.w && s.r > a.r;
 const pickOf = (l, better) => l.reduce((a, s) => !a || better(s, a) ? s : a, null);
 // One point per workout, oldest first. An exercise ever done with weight is only charted on its weighted sets.
 function seriesOf(id, workouts) {
   const all = workouts.map(d => ({ t: d.t, plan: d.plan, sets: d.sets.filter(s => s.id === id) })).filter(d => d.sets.length).sort((a, b) => a.t - b.t), help = helps(id), weighted = help || all.some(d => d.sets.some(s => s.w));
   return all.map(d => ({ ...d, used: weighted && !help ? d.sets.filter(s => s.w) : d.sets })).filter(d => d.used.length).map(d => {
-    const top = pickOf(d.used, (s, a) => strength(s) > strength(a) || strength(s) === strength(a) && s.w > a.w), v = strength(top);
+    const top = pickOf(d.used, (s, a) => beats(s, a) || strength(s) === strength(a) && s.w > a.w), v = strength(top);
     return { ...d, top, v, show: help ? top.w : v, weighted }; // show is what the chart draws
   });
 }
 function bestsOf(series) {
   if (!series.length) return null;
   const flat = series.flatMap(d => d.sets.map(s => ({ ...s, t: d.t })));
-  return { lift: pickOf(series, (d, a) => d.v > a.v), heavy: pickOf(flat, (s, a) => (helps(s.id) ? s.w < a.w : s.w > a.w) || s.w === a.w && s.r > a.r), reps: pickOf(flat, (s, a) => s.r > a.r || s.r === a.r && s.w > a.w) };
+  return { lift: pickOf(series, (d, a) => beats(d.top, a.top)), heavy: pickOf(flat, (s, a) => (helps(s.id) ? s.w < a.w : s.w > a.w) || s.w === a.w && s.r > a.r), reps: pickOf(flat, (s, a) => s.r > a.r || s.r === a.r && s.w > a.w) };
 }
 // Stuck: the last 4 workouts or more, over 3 weeks or more, without beating the best before them.
 function stuckSince(series, now) {
@@ -61,7 +63,7 @@ function changesOf(id, series) {
 function newBests(sets, before) {
   return [...new Set(sets.map(s => s.id))].map(id => {
     const old = seriesOf(id, before), now = seriesOf(id, [{ t: Infinity, sets }])[0];
-    return old.length && now && now.weighted === old[0].weighted && now.v > bestsOf(old).lift.v ? { id, set: now.top } : null;
+    return old.length && now && now.weighted === old[0].weighted && beats(now.top, bestsOf(old).lift.top) ? { id, set: now.top } : null;
   }).filter(Boolean);
 }
 

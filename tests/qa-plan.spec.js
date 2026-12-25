@@ -84,3 +84,17 @@ test('restoring an older backup leaves the planned workout going on alone', asyn
   await page.setInputFiles('#file', { name: 'b.json', mimeType: 'application/json', buffer }); await page.tap('#restore'); await expect(page.locator('dialog')).toBeHidden();
   expect(await live(page)).toEqual(before); await expect(box(page, chest)).toContainText('Set 3 of 3');
 });
+
+test('deleting a set that made the plan drop one, then undo, puts the plan back as it was', async ({ page }) => {
+  await start(page); await typed(page, chest, 6, 42.5); await typed(page, chest, 6, 40); await tap(page, '#back'); const before = (await live(page)).plan; await expect(today(page)).toContainText('2 of 17 sets');
+  await openSet(page); await page.tap('#delset'); expect((await live(page)).plan).not.toEqual(before); await page.tap('#toast button'); expect((await live(page)).plan).toEqual(before);
+  await tap(page, '#back'); await openSet(page); await page.fill('#vr', '9'); await page.tap('#saveset'); await tap(page, '#back'); await expect(today(page)).toContainText('2 of 18 sets');
+});
+
+/* ---------- known bug ---------- */
+
+test.fail('a set corrected in History counts when the workout is reopened', async ({ page }) => {
+  await start(page); await typed(page, chest, 10, 100); await page.tap('#finish'); await tap(page, '#done');
+  await page.tap('#t-history'); await page.tap('.day >> nth=0'); await page.tap('.chips button'); await page.fill('#vw', '40'); await page.tap('#saveset'); await page.tap('#back'); await page.tap('#t-home'); await page.tap('#reopen');
+  await expect(box(page, chest)).toContainText('Set 2 of 3'); await expect(box(page, chest)).toContainText('try 40 kg', { timeout: 1000 });
+});

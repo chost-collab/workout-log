@@ -1,1 +1,23 @@
-# workout-log
+# Workout log
+
+A web app for logging sets at the gym or at home. It installs from Chrome, works offline and keeps everything on the phone.
+
+**App:** https://chost-collab.github.io/workout-log/
+
+## Working on it
+
+Plain HTML, CSS and JavaScript, with no build step.
+
+- `index.html`, `style.css`, `app.js`: the app
+- `exercises.js`: built-in exercises, the equipment they need, and their drawings
+- `sw.js`: the offline copy and updates
+- `tools/stamp.js`: run `node tools/stamp.js` after any change, so phones notice the new release
+- `npm ci && npm test`: browser tests, also run by GitHub Actions on every push
+
+Rules that must hold:
+
+- `chost-collab.github.io` is shared with another app. Every localStorage key starts with `workoutlog.` and every cache with `workoutlog-cache-`. Never call `localStorage.clear()` or touch other caches.
+- Updates must never change or drop saved data. Keep old data readable.
+- This code is public. No names, emails, keys or personal data.
+
+The Barlow fonts are under the SIL Open Font License, in `fonts/LICENSE`.

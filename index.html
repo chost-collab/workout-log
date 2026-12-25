@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Workout log</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Log sets at the gym or at home. Works offline.">
+<meta name="theme-color" content="#13151a">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<button id="update" hidden>Update ready, tap to refresh</button>
+<main id="app"></main>
+<div class="tabs"><button data-a="nav" data-v="" id="t-home">Log</button><button data-a="nav" data-v="history" id="t-history">History</button><button data-a="nav" data-v="settings" id="t-settings">Settings</button></div>
+<div id="toast" role="status" hidden></div>
+<dialog id="dlg" aria-label="Edit"></dialog>
+<script src="exercises.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

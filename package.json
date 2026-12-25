@@ -1,0 +1,10 @@
+{
+  "name": "workout-log",
+  "private": true,
+  "license": "UNLICENSED",
+  "scripts": {
+    "stamp": "node tools/stamp.js",
+    "test": "node tools/stamp.js --check && playwright test"
+  },
+  "devDependencies": { "@playwright/test": "1.56.1" }
+}

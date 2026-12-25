@@ -78,3 +78,14 @@ test('backups carry workouts, and restoring never starts or ends one', async ({ 
   await page.setInputFiles('#file', file); await page.tap('#restore'); await expect(page.locator('.cards')).toBeVisible();
   await page.tap('#t-history'); await expect(page.locator('.dh')).toContainText('Home, 2 sets, 10 min');
 });
+
+test('finishing long after the last set ends the workout at that set', async ({ page }) => {
+  await seed(page);
+  await page.tap('#go-h'); await log(page, 'biceps-curl'); await minutes(page, 20); await log(page, 'biceps-curl'); await minutes(page, 25);
+  await page.tap('#finish'); await expect(page.locator('#mins')).toHaveText('45 min');
+  await minutes(page, 10); await expect(page.locator('#mins')).toHaveText('20 min');
+  await page.tap('#done'); await page.tap('#t-history'); await expect(page.locator('.dh')).toContainText('Home, 2 sets, 20 min');
+  // Reopened and carried on, it counts up to the finish again.
+  await page.tap('#t-home'); await page.tap('#reopen'); await log(page, 'biceps-curl'); await page.tap('#finish'); await expect(page.locator('#mins')).toHaveText('55 min');
+  await page.tap('#done'); await page.tap('#t-history'); await expect(page.locator('.dh')).toContainText('Home, 3 sets, 55 min');
+});

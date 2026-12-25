@@ -1,5 +1,4 @@
 // QA checks of workout sessions: updating mid-day, the four-hour finish, repeated taps, backups and links during a workout.
-// Tests marked `test.fail` describe a known bug. Once it is fixed, change `test.fail` to `test` in the same commit.
 const { test, expect } = require('@playwright/test');
 const fs = require('fs');
 
@@ -18,9 +17,9 @@ const file = b => ({ name: 'b.json', mimeType: 'application/json', buffer: Buffe
 const oldSet = (p, t) => ({ p, ex: 'x-leg-press', n: 'Leg press', w: 10, r: 8, u: 'kg', t });
 const heads = page => page.locator('.dh small');
 
-/* ---------- known bugs ---------- */
+/* ---------- bugs that were fixed ---------- */
 
-test.fail('letters such as g, p and y are not cut off in names', async ({ page }) => {
+test('letters such as g, p and y are not cut off in names', async ({ page }) => {
   await seed(page); await page.evaluate(() => document.fonts.ready);
   // Room below the baseline, against how far the lowest letter reaches.
   const cut = () => page.evaluate(() => [...document.querySelectorAll('.nm')].map(e => {
@@ -32,7 +31,7 @@ test.fail('letters such as g, p and y are not cut off in names', async ({ page }
   await page.tap('#go-g'); expect(await cut()).toBe(0);
 });
 
-test.fail('a set being typed when the workout finishes by itself is not silently dropped', async ({ page }) => {
+test('a set being typed when the workout finishes by itself is not silently dropped', async ({ page }) => {
   await seed(page); await page.tap('#go-g'); await log(page);
   await page.tap('#b-x-leg-press'); await page.tap('#ot'); await page.fill('#vw', '55');
   await minutes(page, 241);
@@ -43,7 +42,7 @@ test.fail('a set being typed when the workout finishes by itself is not silently
   expect(kept || await page.locator('#toast').isVisible()).toBe(true);
 });
 
-test.fail('restoring a backup made halfway does not shorten a workout finished since', async ({ page }) => {
+test('restoring a backup made halfway does not shorten a workout finished since', async ({ page }) => {
   await seed(page); await page.tap('#go-g'); await log(page); await minutes(page, 10); await log(page);
   await page.tap('#t-settings'); const [d] = await Promise.all([page.waitForEvent('download'), page.tap('#backup')]);
   const half = fs.readFileSync(await d.path(), 'utf8');
@@ -53,7 +52,7 @@ test.fail('restoring a backup made halfway does not shorten a workout finished s
   await expect(page.locator('dialog')).toBeHidden(); await expect(heads(page)).toContainText('3 sets, 50 min', { timeout: 1000 });
 });
 
-test.fail('quick repeated taps on Finish workout stay on the start screen', async ({ page }) => {
+test('quick repeated taps on Finish workout stay on the start screen', async ({ page }) => {
   await seed(page); await page.tap('#go-g'); await log(page); await page.tap('#finish');
   const b = await page.locator('#done').boundingBox();
   for (let i = 0; i < 3; i++) await page.touchscreen.tap(b.x + b.width / 2, b.y + b.height / 2);
@@ -97,4 +96,11 @@ test('renaming or deleting a place keeps its workouts in History', async ({ page
   await page.tap('#t-history'); await expect(heads(page)).toHaveText('Big gym, 1 set ›');
   await page.tap('#t-home'); await page.tap('#ed-g'); await page.tap('#delplace'); await page.waitForSelector('.cards');
   await page.tap('#t-history'); await expect(heads(page)).toContainText('1 set'); await page.tap('.day'); await expect(page.locator('.chips button')).toHaveCount(1);
+});
+
+test('a renamed and then deleted place keeps its new name in History', async ({ page }) => {
+  await page.goto('./'); await page.tap('#fg'); await page.tap('#a-x-leg-press'); await page.tap('#saveplace'); await page.tap('.card .hit');
+  await page.tap('#b-x-leg-press'); await page.tap('#op1'); await page.tap('#op1'); await page.tap('#finish'); await page.tap('#done');
+  await page.tap('[data-a=editplace]'); await page.tap('#rename'); await page.fill('#rname', 'Old gym'); await page.tap('#saverename'); await page.tap('#delplace');
+  await page.tap('#t-history'); await expect(page.locator('.dh')).toContainText('Old gym, 1 set');
 });

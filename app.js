@@ -59,6 +59,8 @@ function groups(){
 const group=id=>groups().find(g=>g.id===id);
 const placeName=g=>own(all('collections'),g.p)?.name||g.n||'';
 const doneNow=()=>{const w=cur();return w?group(w.id)?.sets||[]:[]};
+// When a workout finished now would end: at its last set if that was over half an hour ago.
+const endOf=w=>{const t=doneNow().at(-1)?.t||0,now=Date.now();return Math.max(w.at+1,t&&now-t>18e5?t:now)};
 const minsOf=n=>n<1?'Under a minute':n+' min';
 // Finishes a workout left for four hours without a set, counting its time up to the last set. True if it did.
 function autoEnd(){
@@ -271,7 +273,7 @@ function samePlaces(b){
     for(const w of Object.values(b.workouts))if(w.p===id)w.p=mine.id;
     if(b.prefs.main?.place===id)b.prefs.main.place=mine.id;
   }}
-function restore(b){samePlaces(b);if(cur())delete b.workouts[cur().id];for(const id in b.collections)b.collections[id].kit||=db.collections[id]?.kit||null;if(b.saved)(b.prefs.main??={}).backup=Math.max(b.saved,db.prefs.main?.backup||0);for(const l of LISTS)for(const id in b[l])db[l][id]=l==='prefs'?{...db[l][id],...b[l][id]}:b[l][id];for(const d in b.days)db.days[d]={...db.days[d],...b.days[d]};LAST=GROUPS=null;writeAll()}
+function restore(b){samePlaces(b);if(cur())delete b.workouts[cur().id];for(const id in b.workouts)if(db.workouts[id]?.end>b.workouts[id].end)b.workouts[id]=db.workouts[id];for(const id in b.collections)b.collections[id].kit||=db.collections[id]?.kit||null;if(b.saved)(b.prefs.main??={}).backup=Math.max(b.saved,db.prefs.main?.backup||0);for(const l of LISTS)for(const id in b[l])db[l][id]=l==='prefs'?{...db[l][id],...b[l][id]}:b[l][id];for(const d in b.days)db.days[d]={...db.days[d],...b.days[d]};LAST=GROUPS=null;writeAll()}
 // Remembers everything as it is now. Calling the result puts it back.
 function snapshot(){const before=structuredClone(db);return()=>{for(const d in db.days)if(!before.days[d])write('day.'+d,null);db=before;LAST=GROUPS=null;writeAll()}}
 function writeAll(){let bad=false;for(const l of LISTS){write(l,db[l]);bad||=saveFailed}for(const d in db.days){write('day.'+d,db.days[d]);bad||=saveFailed}saveFailed=bad}
@@ -316,13 +318,13 @@ function tick(){
   if(shownDay!==dayId()||autoEnd())dirty=true;
   if(dirty&&idle()&&!leaving)return render();
   const w=cur(),r=$('rest'),m=$('mins');
-  if(m&&w){const n=Math.floor((Date.now()-w.at)/6e4);m.textContent=$('done')||$('cancel')?minsOf(n):n<1?'Just started':n+' min'}
+  if(m&&w){const n=Math.floor((($('done')?endOf(w):Date.now())-w.at)/6e4);m.textContent=$('done')||$('cancel')?minsOf(n):n<1?'Just started':n+' min'}
   if(r){const s=doneNow().at(-1),n=s?(Date.now()-s.t)/1000:1e9;r.textContent=n<3600?'Rest '+clock(Math.max(0,n)):''}}
 function toast(m,u,label='Undo'){undo=u;$('toast').innerHTML=`<span>${esc(m)}</span>${u?`<button data-a="undo">${label}</button>`:'<span style="min-height:44px"></span>'}`;$('toast').hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>$('toast').hidden=true,6000)}
 const vals=()=>S.sheet.v;
 const parse=(k,t)=>{const n=parseFloat(t.replace(',','.'));return isFinite(n)&&n>=0?Math.min(9999,k==='w'?Math.round(n*100)/100:Math.round(n)):null};
 
-function addSet(e,r,w){const now=cur();if(!now)return render();const x=ex(e),d=dayId(),id=uid();putSet(d,id,{p:now.p,s:now.id,ex:e,n:x.name,w,r,u:unit(),t:Date.now()});S.pick=null;render();$('b-'+e)?.focus({preventScroll:true});toast(x.name+', '+fmt({w,r,u:unit()}),()=>putSet(d,id,null))}
+function addSet(e,r,w){const now=cur();if(!now){S.pick=null;render();return toast('That workout had already finished, so this set was not logged. Start a new one first.')}const x=ex(e),d=dayId(),id=uid();putSet(d,id,{p:now.p,s:now.id,ex:e,n:x.name,w,r,u:unit(),t:Date.now()});S.pick=null;render();$('b-'+e)?.focus({preventScroll:true});toast(x.name+', '+fmt({w,r,u:unit()}),()=>putSet(d,id,null))}
 // Reads weights as people type them: "1, 4.5 10 and 15kg", "2x10kg" (a pair of tens), "4,5" (four and a half).
 const readWeights=t=>t.replace(/\d+\s*[x×]\s*(?=\d)/gi,'').replace(/(kg|lbs?)\s*[x×]\s*\d+/gi,'$1').split(/\s+/).map(w=>w.replace(/^(\d+),5(?=\D*$)/,'$1.5')).join(' ').split(/[^\d.]+/).map(Number).filter(v=>v>0&&v<=999);
 // Adds what was typed for one kind of weight. False when none of it could be read.
@@ -366,7 +368,7 @@ const A={
   for(const[k,w]of Object.entries(all('workouts')))if(w.end&&!group(k))putWorkout(k,null);// workouts whose sets were all deleted
   S.pick=S.part=S.saved=null;$('toast').hidden=true;setPref({place:c.id});putWorkout(uid(),{p:c.id,n:c.name,at:Date.now(),end:0});show()},
  cancel(){const w=cur();if(!w||doneNow().length)return;putWorkout(w.id,null);S.pick=null;if(route())leave();else show()},
- finish(){const w=cur();if(!w||leaving)return;const{id,...o}=w;S.pick=S.part=null;S.saved=id;$('toast').hidden=true;putWorkout(id,{...o,end:Math.max(Date.now(),o.at+1)});leave()},
+ finish(){const w=cur();if(!w||leaving)return;const{id,...o}=w;S.pick=S.part=null;S.saved=id;$('toast').hidden=true;putWorkout(id,{...o,end:endOf(w)});leave()},
  reopen(){const w=own(all('workouts'),S.saved||'');if(!w||cur())return;putWorkout(S.saved,{...w,end:0});S.saved=null;show()},
  editplace(b){S.saved=null;setPref({place:b.id});go('place')},
  part(b){S.pick=null;S.part=b.p||null;show()},
@@ -407,7 +409,7 @@ const A={
   const fresh=!D.id;if(fresh)D.seen=NEWEST;const id=store(D);D=null;if(!fresh)return leave(1);S.part=null;S.newName='';keepDraft();setPref({place:id});leave()},
  editpart(b){D=draft(here());go(b.v)},
  rename(){S.sheet={t:'rename',name:here().name};sheet();$('rname').focus()},
- saverename(){const n=S.sheet.name.trim();if(!n)return $('rname').focus();const{id,...c}=here();put('collections',id,{...c,name:n});A.close()},
+ saverename(){const n=S.sheet.name.trim();if(!n)return $('rname').focus();const{id,...c}=here();put('collections',id,{...c,name:n});for(const[k,w]of Object.entries(all('workouts')))if(w.p===id)putWorkout(k,{...w,n});A.close()},
  delplace(){if(leaving)return;const{id,...c}=here();put('collections',id,null);S.part=null;leave();toast('Deleted '+c.name+'. Logged sets are kept.',()=>put('collections',id,c))},
  editex(b){const x=ex(b.id);S.sheet={t:'ex',id:b.id,own:!libOf(b.id),part:x.part||'',kit:x.kit||'',pic:picKey(x),name:x.name,body:x.body||0,inc:x.inc||2.5};sheet();$('dlg').scrollTop=0},
  uses(b){S.sheet.kit=S.sheet.kit===b.k?'':b.k;sheet()},
@@ -417,7 +419,9 @@ const A={
  saveex(){const s=S.sheet;if(!s.name.trim())return $('ename').focus();put('exercises',s.id,{name:s.name.trim(),body:s.body,kit:s.kit,inc:s.inc,...(s.pic===slug(s.id)?{}:{pic:s.pic}),...(s.own&&s.part?{part:s.part}:{})});A.close()},
  close(){S.sheet=null;sheet();render()}
 };
-addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b){A[b.dataset.a](b.dataset);keepDraft()}});
+// Quick extra taps on Finish must not press what appears under the finger next.
+let guard=null;const extraTap=e=>guard&&e.timeStamp-guard.t<600&&Math.hypot(e.clientX-guard.x,e.clientY-guard.y)<40;
+addEventListener('click',e=>{if(e.detail&&extraTap(e)){guard.t=e.timeStamp;return}const b=e.target.closest('[data-a]');guard=null;if(b){if(b.id==='done')guard={t:e.timeStamp,x:e.clientX,y:e.clientY};A[b.dataset.a](b.dataset);keepDraft()}});
 addEventListener('submit',e=>{e.preventDefault();addKit(e.target.dataset.k);render()});
 addEventListener('keydown',e=>{if(e.key!=='Enter')return;const b={cname:'named',rname:'saverename',ename:'saveex'}[e.target.id];if(b)A[b]();else if(e.target.id==='find')e.target.blur()});
 addEventListener('input',e=>{const t=e.target,d=t.dataset;if(t.id.startsWith('kit-')){D.typed[t.id.slice(4)]=t.value;return keepDraft()}

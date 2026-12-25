@@ -194,20 +194,44 @@ const incOf=id=>ex(id)?.inc||2.5;
 const slug=id=>id?.slice(2)||'';
 // A picture's name: the one chosen for the exercise, or its own. A stand-in from before it had its own is ignored.
 const picKey=x=>{const own=slug(x?.id);return Object.hasOwn(P,x?.pic||'')&&!(HOW[own]&&libOf(x.id)&&HOW[own].borrowed===x.pic)?x.pic:Object.hasOwn(P,own)?own:'chest-press-machine'};
-const draw=(k,t,arrows)=>`<svg class="pic" viewBox="0 0 100 100" aria-hidden="true">${drawMove(k,t,arrows)}</svg>`,PICS={};
-const pic=k=>PICS[k]??=draw(k,P[k]);// drawn once, as the lists can show nearly a hundred
-// The moving picture: hold the start, move, hold the finish, return more slowly.
-function phase(ms){const s=ms/1000%4,ease=t=>t*t*(3-2*t);return s<.5?0:s<1.7?ease((s-.5)/1.2):s<2.2?1:1-ease((s-2.2)/1.8)}
-let moveT;
-function animate(){clearInterval(moveT);const k=slug(S.moving);if(!HOW[k])return;const t0=Date.now(),step=()=>{const m=$('mv');if(!m)return clearInterval(moveT);if(!document.hidden)m.innerHTML=draw(k,phase(Date.now()-t0))};step();moveT=setInterval(step,40)}
+// Small pictures take a moment to work out the first time, so the ones on screen are drawn first and the rest between other work.
+const PICS={},pic=k=>`<svg class="pic" viewBox="0 0 100 100" aria-hidden="true" data-pic="${k}">${PICS[k]||''}</svg>`;
+let picT;
+function fillPics(ms=50){
+  clearTimeout(picT);const end=performance.now()+ms;
+  do{
+    const l=[...document.querySelectorAll('[data-pic]:empty')];if(!l.length)return;
+    const e=l.find(e=>{const b=e.getBoundingClientRect();return b.width&&b.bottom>0&&b.top<innerHeight})||l[0],k=e.dataset.pic;e.innerHTML=PICS[k]??=drawMove(k,P[k]);
+  }while(performance.now()<end);
+  picT=setTimeout(fillPics,16,8)}
+
+/* ---------- the moving picture ----------
+   FIG is the one on the open how-to page: view is Both or one view's name, turned the angle it was dragged to, soft what drawMove keeps for each view. */
+let FIG=null,figT;
+const figOf=id=>{if(FIG?.id!==id){const l=Object.keys(moveViews(id));FIG={id,view:l.length>1?'Both':l[0],turned:null,t:0,clock:0,play:!matchMedia('(prefers-reduced-motion: reduce)').matches,soft:{}}}return FIG};
+function player(id){
+  const f=figOf(id),all=Object.keys(moveViews(id)),l=f.view==='Both'?all:[f.view],note=moveNote(id);
+  return `<div class="views${l.length<2?' one':''}" id="fig">${l.map(n=>`<button class="v" data-view="${n}" ${l.length>1?`data-a="view" data-k="${n}" aria-label="${n} view, tap to enlarge"`:`aria-label="${n} view, drag to turn"`}><span>${f.turned?'Turned':n}</span><svg viewBox="0 0 100 100" aria-hidden="true"></svg></button>`).join('')}</div>
+   <div class="vbar">${(all.length>1?['Both',...all]:[]).map(n=>`<button data-a="view" data-k="${n}" id="vw-${n.replace(' ','-')}" aria-pressed="${n===f.view&&!f.turned}">${n}</button>`).join('')}<button data-a="play" id="play">${f.play?'Pause':'Play'}</button></div>
+   ${note?`<p class="mnote" id="mnote">${esc(note)}</p>`:''}${l.length<2?'<p class="soft small mnote">Drag the picture to turn it.</p>':''}`}
+function drawFig(){const f=FIG,V=moveViews(f.id);for(const b of document.querySelectorAll('#fig .v')){const n=b.dataset.view,soft=f.soft[n]??={};soft.now=performance.now();b.querySelector('svg').innerHTML=drawMove(f.id,f.t,f.turned||V[n],{arrows:f.t<.02&&!f.turned,soft})}}
+// Hold the start, move, hold the finish, return more slowly. A burpee is a lot to fit in, so it gets longer.
+function phase(ms,k=1){const s=ms/1000/k%4.6,ease=t=>t*t*(3-2*t);return s<.6?0:s<2.1?ease((s-.6)/1.5):s<2.8?1:1-ease((s-2.8)/1.8)}
+function animate(){
+  clearInterval(figT);if(!$('fig')||!FIG)return;let last=performance.now();drawFig();
+  figT=setInterval(()=>{
+    const f=FIG,e=$('fig'),now=performance.now(),d=Math.min(80,now-last);last=now;if(!f||!e)return clearInterval(figT);
+    if(!f.play||document.hidden||e.getBoundingClientRect().bottom<0)return;
+    f.clock+=d;const t=phase(f.clock,f.id==='burpee'?1.6:1);if(t!==f.t||Object.values(f.soft).some(q=>q.old&&now-q.since<200)){f.t=t;drawFig()}},33)}
+function turn(by,from){FIG.turned=[from[0]-by,from[1]];document.querySelector('#fig .v span').textContent='Turned';for(const b of document.querySelectorAll('.vbar [aria-pressed=true]'))b.setAttribute('aria-pressed',false);drawFig()}
 
 /* ---------- pages ----------
    The address after # names the page, so Android's back button closes it. Each step into the app is one deeper. */
 let leaving=false;const scrolls=[];
 const route=()=>location.hash.slice(1),depth=()=>history.state?.d||0;
 function show(y=0){render();scrollTo(0,y);if(S.focus&&$('op1')){S.focus=0;$('op1').scrollIntoView({block:'center'});$('op1').focus({preventScroll:true})}}
-function go(v){scrolls[depth()]=scrollY;S.moving=null;if(!v.startsWith('ex/'))S.pt=null;S.kept=S.erased=0;history.pushState({d:depth()+1},'','#'+v);show()}
-function swap(v){S.moving=null;history.replaceState(history.state,'','#'+v);show();after()}
+function go(v){scrolls[depth()]=scrollY;FIG=null;if(!v.startsWith('ex/'))S.pt=null;S.kept=S.erased=0;history.pushState({d:depth()+1},'','#'+v);show()}
+function swap(v){FIG=null;history.replaceState(history.state,'','#'+v);show();after()}
 // Opens the page that was waiting for the way back to finish.
 function after(){const v=S.then;S.then='';if(v)go(v)}
 // Steps back n pages, or to the main screen when n is left out. Falls back to a plain change if this page was opened directly.
@@ -215,7 +239,7 @@ function leave(n=depth()){
   if(leaving)return;const to=route().startsWith('place/')&&n===1&&!cur()?'place':'';
   if(!depth())return swap(to);
   leaving=true;history.go(-n);setTimeout(()=>{if(leaving){leaving=false;swap('')}},1000)}
-function arrived(){leaving=false;S.moving=null;if(S.erased&&route())history.replaceState(history.state,'','#');// the page underneath could be Settings or an old #add= link
+function arrived(){leaving=false;FIG=null;if(S.erased&&route())history.replaceState(history.state,'','#');// the page underneath could be Settings or an old #add= link
   if(!route())S.plan=null;if(readLink())return;
   if(!route().startsWith('new')&&!route().startsWith('place/')&&D){
     const d=D;D=null;
@@ -333,11 +357,10 @@ const gapOf=(id,at)=>{const m=own(at.gaps||{},id),k=v=>conv(v,m.u);return m?{min
 const gapText=(id,at)=>{const m=gapOf(id,at),k=v=>v+' '+unit();return`Every ${k(m.gap)}${m.min?', from '+k(m.min):''}${m.bands.map(b=>`, then every ${k(b.gap)} from ${k(b.from)}`).join('')}`};
 const favButton=id=>`<button class="fill wide fb" data-a="star" data-id="${esc(id)}" id="fb">${star(isFav(id))}${isFav(id)?'Remove from favourites':'Add to favourites'}</button>`;
 function exercise(id){
-  const x=ex(id)||{id},h=libOf(id)&&HOW[slug(id)],n=nameOf(id),log=setsByDay(id),[a,b]=h?.labels||['Start','Finish'];
+  const x=ex(id)||{id},h=libOf(id)&&HOW[slug(id)],n=nameOf(id),log=setsByDay(id);
   const has=c=>boxes(c).some(x=>x.id===id),at=here()&&has(here())?here():places().find(has),kit=(at||here())?.kit,can=needOf(x).split(/[+|]/).filter(k=>ANGLES[k]),set=can.filter(k=>angles(kit).includes(k)),blocked=!at&&here()&&!fits(x,here().kit);
   return `${backBar(ex(id)?`<button data-a="editex" data-id="${esc(id)}" id="edx">Edit</button>`:'')}${notice()}<div class="pad ex"><h1>${esc(n)}</h1>${h?`<p class="soft">${worksOf(id)}</p>${favButton(id)}
-   ${S.moving===id?`<div class="mv" id="mv"></div>`:`<div class="two"><figure>${draw(h.id,0,true)}<figcaption>${a}</figcaption></figure><figure>${draw(h.id,1)}<figcaption>${b}</figcaption></figure></div>`}${moveNote(h.id)?`<p class="soft mnote" id="mnote">${esc(moveNote(h.id))}</p>`:''}
-   <button class="fill wide" data-a="move" data-id="${esc(id)}" id="move">${S.moving===id?'Show '+a.toLowerCase()+' and '+b.toLowerCase():'Show it moving'}</button>
+   ${player(h.id)}
    <ol>${h.steps.map(s=>`<li>${esc(s)}</li>`).join('')}</ol>${can.length?`<p class="angle"><b>Bench position:</b> ${(set.length?set:can).map(k=>ANGLES[k][0].toLowerCase()).join(' or ')}${blocked?`<span class="soft">. Your bench at ${esc(here().name)} doesn’t have this ticked.</span>`:''}</p>`:''}<p class="avoid"><b>Avoid:</b> ${esc(h.avoid)}</p>`:`${x.part?`<p class="soft">${esc(x.part)}</p>`:''}${ex(id)?favButton(id):''}<div class="mv">${pic(picKey(x))}</div>`}
    ${canGap(id,at)?`<button class="row fill see" data-a="gaps" data-id="${esc(id)}" data-p="${esc(at.id)}" id="gapex"><span class="tx"><b>Weights at ${esc(at.name)}</b><small>${gapText(id,at)}</small></span><span aria-hidden="true">›</span></button>`:''}
    <a class="fill yt" id="yt" target="_blank" rel="noopener noreferrer" href="https://www.youtube.com/results?search_query=${encodeURIComponent('how to '+n)}"><b>Find a video on YouTube</b><span class="soft small">Needs internet</span></a>
@@ -569,7 +592,7 @@ function sheet(){
   if(s.t==='set')h=`<h2>${esc(ex(s.set.ex)?.name||s.set.n)}</h2><p class="soft">${esc(dayName(s.d))}, ${esc(new Date(s.set.t).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}))}</p>${steppers(s.v)}${end('Save','saveset','saveset','<button class="fill" data-a="delset" id="delset">Delete</button>')}`;
   if(s.t==='other')h=`<h2>${esc(ex(s.id).name)}</h2>${owned(s.id)?`<p class="small soft" style="margin-bottom:6px">Weights you have here</p><div class="opt">${owned(s.id).map(w=>`<button data-a="setw" data-n="${w}" id="sw${w}" aria-pressed="${s.v.w===w}">${w?w+' '+unit():'No weight'}</button>`).join('')}</div>`:''}${steppers(s.v)}${canGap(s.id,here())?`<button class="fill wide" style="margin-top:8px" data-a="gaps" data-id="${esc(s.id)}" data-p="${esc(here().id)}" id="gapsheet">Change the gaps between weights</button>`:''}${end('Log set','logother')}`;
   if(s.t==='gaps')h=gapSheet(s,end('Save','savegaps'));
-  d.innerHTML='<div class="sh">'+h+'</div>';if(!d.open)d.showModal();d.scrollTop=y;if(f&&$(f)&&d.contains($(f)))$(f).focus({preventScroll:true})}
+  d.innerHTML='<div class="sh">'+h+'</div>';if(!d.open)d.showModal();d.scrollTop=y;fillPics();if(f&&$(f)&&d.contains($(f)))$(f).focus({preventScroll:true})}
 
 /* ---------- render ---------- */
 let shownDay;
@@ -596,7 +619,7 @@ function render(){
   document.body.className=h||!here()?(tabs?'':/^(next|swap|add)/.test(h)?'page bare':'page'):'log';document.querySelector('.tabs').hidden=!tabs;
   for(const t of['home','history','progress','settings'])$('t-'+t).toggleAttribute('aria-current',t===(h||'home'));
   const parts=document.querySelector('.parts');if(parts&&strip!=null)parts.scrollLeft=strip;
-  if(S.moving)animate();
+  animate();fillPics();
   if(f&&$(f)&&$('app').contains($(f)))$(f).focus({preventScroll:true});tick()}
 const idle=()=>!down&&document.activeElement?.tagName!=='INPUT';
 function soft(){dirty=true;if(idle())render()}
@@ -659,7 +682,8 @@ const A={
  more(){S.more=(S.more||30)+30;render()},
  unit(b){if(unit()===b.u)return;setPref({unit:b.u});S.pick=null;render()},
  by(b){S.by=b.k;S.more=0;show()},
- move(b){S.moving=S.moving===b.id?null:b.id;render()},
+ view(b){FIG.view=b.k;FIG.turned=null;FIG.soft={};render()},
+ play(){FIG.play=!FIG.play;$('play').textContent=FIG.play?'Pause':'Play'},
 
  start(b){const c=places().find(c=>c.id===b.id);if(cur()||!c)return;begin(c);show()},
  plan(b){S.saved=null;setPref({place:b.id});S.plan={p:b.id,areas:[],limit:0,list:null,swaps:[]};go('plan')},
@@ -773,6 +797,12 @@ addEventListener('input',e=>{const t=e.target,d=t.dataset;if(t.id.startsWith('ki
   else if(t.id==='rname'||t.id==='ename')S.sheet.name=t.value;keepDraft()});
 addEventListener('focusin',e=>{if(e.target.dataset?.k)e.target.select?.()});
 addEventListener('change',e=>{const d=e.target.dataset;if(d.k&&S.sheet)e.target.value=vals()[d.k]});
+// Dragging the big picture sideways turns it. Arrow keys do too.
+let drag=null;const big=e=>e.target.closest?.('#fig.one .v');
+addEventListener('pointerdown',e=>{const b=big(e);if(b&&FIG){drag=[e.clientX,FIG.turned||moveViews(FIG.id)[FIG.view]];b.setPointerCapture(e.pointerId)}});
+addEventListener('pointermove',e=>{if(drag&&FIG&&$('fig')&&(FIG.turned||Math.abs(e.clientX-drag[0])>3))turn(Math.round((e.clientX-drag[0])*.6),drag[1])});
+for(const n of['pointerup','pointercancel'])addEventListener(n,()=>drag=null);
+addEventListener('keydown',e=>{const d={ArrowLeft:-15,ArrowRight:15}[e.key];if(d&&big(e)){e.preventDefault();turn(d,FIG.turned||moveViews(FIG.id)[FIG.view])}});
 addEventListener('pointerdown',()=>down=true,true);for(const n of['pointerup','pointercancel'])addEventListener(n,()=>setTimeout(()=>down=false,60),true);
 history.scrollRestoration='manual';addEventListener('popstate',arrived);
 // Another tab of this app changed something, or the app came back after a while (perhaps on a new day).

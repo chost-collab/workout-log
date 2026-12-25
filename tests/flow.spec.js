@@ -18,7 +18,7 @@ const visit = async (page, url) => { await page.goto('about:blank'); await page.
 
 test('every exercise has a body part, steps and a picture that moves', async ({ page }) => {
   const bad = await page.evaluate(() => {
-    const broken = id => !drawn(id) || [0, .3, .7, 1].some(t => /NaN|undefined|Infinity/.test(drawMove(id, t, !t))) || drawMove(id, 0) === drawMove(id, 1), known = { ...WK, ...GEAR, ...ANGLES, machine: 1 };
+    const broken = id => !drawn(id) || [0, .3, .7, 1].some(t => /NaN|undefined|Infinity/.test(Object.values(moveViews(id)).map(v => drawMove(id, t, v, { arrows: !t })).join(''))) || !Object.keys(moveViews(id)).length || drawMove(id, 0) === drawMove(id, 1), known = { ...WK, ...GEAR, ...ANGLES, machine: 1 };
     return EX.filter(e => !PARTS.includes(e.part) || e.steps.length !== 3 || !e.avoid || !e.works || broken(e.id) || P[e.id] == null
       || (e.needs || '').split(/[+|]/).some(n => n && !known[n])).map(e => e.id).concat(EX.length === new Set(EX.map(e => e.id)).size ? [] : ['duplicate']);
   });
@@ -31,8 +31,12 @@ test('the how-to page shows steps and a moving picture, and logs from there', as
   await page.tap('#h-x-goblet-squat');
   await expect(page.locator('li')).toHaveCount(3);
   await expect(page.locator('#yt')).toHaveAttribute('href', 'https://www.youtube.com/results?search_query=how%20to%20Goblet%20squat');
-  await expect(page.locator('.two svg')).toHaveCount(2); await page.tap('#move'); const a = await page.innerHTML('#mv');
-  await expect.poll(() => page.innerHTML('#mv')).not.toBe(a);
+  await expect(page.locator('#fig svg')).toHaveCount(2); const frame = () => page.innerHTML('#fig svg >> nth=0'), a = await frame(); await expect.poll(frame).not.toBe(a);
+  await page.tap('#play'); await expect(page.locator('#play')).toHaveText('Play'); const still = await frame(); await page.waitForTimeout(300); expect(await frame()).toBe(still);
+  // One view, large, that turns when dragged.
+  await page.tap('#fig .v >> nth=1'); await expect(page.locator('#fig svg')).toHaveCount(1); const front = await frame(), box = await page.locator('#fig .v').boundingBox();
+  await page.mouse.move(box.x + 100, box.y + 100); await page.mouse.down(); await page.mouse.move(box.x + 200, box.y + 100, { steps: 4 }); await page.mouse.up(); expect(await frame()).not.toBe(front); await expect(page.locator('#fig .v span')).toHaveText('Turned');
+  await page.tap('#vw-Both'); await expect(page.locator('#fig svg')).toHaveCount(2);
   await page.tap('#logthis'); await expect(page.locator('.ask .nm')).toHaveText('Goblet squat');
   await page.tap('#op1'); await page.tap('#op1');
   await expect(page.locator('#b-x-goblet-squat small')).toHaveText('1 set, 4.5 kg × 10');
@@ -117,4 +121,11 @@ test('exercises first shared as custom ones now use the built-in entry', async (
   expect(box).toBe(await page.evaluate(h => { const d = document.createElement('div'); d.innerHTML = h; return d.innerHTML; }, own));
   await page.tap('#change');
   await expect(page.locator('.have button', { hasText: 'Hack squat machine' })).toHaveCount(1);
+});
+
+test('every small picture gets drawn, and an exercise with one view opens large', async ({ page }) => {
+  await atHome(page, ['x-biceps-curl', 'x-goblet-squat'], kit(), { seen: 99 }); await expect(page.locator('.box [data-pic]:empty')).toHaveCount(0);
+  await page.evaluate(() => { localStorage.setItem('workoutlog.collections', JSON.stringify({ h: { name: 'Home', items: LIB.map(x => x.id), kit: null, at: 1, seen: 99 } })); }); await page.reload(); await page.tap('#pt-all');
+  await expect(page.locator('.box [data-pic]')).toHaveCount(98); await expect(page.locator('.box [data-pic]:empty')).toHaveCount(0, { timeout: 15000 });
+  const one = await page.evaluate(() => LIB.find(x => Object.keys(moveViews(x.id.slice(2))).length === 1).id); await page.evaluate(id => go('ex/' + id), one); await expect(page.locator('#fig.one svg')).toHaveCount(1);
 });

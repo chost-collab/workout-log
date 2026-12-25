@@ -188,7 +188,7 @@ test('leaves the other app on this address alone, and repairs its own cache', as
   expect(await page.evaluate(async () => [localStorage.getItem('other'), (await caches.keys()).includes('other-v1')])).toEqual(['1', true]);
   await page.evaluate(async () => { for (const k of await caches.keys()) if (k !== 'other-v1') await caches.delete(k); });
   await page.reload();
-  await expect.poll(() => page.evaluate(async () => { const k = (await caches.keys()).find(x => x.startsWith('workoutlog-cache-')); return k ? (await (await caches.open(k)).keys()).length : 0; })).toBe(12);
+  await expect.poll(() => page.evaluate(async () => { const k = (await caches.keys()).find(x => x.startsWith('workoutlog-cache-')); return k ? (await (await caches.open(k)).keys()).length : 0; })).toBe(13);
   await context.setOffline(true); await page.reload(); await expect(page.locator('#b-x-leg-press')).toBeVisible(); await context.setOffline(false);
 });
 

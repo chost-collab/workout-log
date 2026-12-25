@@ -1,0 +1,154 @@
+// Planned workouts: making a plan, swapping, what's next, and weights that adjust.
+const { test, expect } = require('@playwright/test');
+const fs = require('fs');
+
+test.use({ viewport: { width: 412, height: 891 }, isMobile: true, hasTouch: true });
+let errors;
+test.beforeEach(async ({ page }) => { errors = []; page.on('pageerror', e => errors.push(e.message)); await page.clock.install({ time: new Date(2026, 5, 3, 10, 0) }); await page.goto('./'); });
+test.afterEach(() => expect(errors).toEqual([]));
+
+const gym = ['chest-press-machine', 'incline-dumbbell-press', 'pec-fly-machine', 'lat-pulldown', 'seated-cable-row', 'machine-row', 'assisted-pull-up', 'leg-press'].map(i => 'x-' + i);
+const places = { h: { name: 'Home', items: ['x-biceps-curl', 'x-hammer-curl', 'x-overhead-triceps-extension', 'x-push-up'], kit: { u: 'kg', w: { dumbbell: [1, 4.5, 10, 15] }, has: [] }, at: 1, seen: 99 }, g: { name: 'Gym', items: [...gym, 'u-mine1'], kit: null, at: 2 } };
+const old = new Date(2026, 5, 1, 9).getTime();
+const sets = (p, ex, w, ...reps) => Object.fromEntries(reps.map((r, i) => [ex.slice(2) + i, { p, s: 'old1', ex, n: ex, w, r, u: 'kg', t: old + i * 1e5 }]));
+const history = { 'day.2026-06-01': { ...sets('g', 'x-chest-press-machine', 40, 12, 12, 12), ...sets('g', 'x-lat-pulldown', 50, 10, 9, 8), ...sets('g', 'x-seated-cable-row', 40, 7, 7, 6), ...sets('g', 'x-assisted-pull-up', 30, 12, 12, 12) }, workouts: { old1: { p: 'g', n: 'Gym', at: old, end: old + 3e6 } } };
+const seed = async (page, more = {}) => { await page.evaluate(o => { for (const k in o) localStorage.setItem('workoutlog.' + k, JSON.stringify(o[k])); }, { collections: places, exercises: { 'u-mine1': { name: 'My rope thing', body: 0, kit: '', inc: 2.5, part: 'Back' } }, prefs: { main: { unit: 'kg', place: 'h' } }, ...more }); await page.reload(); };
+const get = (page, k) => page.evaluate(k => JSON.parse(localStorage.getItem('workoutlog.' + k) || '{}'), k);
+const live = async page => Object.values(await get(page, 'workouts')).find(w => !w.end);
+// Buttons that bring up another page ignore quick extra taps, so wait like a person would.
+const calm = page => page.waitForTimeout(650);
+const tap = async (page, s) => { await page.tap(s); await calm(page); };
+const plan = async (page, place, areas, min = 0) => { await tap(page, '#pl-' + place); for (const a of areas) await page.tap('#ar-' + a); await page.tap('#li-' + min); await tap(page, '#makeplan'); };
+const log = async (page, id, r = 1, w = 1) => { await page.tap('#b-x-' + id); await page.tap('#op' + r); await page.tap('#op' + w); await calm(page); };
+const other = async (page, id, r) => { await page.tap('#b-x-' + id); await page.tap('#ot'); await page.fill('#vr', String(r)); await page.tap('#logother'); await calm(page); };
+const names = page => page.locator('.grid .nm').allTextContents();
+
+test('a plan is made, swapped, started and carried through to History', async ({ page }) => {
+  await seed(page, history);
+  await tap(page, '#pl-g'); await expect(page.locator('#makeplan')).toHaveCount(0); await expect(page.locator('.areas button')).toHaveText(['Legs', 'Chest', 'Back']);
+  await page.tap('#fullbody'); await expect(page.locator('.areas [aria-pressed=true]')).toHaveCount(3); await page.tap('#ar-Legs'); await page.tap('#li-45'); await tap(page, '#makeplan');
+  await expect(page.locator('h1')).toHaveText('Chest and back'); await expect(page.locator('#plansum')).toHaveText('About 43 min, 5 exercises, 15 sets');
+  await expect(page.locator('#p-x-chest-press-machine')).toContainText('3 sets of 8 to 12, 42.5 kgUp from 40 kg: you hit every rep last time');
+  await expect(page.locator('#p-x-lat-pulldown')).toContainText('50 kgSame weight as last time, aim for 9 reps');
+  await expect(page.locator('#p-x-seated-cable-row')).toContainText('37.5 kgDown from 40 kg: last time was heavy');
+  await expect(page.locator('#p-x-pec-fly-machine')).toContainText('3 sets of 10 to 15New to you, so start light');
+  // Looking at an exercise, or a reload, keeps the plan.
+  await page.tap('#p-x-pec-fly-machine'); await page.reload(); await page.tap('#back'); await expect(page.locator('.prow')).toHaveCount(5);
+  await tap(page, '#sx-x-lat-pulldown'); await expect(page.locator('.rec')).toHaveCount(2); await expect(page.locator('.rec').first()).toContainText('RecommendedAssisted pull-up');
+  await expect(page.locator('#to-u-mine1')).toHaveClass('row once'); // the user's own exercises are never recommended
+  await tap(page, '#to-x-assisted-pull-up'); await expect(page.locator('#toast')).toContainText('Swapped to Assisted pull-up');
+  await expect(page.locator('#p-x-assisted-pull-up')).toContainText('27.5 kgDown from 30 kg: you hit every rep last time'); // less help is harder
+  await page.tap('#toast button'); await expect(page.locator('#p-x-lat-pulldown')).toBeVisible();
+  await tap(page, '#sx-x-pec-fly-machine'); await tap(page, '#leaveout'); await expect(page.locator('#plansum')).toContainText('4 exercises, 12 sets');
+  await tap(page, '#startplan'); await expect(page.locator('h1')).toHaveText('Where do you want to start?'); await tap(page, '.rec');
+  await expect(page.locator('#mins')).toHaveText(/Just started, about \d+ min to go/); await expect(page.locator('#today')).toContainText('Your plan 0 of 12 sets');
+  expect(await names(page)).toEqual(['Chest press machine', 'Lat pulldown', 'Incline dumbbell press', 'Seated cable row']);
+  await log(page, 'chest-press-machine'); await page.reload();
+  await expect(page.locator('.box.next')).toContainText('Set 2 of 3, try 42.5 kg'); await expect(page.locator('#pt-plan')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('#rest')).toHaveText(/Rest 0:0\d of 2:00/);
+  await page.tap('#finish'); await expect(page.locator('main')).toContainText('11 planned sets left. You can finish now anyway.'); await tap(page, '#done');
+  await page.tap('#reopen'); await expect(page.locator('#today')).toContainText('Your plan 1 of 12 sets');
+  // Tapping a place still starts without a plan.
+  await page.tap('#finish'); await tap(page, '#done'); await page.tap('#go-g'); await expect(page.locator('#pt-plan')).toHaveCount(0); await expect(page.locator('#today')).toContainText('No sets yet');
+});
+
+test('what’s next opens when an exercise is done, and only changes the order', async ({ page }) => {
+  await seed(page, history); await plan(page, 'g', ['Chest', 'Back'], 45); await tap(page, '#startplan'); await tap(page, '#back');
+  await log(page, 'chest-press-machine'); await log(page, 'chest-press-machine'); await log(page, 'chest-press-machine');
+  await expect(page.locator('h1')).toHaveText('What’s next?'); await expect(page.locator('main')).toContainText('Chest press machine done. Rest 0:0');
+  await page.clock.runFor(150000); await expect(page.locator('#rest')).toHaveText(/Rest 2:3\d of 2:00/); // it carries on past the target
+  await expect(page.locator('.rec')).toContainText('Lat pulldown'); await expect(page.locator('.alt').first()).toContainText('Best alternativeSeated cable row');
+  await tap(page, '#nx-x-seated-cable-row');
+  expect(await names(page)).toEqual(['Seated cable row', 'Lat pulldown', 'Incline dumbbell press', 'Pec fly machine', 'Chest press machine']);
+  await expect(page.locator('.box').last()).toContainText('✓ Done');
+  // Logging another box moves it to the front, and Undo puts the plan back.
+  await log(page, 'pec-fly-machine'); expect((await names(page))[0]).toBe('Pec fly machine');
+  await page.tap('#toast button'); expect((await names(page))[0]).toBe('Seated cable row'); await expect(page.locator('#today')).toContainText('3 of 15 sets');
+  await page.tap('#different'); await expect(page.locator('.recs button')).toHaveCount(4); await tap(page, '#back');
+  await log(page, 'seated-cable-row'); await log(page, 'seated-cable-row'); await log(page, 'seated-cable-row');
+  await page.tap('#toast button'); await expect(page.locator('.box.next')).toContainText('Set 3 of 3'); await expect(page.locator('#today')).toContainText('5 of 15 sets');
+});
+
+test('weights and sets adjust during a workout, and Undo puts them back', async ({ page }) => {
+  await seed(page, history); await plan(page, 'g', ['Chest', 'Back']); await tap(page, '#startplan'); await tap(page, '.rec');
+  await page.tap('#b-x-chest-press-machine'); await expect(page.locator('.same')).toHaveText('8 reps'); await page.tap('#op1'); await expect(page.locator('.same')).toHaveText('42.5 kg'); await page.tap('#bk'); await page.tap('#bk');
+  await other(page, 'chest-press-machine', 6); await expect(page.locator('#toast')).toContainText('Next set 40 kg, as that one was heavy');
+  await page.tap('#toast button'); await expect(page.locator('.box.next')).toContainText('3 sets, try 42.5 kg');
+  await other(page, 'chest-press-machine', 6); await other(page, 'chest-press-machine', 7);
+  await expect(page.locator('h1')).toHaveText('What’s next?'); await expect(page.locator('#toast')).toContainText('That was heavy, so there’s one set fewer');
+  await page.tap('#toast button'); await expect(page.locator('.box.next')).toContainText('Set 2 of 3, try 40 kg');
+  await other(page, 'chest-press-machine', 14); await expect(page.locator('.box.next')).toContainText('Set 3 of 3, try 42.5 kg');
+  const w = await live(page), day = await get(page, 'day.2026-06-03');
+  expect(w.plan.log.map(l => [day[l.s].w, day[l.s].r, l.w, l.to, l.why])).toEqual([[42.5, 6, 42.5, 40, 'down'], [40, 14, 40, 42.5, 'up']]);
+  expect(w.plan.start[0]).toEqual({ ex: 'x-chest-press-machine', sets: 3, first: 3, w: 42.5, u: 'kg', aim: 8, why: 'up', was: 40 });
+});
+
+test('at home, plans use only the weights owned there', async ({ page }) => {
+  await seed(page, { 'day.2026-06-01': { ...sets('h', 'x-biceps-curl', 10, 15, 15, 15), ...sets('h', 'x-hammer-curl', 15, 15, 15, 15), ...sets('h', 'x-push-up', 0, 18, 18, 18) }, workouts: { old1: { p: 'h', n: 'Home', at: old, end: old + 3e6 } } });
+  await plan(page, 'h', ['Arms', 'Chest']);
+  await expect(page.locator('#p-x-biceps-curl')).toContainText('10 kgSame weight as last time, aim for 16 reps'); // 15 kg is a big jump
+  await expect(page.locator('#p-x-hammer-curl')).toContainText('4 sets of 10 to 15, 15 kgOne more set'); // nothing heavier here
+  await expect(page.locator('#p-x-push-up')).toContainText('4 sets of 8 to 15One more set');
+});
+
+test('swapping midway keeps the sets already done and plans the rest', async ({ page }) => {
+  await seed(page, history); await plan(page, 'g', ['Back']); await tap(page, '#startplan'); await tap(page, '.rec');
+  await log(page, 'lat-pulldown'); await tap(page, '#sx-x-lat-pulldown'); await expect(page.locator('#kept')).toHaveText('The 1 set you’ve done will still be saved.');
+  const total = await page.evaluate(() => going().total); await tap(page, '#to-x-assisted-pull-up');
+  await expect(page.locator('#sx-x-assisted-pull-up')).toBeVisible(); await expect(page.locator('#today')).toContainText(`1 of ${total} sets`, { timeout: 8000 });
+  expect((await live(page)).plan.list[0]).toMatchObject({ ex: 'x-assisted-pull-up', sets: 2 });
+  expect(Object.keys(await get(page, 'day.2026-06-03'))).toHaveLength(1);
+});
+
+test('quick double taps don’t press what comes next', async ({ page }) => {
+  await seed(page, history); await tap(page, '#pl-g'); await page.tap('#ar-Chest');
+  const twice = async s => { const b = await page.locator(s).boundingBox(), x = b.x + b.width / 2, y = b.y + b.height / 2; await page.touchscreen.tap(x, y); await page.touchscreen.tap(x, y); await calm(page); };
+  await twice('#makeplan'); await expect(page.locator('#startplan')).toBeVisible();
+  await twice('.prow .fill >> nth=0'); await expect(page.locator('#leaveout')).toBeVisible();
+  await twice('#leaveout'); await expect(page.locator('#startplan')).toBeVisible(); expect(await live(page)).toBeUndefined();
+  await twice('#startplan'); await expect(page.locator('h1')).toHaveText('Where do you want to start?');
+});
+
+test('plans travel in backups, and bad ones are left out', async ({ page }, info) => {
+  await seed(page, history); await plan(page, 'g', ['Chest', 'Back'], 30); await tap(page, '#sx-x-lat-pulldown'); await tap(page, '.rec >> nth=0');
+  await tap(page, '#startplan'); await tap(page, '.rec'); await log(page, 'chest-press-machine'); await page.tap('#finish'); await tap(page, '#done');
+  await page.tap('#t-settings'); const [dl] = await Promise.all([page.waitForEvent('download'), page.tap('[data-a=backup]')]);
+  const file = info.outputPath('b.json'); await dl.saveAs(file); const before = await get(page, 'workouts'), o = JSON.parse(fs.readFileSync(file));
+  o.workouts.bad1 = { p: 'g', n: 'Gym', at: old, end: old + 1e6, plan: { list: [{ ex: '<img src=x>', sets: 3 }, 'x', null], log: 5, swaps: {} } };
+  o.workouts.odd1 = { p: 'g', n: 'Gym', at: old, end: old + 1e6, plan: { areas: ['Chest', 'Nope'], limit: 7, list: [{ ex: 'x-leg-press', sets: 1e9 }, { ex: 'x-leg-press', sets: 2 }] } };
+  fs.writeFileSync(file, JSON.stringify(o));
+  await page.evaluate(() => { for (const k of Object.keys(localStorage)) if (k.startsWith('workoutlog.')) localStorage.removeItem(k); }); await page.goto('./'); await page.reload();
+  await page.setInputFiles('#file', file); await page.tap('#restore'); const now = await get(page, 'workouts'), id = Object.keys(before).find(k => k !== 'old1');
+  expect(now[id]).toEqual(before[id]); expect(now[id].plan.swaps).toHaveLength(1); expect(now[id].plan.log).toHaveLength(1);
+  expect(now.bad1.plan).toBeUndefined(); expect(now.odd1.plan).toMatchObject({ areas: ['Chest'], limit: 0, log: [], swaps: [], list: [{ ex: 'x-leg-press', sets: 20 }] });
+});
+
+test('an exercise taken off the place drops out of the plan, and a place with nothing to plan says so', async ({ page }) => {
+  await seed(page, { ...history, collections: { ...places, m: { name: 'Mine', items: ['u-mine1'], kit: null, at: 3 } } });
+  await tap(page, '#pl-m'); await expect(page.locator('h1')).toHaveText('Nothing to plan with yet'); await page.tap('#back');
+  await plan(page, 'g', ['Chest']); await tap(page, '#startplan'); await tap(page, '.rec'); const n = await page.locator('.box').count();
+  await page.evaluate(() => { const k = 'workoutlog.collections', c = JSON.parse(localStorage[k]); c.g.items = c.g.items.filter(i => i !== 'x-pec-fly-machine'); localStorage[k] = JSON.stringify(c); }); await page.reload();
+  await expect(page.locator('.box')).toHaveCount(n - 1); await page.tap('#finish'); await expect(page.locator('.cards')).toBeVisible();
+  await page.tap('#toast button'); await expect(page.locator('#pt-plan')).toBeVisible(); // Cancel can be undone
+});
+
+test('every mix of areas and times gives a sensible plan, and suggestions stay within what is there', async ({ page }) => {
+  const bad = await page.evaluate(() => {
+    const bad = [], areas = Object.keys(AREAS), all = LIB.map(x => ({ id: x.id, part: x.part }));
+    for (const e of LIB) if (!moveOf(e.id)) bad.push('no movement: ' + e.id);
+    for (const id in MOVES) if (!LIB.some(x => bare(x.id) === id)) bad.push('unknown: ' + id);
+    for (const have of [all, all.filter(e => LIBID[e.id].g === 2), all.filter(e => LIBID[e.id].g < 1)]) {
+      const can = areasFor(have);
+      for (let m = 1; m < 64; m++) { const as = areas.filter((a, i) => m >> i & 1 && can.includes(a)); if (!as.length) continue;
+        for (const [t] of TIMES) { const { list, missed } = makePlan(as, t, have); if (!list.length || t && planMins(list) > t || !t && missed.length || new Set(list.map(e => e.ex)).size !== list.length || list.some(e => !have.some(h => h.id === e.ex))) bad.push([as, t, list.length]); } }
+      for (const e of have) { const s = swapsFor(e.id, have, [e.id]); if (s.rec.length + s.same.length + s.other.length !== have.length - 1) bad.push('swaps ' + e.id); }
+    }
+    const by = w => ({ down: w > 2.5 ? w - 2.5 : null, up: w + 2.5 }), L = [1, 4.5, 10, 15], own = w => ({ down: L.findLast(q => q < w) ?? null, up: L.find(q => q > w) ?? null });
+    for (const { id } of LIB) for (const st of [by, own]) for (const w of L) for (let r = 1; r < 25; r++) for (let p = 1; p < 5; p++) {
+      const a = afterSet(id, Array(p).fill({ w, r }), 3, st), b = startFor(id, [{ sets: Array(p).fill({ w, r }), planned: 3 }], st, 3);
+      if (!(a.w > 0 && b.w > 0 && a.aim > 0 && b.aim > 0 && b.sets > 1 && b.sets < 5) || st === own && !(L.includes(a.w) && L.includes(b.w))) bad.push([id, w, r, p]);
+    }
+    return bad.slice(0, 5);
+  });
+  expect(bad).toEqual([]);
+});

@@ -70,6 +70,50 @@ function autoEnd(){
   const w=cur();if(!w)return false;const l=doneNow(),t=l.at(-1)?.t||w.at;if(Date.now()-t<LIMIT&&own(all('collections'),w.p))return false;
   const{id,...o}=w;if(l.length){putWorkout(id,closed(o,Math.max(t,o.at+1),'normal'));S.saved=id}else putWorkout(id,null);S.pick=null;return true}
 
+/* ---------- planned workouts ----------
+   A workout started from a plan has plan: {areas, limit, list, start, swaps, log}.
+   list: what to do, in order, as {ex, sets, first: sets at the start, w, u, aim: reps, why, was: weight last time}. It changes as the
+   workout goes on, and start is how it began. w is null when there is nothing to suggest a weight from.
+   swaps: {from, to, i: place in the list, sets: planned, done: logged by then, at}, and to is '' for one left out.
+   log: one for each planned set, {s: set id, w, u, aim: what was suggested for it, to, next: what for the next one, sets: planned after it, why}. */
+const doneOf=(l,id)=>l.filter(s=>s.ex===id).length,sum=l=>l.reduce((a,b)=>a+b,0);
+const haveAt=c=>boxes(c).map(x=>({id:x.id,part:x.part})),favIds=()=>Object.keys(all('favourites'));
+// The plan of the workout going on, with what is done and left, or null. Leaves out exercises the place no longer has.
+function going(){
+  const p=cur()?.plan,c=here();if(!p||!c)return null;const mine=doneNow(),can=boxes(c).map(x=>x.id);
+  const list=p.list.map(q=>({...q,done:doneOf(mine,q.ex)})).filter(q=>ex(q.ex)&&(q.done||can.includes(q.ex))),left=list.filter(q=>q.done<q.sets);
+  // Sets done on an exercise before it was swapped still count.
+  const kept=Object.values(Object.fromEntries(p.swaps.map(w=>[w.from,w]))).filter(w=>!list.some(q=>q.ex===w.from)),old=sum(kept.map(w=>Math.min(w.done,doneOf(mine,w.from))));
+  return{...p,list,left,got:old+sum(list.map(q=>Math.min(q.done,q.sets))),total:old+sum(list.map(q=>q.sets))}}
+// The plan being looked at: the workout's, or the one not started yet.
+const planOpen=()=>cur()?cur().plan||null:S.plan?.list&&S.plan.p===here()?.id?S.plan:null;
+// The next easier and harder weights here for an exercise. Nothing is suggested on top of body weight until some has been used.
+function stepsAt(id){
+  const l=owned(id),n=incOf(id),body=ex(id)?.body,flip=helps(id);
+  return w=>{const down=l?l.findLast(q=>q<w)??null:w-n>0?Math.round((w-n)*100)/100:body&&w?0:null,up=body&&!w?null:l?l.find(q=>q>w)??null:Math.round((w+n)*100)/100;return flip?{down:up,up:down}:{down,up}}}
+const setsAs=(id,l)=>{const have=owned(id);return l.filter(s=>s.ex===id).map(s=>{const w=conv(s.w,s.u);return{w:have?near(have,w):w,r:s.r}})};
+// One exercise for a plan, with the weight, reps and sets to start on. Goes by workouts at this place, or anywhere if there are none.
+function planItem(id,sets){
+  const l=groups().filter(g=>!g.live&&g.sets.some(s=>s.ex===id)),same=l.filter(g=>g.p===here().id);
+  const past=(same.length?same:l).map(g=>({sets:setsAs(id,g.sets),planned:own(all('workouts'),g.id)?.plan?.list.find(q=>q.ex===id)?.first})),q=startFor(id,past,stepsAt(id),sets);
+  return{ex:id,sets:q.sets,first:q.sets,w:q.w,u:unit(),aim:q.aim,why:q.why,...(q.was==null?{}:{was:q.was})}}
+// Suggestions for a new plan. An extra set only stays if the plan still fits the time.
+function suggest(list,limit){const l=list.map(q=>planItem(q.ex,q.sets));if(limit)for(let i=l.length;i--;)if(l[i].why==='set'&&planTime(l)>limit*60)l[i]={...l[i],sets:list[i].sets,first:list[i].sets,why:'more'};return l}
+const setPlan=(id,plan)=>{const w=cur();if(w?.id!==id)return;const{id:_,...o}=w;putWorkout(id,{...o,plan})};
+const weightText=(w,u)=>w?conv(w,u)+' '+unit():'no weight';
+// Updates the plan after a set: what to do next, one set fewer after two short ones, and this exercise to the front of what is left.
+function adjust(setId,id){
+  const w=cur(),g=going(),q=g?.list.find(q=>q.ex===id);if(!q)return null;
+  const mine=setsAs(id,doneNow()),a=afterSet(id,mine,q.sets,stepsAt(id)),sets=q.sets-(a.drop?1:0),more=mine.length<sets,n={...w.plan.list.find(q=>q.ex===id),w:a.w,u:unit(),aim:a.aim,sets};
+  const full=o=>g.list.find(q=>q.ex===o.ex)?.done>=o.sets,rest=w.plan.list.filter(o=>o.ex!==id),left=g.left.filter(o=>o.ex!==id);
+  setPlan(w.id,{...w.plan,list:[...rest.filter(full),n,...rest.filter(o=>!full(o))],log:[...w.plan.log,{s:setId,w:q.w==null?null:conv(q.w,q.u),u:unit(),aim:q.aim,to:a.w,next:a.aim,sets,why:a.why}]});
+  return{done:mine.length===sets&&left.length>1,told:a.drop?`That was heavy, so there’s one set fewer${more?` and ${weightText(a.w)} next`:''}`:more&&/^(up|down)$/.test(a.why)?`Next set ${weightText(a.w)}, as that one was ${a.why==='up'?'easy':'heavy'}`:''}}
+// The plan with one exercise swapped, or left out when there is no "to". Only the sets still to do move over.
+function swapped(p,from,to){
+  const i=p.list.findIndex(q=>q.ex===from);if(i<0||p.list.some(q=>q.ex===to))return null;const mine=doneNow(),q=p.list[i],done=doneOf(mine,from);
+  let n=null;if(to){const had=doneOf(mine,to),sets=Math.max(1,q.sets-done)+had;n=planItem(to,sets);n={...n,sets,first:sets,why:/^(set|fewer)$/.test(n.why)?'more':n.why};if(had){const a=afterSet(to,setsAs(to,mine),sets,stepsAt(to));n={...n,w:a.w,aim:a.aim,why:a.why}}}
+  return{...p,list:p.list.toSpliced(i,1,...(n?[n]:[])),swaps:[...p.swaps,{from,to:to||'',i,sets:q.sets,done,at:Date.now()}]}}
+
 /* ---------- calories ----------
    Resting burn a day (Mifflin-St Jeor) x effort (2024 Compendium of Physical Activities) x time, to the nearest 10.
    The details never leave this phone, except in a backup file. A workout keeps the figure it was saved with. */
@@ -93,8 +137,8 @@ function last(id){
   if(!LAST){LAST=Object.create(null);for(const d of days().reverse())for(const s of listDay(d)){const e=LAST[s.ex]??={at:Object.create(null)};e.any=s;e.at[s.p]=s}}
   return LAST[id]?.at[here()?.id]||LAST[id]?.any}
 const fmt=s=>s.w?`${conv(s.w,s.u)} ${unit()} × ${s.r}`:plural(s.r,'rep');
-// Three rep choices and three weight choices, centred on the last set logged.
-function base(id){const x=ex(id),p=last(id);return p?{r:p.r,w:conv(p.w,p.u)}:{r:10,w:x?.body?0:unit()==='kg'?20:45,none:1}}
+// Three rep choices and three weight choices, centred on what the plan suggests, or else on the last set logged.
+function base(id){const x=ex(id),p=last(id),q=going()?.list.find(q=>q.ex===id);if(q?.w!=null)return{r:q.aim,w:conv(q.w,q.u)};if(q&&!p)return{r:q.aim,w:x?.body?0:unit()==='kg'?20:45,none:1};return p?{r:p.r,w:conv(p.w,p.u)}:{r:10,w:x?.body?0:unit()==='kg'?20:45,none:1}}
 // One step lower, the same, one step higher. The lower one stops at min; if v is already there, go up instead.
 const three=(v,step,min)=>{const lo=Math.max(min,v-step);return(lo<v?[lo,v,v+step]:[v,v+step,v+2*step]).map(x=>Math.round(x*100)/100)};
 // A kit's weights as [value, unit]. Plain numbers are in the kit's own unit; ones added in another unit keep theirs.
@@ -128,18 +172,20 @@ let leaving=false;const scrolls=[];
 const route=()=>location.hash.slice(1),depth=()=>history.state?.d||0;
 function show(y=0){render();scrollTo(0,y);if(S.focus&&$('op1')){S.focus=0;$('op1').scrollIntoView({block:'center'});$('op1').focus({preventScroll:true})}}
 function go(v){scrolls[depth()]=scrollY;S.moving=null;history.pushState({d:depth()+1},'','#'+v);show()}
-function swap(v){S.moving=null;history.replaceState(history.state,'','#'+v);show()}
+function swap(v){S.moving=null;history.replaceState(history.state,'','#'+v);show();after()}
+// Opens the page that was waiting for the way back to finish.
+function after(){const v=S.then;S.then='';if(v)go(v)}
 // Steps back n pages, or to the main screen when n is left out. Falls back to a plain change if this page was opened directly.
 function leave(n=depth()){
   if(leaving)return;const to=route().startsWith('place/')&&n===1&&!cur()?'place':'';
   if(!depth())return swap(to);
   leaving=true;history.go(-n);setTimeout(()=>{if(leaving){leaving=false;swap('')}},1000)}
-function arrived(){leaving=false;S.moving=null;if(readLink())return;
+function arrived(){leaving=false;S.moving=null;if(!route())S.plan=null;if(readLink())return;
   if(!route().startsWith('new')&&!route().startsWith('place/')&&D){
     const d=D;D=null;
     if(d.id){if(changed(d))toast('Changes not saved',()=>{addTyped(d);store(d)},'Save them')}
     else if(d.items.length||hasKit(d.kit)||hasTyped(d))toast(d.name+' isn’t saved yet',()=>{D=d;go(d.items.length||!d.kit?'new/items':'new/kit')},'Keep going')}
-  show(scrolls[depth()]||0)}
+  show(scrolls[depth()]||0);after()}
 
 /* ---------- views ---------- */
 const notice=()=>saveFailed?'<p class="note">Your last change could not be saved. Your phone may be out of storage. Make a backup in Settings.</p>':'';
@@ -165,26 +211,64 @@ function home(){
   const c=here();
   if(!c)return `<div class="top"><h1>Where do you train?</h1><p class="soft">Start with one. You can add the others later.</p></div>${notice()}<div class="first"><button data-a="newplace" data-n="Gym" id="fg">Gym${pic('lat-pulldown')}</button><button data-a="newplace" data-n="Home" id="fh">Home${pic('push-up')}</button><button class="pl" data-a="go" data-v="new" id="fo">Somewhere else</button><button data-a="choose" id="choose" class="rs">Restore from a backup</button></div>`;
   if(!cur())return start();
-  const mine=doneNow(),xs=boxes(c),parts=partsOf(xs),favs=xs.filter(x=>isFav(x.id));if(S.part===undefined)S.part=favs.length?'fav':null;if(S.part!=='fav'&&!parts.includes(S.part))S.part=null;const n=offers(c).length,shown=S.part==='fav'?favs:xs.filter(x=>!S.part||x.part===S.part);
+  const mine=doneNow(),xs=boxes(c),parts=partsOf(xs),favs=xs.filter(x=>isFav(x.id)),pl=going();if(S.part===undefined)S.part=pl?'plan':favs.length?'fav':null;if(S.part!=='fav'&&!(pl&&S.part==='plan')&&!parts.includes(S.part))S.part=null;
+  const pv=S.part==='plan',n=pv?0:offers(c).length,shown=pv?[...pl.left,...pl.list.filter(q=>q.done>=q.sets)].map(q=>ex(q.ex)):S.part==='fav'?favs:xs.filter(x=>!S.part||x.part===S.part);
   return `<header class="head"><nav><div class="tx"><h1>${esc(c.name)}</h1><span class="soft small" id="mins"></span></div><button class="fill" data-a="${mine.length?'go':'cancel'}" data-v="workout" id="finish">${mine.length?'Finish':'Cancel'}</button></nav>
-  <div class="parts" role="group" aria-label="Show">${['fav',null,...(parts.length>1?parts:[])].map(p=>`<button data-a="part" data-p="${p||''}" id="pt-${p?p.replace(' ','-'):'all'}" aria-pressed="${S.part===p}">${p==='fav'?'Favourites':p||'All'}</button>`).join('')}</div></header>${notice()}
+  <div class="parts" role="group" aria-label="Show">${[...(pl?['plan']:[]),'fav',null,...(parts.length>1?parts:[])].map(p=>`<button data-a="part" data-p="${p||''}" id="pt-${p?p.replace(' ','-'):'all'}" aria-pressed="${S.part===p}">${p==='plan'?'Plan':p==='fav'?'Favourites':p||'All'}</button>`).join('')}</div></header>${notice()}
   ${n?`<section class="offer" id="offer"><p>${plural(n,'more exercise')} you can do with your equipment</p><div><button class="go" data-a="addoffer" id="addoffer">Add ${n===1?'it':'all '+n}</button><button class="fill" data-a="nooffer" id="nooffer">Not now</button></div></section>`:''}
-  ${xs.length?'':'<p class="pad" style="padding-top:20px">No exercises here yet. Tap Change exercises to choose some.</p>'}
-  ${xs.length&&!shown.length?`<section class="nofav" id="nofav">${star(false)}<h2>${Object.keys(all('favourites')).length?'No favourites at '+esc(c.name):'No favourites yet'}</h2><p class="soft">Tap the star on any exercise to keep it here.</p><button class="fill" data-a="part" data-p="" id="showall">Show all exercises</button></section>`:''}
-  <div class="grid">${shown.map(x=>{const e=x.id,n=esc(x.name),v=base(e),done=mine.filter(s=>s.ex===e);
+  ${pv&&!shown.length?`<p class="pad" style="padding-top:20px">The exercises in this plan aren’t at ${esc(c.name)} any more. Tap All to see what is.</p>`:''}
+  ${xs.length||pv?'':'<p class="pad" style="padding-top:20px">No exercises here yet. Tap Change exercises to choose some.</p>'}
+  ${xs.length&&!pv&&!shown.length?`<section class="nofav" id="nofav">${star(false)}<h2>${Object.keys(all('favourites')).length?'No favourites at '+esc(c.name):'No favourites yet'}</h2><p class="soft">Tap the star on any exercise to keep it here.</p><button class="fill" data-a="part" data-p="" id="showall">Show all exercises</button></section>`:''}
+  <div class="grid">${shown.map(x=>{const e=x.id,n=esc(x.name),v=base(e),p=last(e),done=mine.filter(s=>s.ex===e),q=pv&&pl.list.find(q=>q.ex===e),full=q&&q.done>=q.sets,next=q&&pl.left[0]?.ex===e;
     if(S.pick?.id===e){const w=S.pick.r!=null,{o,cur}=w?weights(e,v):{o:three(v.r,2,1),cur:v.r};
       return `<div class="box ask" role="group" aria-label="${n}, choose ${w?'weight':'reps'}"><b class="nm">${n}</b>${o.map((k,i)=>`<button class="o ${k===cur&&!v.none?'same':''}" data-a="${w?'log':'reps'}" data-id="${esc(e)}" data-n="${k}" id="op${i}">${w?(k?k+' '+unit():'No weight'):plural(k,'rep')}</button>`).join('')}<footer><button data-a="${w?'pick':'unpick'}" data-id="${esc(e)}" id="bk"><span aria-hidden="true">‹ </span>${w?plural(S.pick.r,'rep'):'Back'}</button><button data-a="other" data-id="${esc(e)}" id="ot">Other</button></footer></div>`}
-    return `<div class="box"><button class="hit" data-a="pick" data-id="${esc(e)}" id="b-${esc(e)}"><span class="art">${pic(picKey(x))}<span class="pips">${'<i></i>'.repeat(Math.min(done.length,8))}</span></span><span class="cap"><span class="nm">${n}</span><small>${done.length?plural(done.length,'set')+', '+esc(fmt(done.at(-1))):v.none?'Not logged yet':'Last '+esc(fmt({...v,u:unit()}))}</small></span></button><button class="fav" data-a="star" data-id="${esc(e)}" id="st-${esc(e)}" aria-pressed="${isFav(e)}" aria-label="Favourite: ${n}">${star(isFav(e))}</button><button class="how" data-a="go" data-v="ex/${esc(e)}" id="h-${esc(e)}" aria-label="How to do ${n}"><span>?</span></button></div>`}).join('')}</div>
-  <div class="pad"><button class="fill wide" data-a="editpart" data-v="place/items" id="change">Change exercises</button></div>
-  <button class="today" data-a="go" data-v="workout" id="today"><span><b>This workout</b> ${mine.length?plural(mine.length,'set'):'No sets yet'}</span><span><span id="rest"></span><span aria-hidden="true"> ›</span></span></button>`}
+    return `<div class="box${next?' next':''}"><button class="hit" data-a="pick" data-id="${esc(e)}" id="b-${esc(e)}"><span class="art">${pic(picKey(x))}<span class="pips">${'<i></i>'.repeat(Math.min(done.length,8))}${q?'<i class="no"></i>'.repeat(Math.max(0,Math.min(q.sets,8)-done.length)):''}</span>${next?'<span class="tag">Next</span>':full?'<span class="tag did">✓ Done</span>':''}</span><span class="cap"><span class="nm">${n}</span><small>${q&&!full&&q.w?(done.length?`Set ${q.done+1} of ${q.sets}`:plural(q.sets,'set'))+', try '+weightText(q.w,q.u):q&&!done.length?plansets(q):done.length?(q?`${q.done} of ${plural(q.sets,'set')}`:plural(done.length,'set'))+', '+esc(fmt(done.at(-1))):p?'Last '+esc(fmt(p)):'Not logged yet'}</small></span></button>${q?full?'':`<button class="swp once" data-a="swapex" data-id="${esc(e)}" id="sx-${esc(e)}" aria-label="Swap ${n}"><span>Swap</span></button>`:`<button class="fav" data-a="star" data-id="${esc(e)}" id="st-${esc(e)}" aria-pressed="${isFav(e)}" aria-label="Favourite: ${n}">${star(isFav(e))}</button>`}<button class="how" data-a="go" data-v="ex/${esc(e)}" id="h-${esc(e)}" aria-label="How to do ${n}"><span>?</span></button></div>`}).join('')}</div>
+ ${pv&&pl.left.length>1?'<div class="pad"><button class="fill wide" data-a="go" data-v="next" id="different">Do a different one next</button></div>':'<div class="pad"><button class="fill wide" data-a="editpart" data-v="place/items" id="change">Change exercises</button></div>'}
+  <button class="today" data-a="go" data-v="workout" id="today"><span>${pl?.total?`<b>${pl.left.length?'Your plan':'Plan done'}</b> ${pl.got} of ${plural(pl.total,'set')}`:`<b>This workout</b> ${mine.length?plural(mine.length,'set'):'No sets yet'}`}</span><span><span id="rest"></span><span aria-hidden="true"> ›</span></span></button>`}
 
 // The start screen: a card for each place.
 function start(){
   const sv=S.saved&&group(S.saved),fresh=sv&&Date.now()-sv.sets.at(-1).t<LIMIT;
   return `<div class="top"><h1>Where are you working out?</h1><p class="soft">Tap a place to start your workout.</p></div>${notice()}<div class="cards">${places().map(c=>{const g=groups().find(g=>g.p===c.id),xs=boxes(c);
-    return `<section class="card"><button class="hit" data-a="start" data-id="${esc(c.id)}" id="go-${esc(c.id)}"><span class="tx"><span class="nm">${esc(c.name)}</span><small>${g?'Last workout '+(g.d===dayId()?'today':esc(dayName(g.d))):'No workouts yet'}</small></span>${pic(/home/i.test(c.name)||!xs.length?'push-up':picKey(xs[0]))}</button><footer><span class="soft small">${plural(xs.length,'exercise')}</span><button data-a="editplace" data-id="${esc(c.id)}" id="ed-${esc(c.id)}" aria-label="Edit ${esc(c.name)}">Edit</button></footer></section>`}).join('')}
+    return `<section class="card"><button class="hit" data-a="start" data-id="${esc(c.id)}" id="go-${esc(c.id)}"><span class="tx"><span class="nm">${esc(c.name)}</span><small>${g?'Last workout '+(g.d===dayId()?'today':esc(dayName(g.d))):'No workouts yet'}<br>${plural(xs.length,'exercise')}</small></span>${pic(/home/i.test(c.name)||!xs.length?'push-up':picKey(xs[0]))}</button><footer><button class="pln once" data-a="plan" data-id="${esc(c.id)}" id="pl-${esc(c.id)}" aria-label="Plan a workout at ${esc(c.name)}">Plan a workout</button><button data-a="editplace" data-id="${esc(c.id)}" id="ed-${esc(c.id)}" aria-label="Edit ${esc(c.name)}">Edit</button></footer></section>`}).join('')}
   <button class="fill wide" data-a="go" data-v="new" id="newplace">Add a place</button></div>
   ${sv?`<div class="today saved" id="saved" role="status"><span>${esc((placeName(sv)+' workout').trim())} saved, ${calOf(sv)?'about '+calOf(sv)+' calories':plural(sv.sets.length,'set')}</span>${fresh?'<button data-a="reopen" id="reopen">Reopen</button>':''}</div>`:''}`}
+
+const plansets=q=>`${plural(q.sets,'set')} of ${repsFor(q.ex)}${oneSide(q.ex)?' each side':''}`;
+// Why the plan starts where it does.
+function whyText(q){const was=q.was?weightText(q.was,q.u):'no weight',from=(q.w>q.was?'Up':'Down')+' from '+was;
+  return{new:ex(q.ex)?.body?'New to you':'New to you, so start light',up:from+': you hit every rep last time',down:from+': last time was heavy',set:'One more set: you hit every rep last time',fewer:'One set fewer, like your last two workouts'}[q.why]||(q.w?`Same weight as last time, aim for ${q.aim} reps`:`Aim for ${q.aim} reps`)}
+const listOf=l=>l.length<2?l.join(''):l.slice(0,-1).join(', ')+' and '+l.at(-1);
+const muscles=a=>{const m=MUSCLES[a];return `<svg class="mus" viewBox="0 0 100 100" aria-hidden="true"><path class="sk" d="${m.head}${m.skin}"/><path class="re" d="${m.rest}"/><path class="hot" d="${m.hot}"/></svg>`};
+const worksOf=id=>{const h=libOf(id)&&HOW[slug(id)];return h?`Works ${/^(the|your) /.test(h.works)?'':'your '}${esc(h.works)}`:esc(ex(id)?.part||'')};
+// Planning, step 1: which muscles and how long.
+function planAsk(c){
+  const p=S.plan,can=areasFor(haveAt(c));p.areas=p.areas.filter(a=>can.includes(a));const full=can.length>1&&p.areas.length===can.length;
+  if(!can.length)return `${backBar()}${notice()}<div class="pad ex"><h1>Nothing to plan with yet</h1><p class="soft">${esc(c.name)} has no built-in exercises to make a plan from. Add some first.</p><button class="fill wide" data-a="editpart" data-v="place/items" id="change">Change exercises</button></div>`;
+  return `${backBar()}${notice()}<div class="pad ex"><h1>What do you want to work?</h1><div class="have areas">${can.map(a=>`<button data-a="area" data-k="${a}" id="ar-${a}" aria-pressed="${p.areas.includes(a)}">${muscles(a)}<b>${a}</b></button>`).join('')}</div>
+  ${can.length>1?`<button class="fill wide on" data-a="fullbody" id="fullbody" aria-pressed="${full}">Full body</button>`:''}
+  <h2>How long have you got?</h2><div class="opt">${TIMES.map(([k,n])=>`<button data-a="limit" data-n="${k}" id="li-${k}" aria-pressed="${p.limit===k}">${n}</button>`).join('')}</div></div>
+  <div class="foot">${p.areas.length?'<button class="go once" data-a="makeplan" id="makeplan">Make my plan</button>':'<p class="soft">Pick at least one area</p>'}</div>`}
+// Step 2: the plan, before it starts.
+function planList(c){
+  const p=S.plan,can=areasFor(haveAt(c)),missed=(p.missed||[]).map(a=>a.toLowerCase());
+  return `<div class="head2">${backBar('<button data-a="back" id="changeplan">Change</button>')}<div class="top"><h1>${p.areas.length>3&&p.areas.length===can.length?'Full body':listOf(p.areas.map((a,i)=>i?a.toLowerCase():a))}</h1><p class="soft" id="plansum">About ${planMins(p.list)} min, ${plural(p.list.length,'exercise')}, ${plural(sum(p.list.map(q=>q.sets)),'set')}</p></div></div>${notice()}
+  ${missed.length?`<p class="pad small" style="padding-top:14px" id="missed">${p.limit?p.limit+' minutes isn’t long enough to fit in':'There wasn’t room for'} ${listOf(missed)} too.</p>`:''}
+  ${p.list.map(q=>{const n=esc(nameOf(q.ex));return `<div class="prow"><button class="row" data-a="go" data-v="ex/${esc(q.ex)}" id="p-${esc(q.ex)}" aria-label="How to do ${n}"><span class="th">${pic(picKey(ex(q.ex)))}</span><span class="tx"><b>${n}</b><span>${plansets(q)}${q.w?', '+weightText(q.w,q.u):''}</span><small${/^(up|set)$/.test(q.why)?' class="better"':''}>${whyText(q)}</small></span></button><button class="fill once" data-a="swapex" data-id="${esc(q.ex)}" id="sx-${esc(q.ex)}" aria-label="Swap ${n}">Swap</button></div>`}).join('')}
+  <div class="foot"><button class="go once" data-a="startplan" id="startplan">Start workout</button></div>`}
+// After an exercise is done, or any time: which one to do next. It only changes the order.
+function nextPage(g){
+  const c=nextChoices(g.left.map(q=>q.ex)),l=doneNow().at(-1),was=l&&g.list.find(q=>q.ex===l.ex&&q.done>=q.sets);
+  const row=(id,tag,first)=>{const q=g.left.find(q=>q.ex===id);return `<button class="row once ${first?'rec':'alt'}" data-a="choosenext" data-id="${esc(id)}" id="nx-${esc(id)}"><span class="th">${pic(picKey(ex(id)))}</span><span class="tx">${tag?`<span class="tag${first?'':' did'}">${tag}</span>`:''}<b>${esc(nameOf(id))}</b><small>${q.w?`${plural(q.sets-q.done,'set')}${q.done?' left':''} at ${weightText(q.w,q.u)}`:q.done?plural(q.sets-q.done,'set')+' left':plansets(q)}</small></span></button>`};
+  return `${backBar()}${notice()}<div class="pad ex"><h1>${l?'What’s next?':'Where do you want to start?'}</h1><p class="soft">${was?esc(nameOf(was.ex))+' done.':'If it’s busy, pick another. Nothing drops out of your plan.'} <span id="rest"></span></p><div class="recs">${row(c.first,'Next in your plan',1)}</div>
+  ${c.more.length?`<h2>Or do one of these first</h2><div class="recs">${c.more.map(q=>row(q.id,q.best?'Best alternative':'')).join('')}</div>`:''}</div>`}
+// Picking something else for one exercise in the plan.
+function swapPage(id,p,c){
+  const w=swapsFor(id,haveAt(c),p.list.map(q=>q.ex),favIds()),d=doneOf(doneNow(),id);
+  const row=(e,rec)=>`<button class="row once${rec?' rec':''}" data-a="swapto" data-from="${esc(id)}" data-id="${esc(e.id)}" id="to-${esc(e.id)}"><span class="th">${pic(picKey(ex(e.id)))}</span><span class="tx">${rec?'<span class="tag">Recommended</span>':''}<b>${esc(nameOf(e.id))}</b><small>${worksOf(e.id)}</small></span></button>`;
+  return `${backBar(p.list.length>1?`<button class="once" data-a="swapto" data-from="${esc(id)}" data-id="" id="leaveout">Leave it out</button>`:'')}${notice()}<div class="pad ex"><h1>Swap ${esc(nameOf(id))}</h1><p class="soft">${worksOf(id)}</p>${d?`<p class="soft" id="kept" style="margin-top:8px">The ${plural(d,'set')} you’ve done will still be saved.</p>`:''}
+  ${w.rec.length?`<div class="recs">${w.rec.map(e=>row(e,1)).join('')}</div>`:`<p style="margin-top:14px" id="norec">Nothing else at ${esc(c.name)} works the same muscles.</p>`}</div>
+  ${[[w.part&&w.part!=='Full body'?`Other ${w.part.toLowerCase()} exercises`:'Other full body exercises',w.same],['Other exercises',w.other]].filter(([,l])=>l.length).map(([n,l])=>`<h2 class="pad gh">${n}</h2>${l.map(e=>row(e)).join('')}`).join('')}`}
 
 const burn=()=>all('me').main?`<section class="burn"><h2 id="cal"></h2><p class="small">How hard was it?</p><div class="three">${Object.entries(EFFORT).map(([k,[n]])=>`<button class="fill" data-a="effort" data-k="${k}" id="ef-${k}" aria-pressed="${(cur().effort||'normal')===k}">${n}</button>`).join('')}</div></section>`
  :`<div class="pad" style="padding-top:14px"><button class="row fill see" data-a="go" data-v="me" id="seecal"><span class="tx"><b>See calories for your workouts</b><small>Add your height, weight and age</small></span><span aria-hidden="true">›</span></button></div>`;
@@ -192,7 +276,7 @@ const burn=()=>all('me').main?`<section class="burn"><h2 id="cal"></h2><p class=
 function workout(g){
   const l=g.sets,live=g.live,sum=[live?'<span id="mins"></span>':g.mins==null?'':minsOf(g.mins),plural(l.length,'set'),plural(uniq(l.map(s=>s.ex)).length,'exercise')].filter(Boolean).join(', '),n=esc(placeName(g));
   return `<div class="head2">${backBar()}<div class="top"><h1>${live?(n+' workout').trim():dayTitle(g.d)}</h1><p class="soft">${!live&&n?n+', ':''}${sum}</p>${calOf(g)?`<p class="soft cal">${calText(calOf(g))}</p>`:''}</div>${l.length?plates(l):''}</div>${notice()}${live&&l.length?burn():''}
-  <div class="pad">${l.length?`<p class="small soft" style="padding:14px 0 2px">Tap a set to change or delete it.</p>`+uniq(l.map(s=>s.ex)).map(e=>`<h3 class="exn">${esc(ex(e)?.name||l.find(s=>s.ex===e).n)}</h3>${chips(l.filter(s=>s.ex===e))}`).join(''):`<p style="padding-top:18px">${live?'Sets you log will show up here.':'No sets left in this workout.'}</p>`}</div>
+  <div class="pad">${l.length?`<p class="small soft" style="padding:14px 0 2px">${live&&going()?.left.length?`${plural(going().total-going().got,'planned set')} left. You can finish now anyway. `:''}Tap a set to change or delete it.</p>`+uniq(l.map(s=>s.ex)).map(e=>`<h3 class="exn">${esc(ex(e)?.name||l.find(s=>s.ex===e).n)}</h3>${chips(l.filter(s=>s.ex===e))}`).join(''):`<p style="padding-top:18px">${live?'Sets you log will show up here.':'No sets left in this workout.'}</p>`}</div>
   ${live?`<div class="foot two2"><button class="fill" data-a="back" id="keep">Keep going</button>${l.length?'<button class="go" data-a="finish" id="done">Finish workout</button>':'<button class="fill" data-a="cancel" id="cancel">Cancel workout</button>'}</div>`:''}`}
 const dayTitle=d=>d===dayId()?'Today':esc(dayName(d));
 
@@ -203,7 +287,7 @@ const favButton=id=>`<button class="fill wide fb" data-a="star" data-id="${esc(i
 function exercise(id){
   const x=ex(id)||{id},h=libOf(id)&&HOW[slug(id)],n=nameOf(id),log=setsByDay(id),[a,b]=h?.labels||['Start','Finish'];
   const has=c=>boxes(c).some(x=>x.id===id),at=here()&&has(here())?here():places().find(has),kit=(at||here())?.kit,can=needOf(x).split(/[+|]/).filter(k=>ANGLES[k]),set=can.filter(k=>angles(kit).includes(k)),blocked=!at&&here()&&!fits(x,here().kit);
-  return `${backBar(ex(id)?`<button data-a="editex" data-id="${esc(id)}" id="edx">Edit</button>`:'')}${notice()}<div class="pad ex"><h1>${esc(n)}</h1>${h?`<p class="soft">Works ${/^(the|your) /.test(h.works)?'':'your '}${esc(h.works)}</p>${favButton(id)}
+  return `${backBar(ex(id)?`<button data-a="editex" data-id="${esc(id)}" id="edx">Edit</button>`:'')}${notice()}<div class="pad ex"><h1>${esc(n)}</h1>${h?`<p class="soft">${worksOf(id)}</p>${favButton(id)}
    ${S.moving===id?`<div class="mv" id="mv"></div>`:`<div class="two"><figure>${draw(h.start)}<figcaption>${a}</figcaption></figure><figure>${draw(h.finish)}<figcaption>${b}</figcaption></figure></div>`}
    <button class="fill wide" data-a="move" data-id="${esc(id)}" id="move">${S.moving===id?'Show '+a.toLowerCase()+' and '+b.toLowerCase():'Show it moving'}</button>
    <ol>${h.steps.map(s=>`<li>${esc(s)}</li>`).join('')}</ol>${can.length?`<p class="angle"><b>Bench position:</b> ${(set.length?set:can).map(k=>ANGLES[k][0].toLowerCase()).join(' or ')}${blocked?`<span class="soft">. Your bench at ${esc(here().name)} doesn’t have this ticked.</span>`:''}</p>`:''}<p class="avoid"><b>Avoid:</b> ${esc(h.avoid)}</p>`:`${x.part?`<p class="soft">${esc(x.part)}</p>`:''}${ex(id)?favButton(id):''}<div class="mv">${pic(picKey(x))}</div>`}
@@ -222,8 +306,8 @@ function history_(){
 /* ---------- places: set up in two steps, and change later ---------- */
 let D=null;// the place being set up or changed; nothing is saved until its button is tapped
 // Android may reload an app left in the background, so a half-finished setup is kept until this window closes.
-function keepDraft(){try{if(D||S.newName)sessionStorage.setItem(PRE+'draft',JSON.stringify({D,name:S.newName}));else sessionStorage.removeItem(PRE+'draft')}catch{}}
-function findDraft(){try{const o=JSON.parse(sessionStorage.getItem(PRE+'draft'));if(o&&/^(new|place\/)/.test(route())){D=o.D;S.newName=o.name}}catch{}}
+function keepDraft(){try{if(D||S.newName||S.plan)sessionStorage.setItem(PRE+'draft',JSON.stringify({D,name:S.newName,plan:S.plan}));else sessionStorage.removeItem(PRE+'draft')}catch{}}
+function findDraft(){try{const o=JSON.parse(sessionStorage.getItem(PRE+'draft'));if(o&&route())S.plan=o.plan;if(o&&/^(new|place\/)/.test(route())){D=o.D;S.newName=o.name}}catch{}}
 const newKit=()=>({u:unit(),w:{},has:[]});
 const draft=c=>({id:c.id,name:c.name,items:[...c.items],at:c.at,offer:c.offer||[],seen:c.seen,q:'',made:{},typed:{},kit:c.kit?{u:c.kit.u,w:Object.fromEntries(Object.keys(WK).map(k=>[k,kitList(c.kit,k)])),has:[...c.kit.has]}:null});
 const kitText=kit=>{const l=Object.entries(WK).filter(([k])=>kit?.w[k]?.length).map(([k,n])=>n+' '+kitList(kit,k).map(x=>conv(...x)).join(', ')+' '+unit());return[...l,...Object.entries(GEAR).filter(([k])=>kit?.has.includes(k)).map(([k,n])=>n+(k==='bench'&&angles(kit).length?' ('+angles(kit).map(a=>ANGLES[a][0].toLowerCase()).join(', ')+')':''))].join(', ')};
@@ -287,13 +371,19 @@ const backupText=()=>JSON.stringify({format:FORMAT,v:1,saved:new Date().toISOStr
 function readBackup(text){
   const o=JSON.parse(text);if(!isObj(o)||o.format!==FORMAT||o.v!==1)throw Error('format');
   const str=(v,n)=>String(v??'').slice(0,n),num=(v,m)=>Math.min(m,Math.max(0,Number(v)||0)),u=v=>v==='lb'?'lb':'kg',okId=k=>/^[\w-]{1,80}$/.test(k)&&!(k in {}),ents=x=>Object.entries(isObj(x)?x:{}).filter(([k,v])=>okId(k)&&isObj(v));
+  const plan=o=>{if(!isObj(o))return null;const id=v=>typeof v==='string'&&okId(v),n=v=>Math.min(20,Math.max(0,Math.round(num(v,20))));
+    const why=v=>WHYS.includes(v)?v:'same',kg=v=>v==null?null:num(v,9999),reps=v=>Math.round(num(v,99))||10;
+    const items=l=>{const seen=new Set();return(Array.isArray(l)?l:[]).filter(q=>isObj(q)&&id(q.ex)&&!seen.has(q.ex)&&seen.add(q.ex)).slice(0,30).map(q=>({ex:q.ex,sets:n(q.sets)||1,first:n(q.first)||n(q.sets)||1,w:kg(q.w),u:u(q.u),aim:reps(q.aim),why:why(q.why),...(q.was==null?{}:{was:kg(q.was)})}))},some=l=>(Array.isArray(l)?l:[]).filter(isObj).slice(0,200),list=items(o.list);
+    return list.length?{areas:Object.keys(AREAS).filter(a=>Array.isArray(o.areas)&&o.areas.includes(a)),limit:TIMES.some(([t])=>t===o.limit)?o.limit:0,list,start:items(o.start),
+      swaps:some(o.swaps).filter(w=>id(w.from)).map(w=>({from:w.from,to:id(w.to)?w.to:'',i:n(w.i),sets:n(w.sets),done:n(w.done),at:num(w.at,1e15)})),
+      log:some(o.log).filter(l=>id(l.s)).map(l=>({s:l.s,w:kg(l.w),u:u(l.u),aim:reps(l.aim),to:kg(l.to),next:reps(l.next),sets:n(l.sets),why:why(l.why)}))}:null};
   const out={exercises:{},collections:{},prefs:{},workouts:{},favourites:{},me:{},days:{}};
   for(const[k,x]of ents(o.exercises))if(str(x.name,60))out.exercises[k]={name:str(x.name,60),body:x.body?1:0,kit:Object.hasOwn(WK,x.kit||'')?x.kit:'',inc:num(x.inc,100)||2.5,...(Object.hasOwn(P,x.pic||'')?{pic:x.pic}:{}),...(PARTS.includes(x.part)?{part:x.part}:{})};
   for(const[k,c]of ents(o.collections))if(str(c.name,24))out.collections[k]={name:str(c.name,24),at:num(c.at,1e15),seen:num(c.seen,999)||1,offer:(Array.isArray(c.offer)?c.offer:[]).filter(i=>libOf(String(i))),items:(Array.isArray(c.items)?c.items:[]).filter(i=>typeof i==='string'&&okId(i)),kit:isObj(c.kit)?{u:u(c.kit.u),has:(Array.isArray(c.kit.has)?c.kit.has:[]).filter(g=>Object.hasOwn(GEAR,g)||Object.hasOwn(ANGLES,g)),w:Object.fromEntries(Object.keys(WK).map(w=>[w,(Array.isArray(c.kit.w?.[w])?c.kit.w[w]:[]).map(v=>Array.isArray(v)?[num(v[0],999),u(v[1])]:num(v,999)).filter(v=>Array.isArray(v)?v[0]>0:v>0)]))}:null};
   if(isObj(o.prefs?.main))out.prefs.main={unit:u(o.prefs.main.unit),place:str(o.prefs.main.place,80)};
   const m=o.me?.main;if(isObj(m)&&num(m.h,999)&&num(m.w,9999)&&num(m.y,9999)&&Object.hasOwn(SEX,String(m.sex)))out.me.main={h:num(m.h,250),w:num(m.w,999),u:u(m.u),y:num(m.y,9999),sex:m.sex};
   for(const[k,f]of ents(o.favourites))out.favourites[k]={at:num(f.at,1e15)};
-  for(const[k,w]of ents(o.workouts))if(num(w.at,1e15))out.workouts[k]={p:okId(str(w.p,80))?str(w.p,80):'',n:str(w.n,24),at:num(w.at,1e15),end:num(w.end,1e15),...(Object.hasOwn(EFFORT,String(w.effort))?{effort:w.effort}:{}),...(num(w.cal,99999)?{cal:Math.round(num(w.cal,99999))}:{})};
+  for(const[k,w]of ents(o.workouts))if(num(w.at,1e15))out.workouts[k]={p:okId(str(w.p,80))?str(w.p,80):'',n:str(w.n,24),at:num(w.at,1e15),end:num(w.end,1e15),...(Object.hasOwn(EFFORT,String(w.effort))?{effort:w.effort}:{}),...(num(w.cal,99999)?{cal:Math.round(num(w.cal,99999))}:{}),...(plan(w.plan)?{plan:plan(w.plan)}:{})};
   for(const[d,l]of Object.entries(isObj(o.days)?o.days:{})){if(!/^\d{4}-\d\d-\d\d$/.test(d))continue;const sets={};for(const[k,s]of ents(l))if(okId(String(s.ex)))sets[k]={p:okId(str(s.p,80))?str(s.p,80):'',ex:String(s.ex),n:str(s.n,60),w:num(s.w,9999),r:Math.round(num(s.r,9999)),u:u(s.u),t:num(s.t,1e15),...(okId(str(s.s,80))?{s:str(s.s,80)}:{})};if(Object.keys(sets).length)out.days[d]=sets}
   // A workout still going when the backup was made ends at its last set.
   for(const[k,w]of Object.entries(out.workouts))if(!w.end){const t=Object.values(out.days).flatMap(d=>Object.values(d)).filter(s=>s.s===k).map(s=>s.t);if(t.length)w.end=Math.max(w.at+1,...t);else delete out.workouts[k]}
@@ -336,6 +426,9 @@ const view=()=>{
   if(a==='ex'&&(ex(b)||last(b)))return exercise(b);
   if(r==='workout'&&cur())return workout(group(cur().id)||{...cur(),live:true,sets:[]});
   if(c&&r==='place')return place(c);
+  if(c&&!cur()&&S.plan?.p===c.id){if(r==='plan')return planAsk(c);if(r==='plan/list'&&S.plan.list?.length)return planList(c)}
+  if(r==='next'&&going()?.left.length)return nextPage(going());
+  if(c&&a==='swap'&&planOpen()?.list.some(q=>q.ex===b))return swapPage(b,planOpen(),c);
   if(c&&a==='place'&&D?.id!==c.id)D=draft(c);
   if(D&&(r==='new/kit'||c&&r==='place/kit')){D.kit||=newKit();return equipment()}
   if(D&&(r==='new/items'||c&&r==='place/items'))return chooser();
@@ -344,7 +437,7 @@ function render(){
   if(leaving)return;autoEnd();
   keepDraft();dirty=false;shownDay=dayId();const strip=document.querySelector('.parts')?.scrollLeft,f=document.activeElement?.id;
   $('app').innerHTML=view();const h=route(),tabs=['','history','settings'].includes(h)&&!!(h||here()||days().length);
-  document.body.className=h||!here()?(tabs?'':'page'):'log';document.querySelector('.tabs').hidden=!tabs;
+  document.body.className=h||!here()?(tabs?'':/^(next|swap)/.test(h)?'page bare':'page'):'log';document.querySelector('.tabs').hidden=!tabs;
   for(const t of['home','history','settings'])$('t-'+t).toggleAttribute('aria-current',t===(h||'home'));
   const parts=document.querySelector('.parts');if(parts&&strip!=null)parts.scrollLeft=strip;
   if(S.moving)animate();
@@ -354,15 +447,17 @@ function soft(){dirty=true;if(idle())render()}
 function tick(){
   if(shownDay!==dayId()||autoEnd())dirty=true;
   if(dirty&&idle()&&!leaving)return render();
-  const w=cur(),r=$('rest'),m=$('mins');
-  if(m&&w){const n=Math.floor((($('done')?endOf(w):Date.now())-w.at)/6e4);m.textContent=$('done')||$('cancel')?minsOf(n):n<1?'Just started':n+' min'}
+  const w=cur(),r=$('rest'),m=$('mins'),pl=r&&going();
+  if(m&&w){const n=Math.floor((($('done')?endOf(w):Date.now())-w.at)/6e4);m.textContent=$('done')||$('cancel')?minsOf(n):(n<1?'Just started':n+' min')+(pl?.left.length?`, about ${planMins(pl.left.map(q=>({ex:q.ex,sets:q.sets-q.done})))} min to go`:'')}
   const k=$('cal');if(k&&w)k.textContent=calText(kcal(Math.floor((endOf(w)-w.at)/6e4),w.effort||'normal',new Date(w.at).getFullYear()))||'Too short to estimate yet';
-  if(r){const s=doneNow().at(-1),n=s?(Date.now()-s.t)/1000:1e9;r.textContent=n<3600?'Rest '+clock(Math.max(0,n)):''}}
-function toast(m,u,label='Undo'){undo=u;$('toast').innerHTML=`<span>${esc(m)}</span>${u?`<button data-a="undo">${label}</button>`:'<span style="min-height:44px"></span>'}`;$('toast').hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>$('toast').hidden=true,6000)}
+  if(r){const s=doneNow().at(-1),n=s?(Date.now()-s.t)/1000:1e9;r.textContent=n<3600?'Rest '+clock(Math.max(0,n))+(pl?' of '+clock(restFor(s.ex)):''):''}}
+function toast(m,u,label='Undo',more=''){undo=u;$('toast').innerHTML=`<span>${esc(m)}${more?'<br>'+esc(more):''}</span>${u?`<button data-a="undo">${label}</button>`:'<span style="min-height:44px"></span>'}`;$('toast').hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>$('toast').hidden=true,6000)}
 const vals=()=>S.sheet.v;
 const parse=(k,t)=>{const n=parseFloat(t.replace(',','.'));return isFinite(n)&&n>=0?Math.min(9999,k==='w'?Math.round(n*100)/100:Math.round(n)):null};
 
-function addSet(e,r,w){const now=cur();if(!now){S.pick=null;render();return toast('That workout had already finished, so this set was not logged. Start a new one first.')}const x=ex(e),d=dayId(),id=uid();putSet(d,id,{p:now.p,s:now.id,ex:e,n:x.name,w,r,u:unit(),t:Date.now()});S.pick=null;render();$('b-'+e)?.focus({preventScroll:true});toast(x.name+', '+fmt({w,r,u:unit()}),()=>putSet(d,id,null))}
+function addSet(e,r,w){const now=cur();if(!now){S.pick=null;render();return toast('That workout had already finished, so this set was not logged. Start a new one first.')}const x=ex(e),d=dayId(),id=uid();putSet(d,id,{p:now.p,s:now.id,ex:e,n:x.name,w,r,u:unit(),t:Date.now()});S.pick=null;
+  const n=adjust(id,e);if(n?.done)go('next');else{render();$('b-'+e)?.focus({preventScroll:true})}
+  toast(x.name+', '+fmt({w,r,u:unit()}),()=>{putSet(d,id,null);if(now.plan)setPlan(now.id,now.plan);if(route()==='next')leave(1)},'Undo',n?.told)}
 // Reads weights as people type them: "1, 4.5 10 and 15kg", "2x10kg" (a pair of tens), "4,5" (four and a half).
 const readWeights=t=>t.replace(/\d+\s*[x×]\s*(?=\d)/gi,'').replace(/(kg|lbs?)\s*[x×]\s*\d+/gi,'$1').split(/\s+/).map(w=>w.replace(/^(\d+),5(?=\D*$)/,'$1.5')).join(' ').split(/[^\d.]+/).map(Number).filter(v=>v>0&&v<=999);
 // Adds what was typed for one kind of weight. False when none of it could be read.
@@ -381,6 +476,10 @@ function readLink(){
     c.items=uniq(c.items).filter(i=>libOf(i)||own[i]||all('exercises')[i]);b.exercises=own;b.collections={[id]:c};b.days={};b.workouts={};b.favourites={};b.me={};b.prefs={};b.saved=0;S.sheet={t:'add',b}
   }catch{S.sheet=null;toast('That link doesn’t hold a place for this app')}
   show();sheet();return true}
+
+function begin(c,plan){
+  for(const[k,w]of Object.entries(all('workouts')))if(w.end&&!group(k))putWorkout(k,null);// workouts whose sets were all deleted
+  S.pick=S.saved=null;S.part=undefined;$('toast').hidden=true;setPref({place:c.id});putWorkout(uid(),{p:c.id,n:c.name,at:Date.now(),end:0,...(plan?{plan}:{})})}
 
 const A={
  backup(){
@@ -402,17 +501,28 @@ const A={
  by(b){S.by=b.k;S.more=0;show()},
  move(b){S.moving=S.moving===b.id?null:b.id;render()},
 
- start(b){if(cur())return;const c=places().find(c=>c.id===b.id);if(!c)return;
-  for(const[k,w]of Object.entries(all('workouts')))if(w.end&&!group(k))putWorkout(k,null);// workouts whose sets were all deleted
-  S.pick=S.saved=null;S.part=undefined;$('toast').hidden=true;setPref({place:c.id});putWorkout(uid(),{p:c.id,n:c.name,at:Date.now(),end:0});show()},
- cancel(){const w=cur();if(!w||doneNow().length)return;putWorkout(w.id,null);S.pick=null;if(route())leave();else show()},
+ start(b){const c=places().find(c=>c.id===b.id);if(cur()||!c)return;begin(c);show()},
+ plan(b){S.saved=null;setPref({place:b.id});S.plan={p:b.id,areas:[],limit:0,list:null,swaps:[]};go('plan')},
+ area(b){const l=S.plan.areas;S.plan.areas=Object.keys(AREAS).filter(a=>a===b.k?!l.includes(a):l.includes(a));render()},
+ fullbody(){const can=areasFor(haveAt(here()));S.plan.areas=S.plan.areas.length===can.length?[]:can;render()},
+ limit(b){S.plan.limit=+b.n;render()},
+ makeplan(){const p=S.plan,have=haveAt(here()),{list,missed}=makePlan(p.areas,p.limit,have,favIds(),have.map(e=>e.id).filter(last));S.plan={...p,list:suggest(list,p.limit),missed,swaps:[]};go('plan/list')},
+ startplan(){const p=planOpen();if(cur()||leaving||!p)return;begin(here(),{areas:p.areas,limit:p.limit,list:p.list,start:p.list,swaps:p.swaps,log:[]});S.plan=null;S.then=p.list.length>1?'next':'';leave()},
+ choosenext(b){const w=cur(),g=going();if(leaving||!g)return;const left=id=>g.left.some(q=>q.ex===id),l=w.plan.list;
+  setPlan(w.id,{...w.plan,list:[...l.filter(q=>!left(q.ex)),...l.filter(q=>q.ex===b.id&&left(b.id)),...l.filter(q=>q.ex!==b.id&&left(q.ex))]});S.part='plan';S.pick=null;scrolls[depth()-1]=0;leave(1)},
+ swapex(b){S.pick=null;go('swap/'+b.id)},
+ swapto({from,id:to}){
+  const w=cur(),old=planOpen();if(leaving||!old)return;const now=swapped(old,from,to);if(!now)return leave(1);
+  const set=p=>{if(w)setPlan(w.id,p);else S.plan&&=p};
+  set(now);leave(1);toast(to?'Swapped to '+nameOf(to):nameOf(from)+' left out',()=>set(old))},
+ cancel(){const w=cur();if(!w||doneNow().length)return;const{id,...o}=w;putWorkout(id,null);S.pick=null;S.part=undefined;if(route())leave();else show();if(o.plan)toast('Workout cancelled',()=>{if(!cur())putWorkout(id,o)})},
  finish(){const w=cur();if(!w||leaving)return;const{id,...o}=w;S.pick=S.part=null;S.saved=id;$('toast').hidden=true;putWorkout(id,closed(o,endOf(w)));leave()},
  effort(b){const w=cur();if(!w)return;const{id,...o}=w;putWorkout(id,{...o,effort:b.k});render()},
  sex(b){S.me.sex=b.k;render()},
  saveme(){if(leaving)return;const m=S.me;if(Object.keys(badMe(m)).length){S.meTried=1;render();return $('me-'+Object.keys(badMe(m))[0])?.focus()}
   const old=all('me').main,same=old&&conv(old.w,old.u)===m.w;keepCalories();put('me','main',{h:m.h,w:same?old.w:m.w,u:same?old.u:unit(),y:m.y,sex:m.sex});keepCalories();S.me=S.meTried=null;leave(1)},
  dropme(){if(leaving)return;const old=all('me').main;put('me','main',null);S.me=S.meTried=null;leave(1);toast('Details removed',()=>put('me','main',old))},
- reopen(){const w=own(all('workouts'),S.saved||'');if(!w||cur())return;const{cal,...o}=w;putWorkout(S.saved,{...o,end:0});S.saved=null;show()},
+ reopen(){const w=own(all('workouts'),S.saved||'');if(!w||cur())return;const{cal,...o}=w;putWorkout(S.saved,{...o,end:0});S.saved=null;S.part=o.plan?'plan':null;show()},
  editplace(b){S.saved=null;setPref({place:b.id});go('place')},
  part(b){S.pick=null;S.part=b.p||null;show()},
  // One list for every place. Taking one off while looking at Favourites removes its box, so that can be undone.
@@ -423,7 +533,7 @@ const A={
  unpick(b){S.pick=null;render();$('b-'+b.id)?.focus({preventScroll:true})},
  reps(b){const o=weights(b.id,base(b.id)).o;if(o.length===1)return addSet(b.id,+b.n,o[0]);S.pick={id:b.id,r:+b.n};render()},
  log(b){if(S.pick)addSet(b.id,S.pick.r,+b.n)},
- logthis(b){S.part=null;S.pick={id:b.id};S.focus=1;leave()},
+ logthis(b){S.part=going()?.list.some(q=>q.ex===b.id)?'plan':null;S.pick={id:b.id};S.focus=1;leave()},
  other(b){const v=base(b.id);S.sheet={t:'other',id:b.id,v:{r:S.pick?.r??v.r,w:weights(b.id,v).cur}};sheet()},
  logother(){const{id,v}=S.sheet;if(!v.r)return $('vr').focus();S.sheet=null;sheet();addSet(id,v.r,v.w)},
  setw(b){S.sheet.v.w=+b.n;sheet()},
@@ -464,9 +574,9 @@ const A={
  saveex(){const s=S.sheet;if(!s.name.trim())return $('ename').focus();put('exercises',s.id,{name:s.name.trim(),body:s.body,kit:s.kit,inc:s.inc,...(s.pic===slug(s.id)?{}:{pic:s.pic}),...(s.own&&s.part?{part:s.part}:{})});A.close()},
  close(){S.sheet=null;sheet();render()}
 };
-// Quick extra taps on Finish, or on a star whose box goes away, must not press what appears under the finger next.
+// Quick extra taps on a button that brings up another page, or makes its box move away, must not press what appears there next.
 let guard=null;const extraTap=e=>guard&&e.timeStamp-guard.t<600&&Math.hypot(e.clientX-guard.x,e.clientY-guard.y)<40;
-addEventListener('click',e=>{if(e.detail&&extraTap(e)){guard.t=e.timeStamp;return}const b=e.target.closest('[data-a]');guard=null;if(b){if(b.id==='done'||b.matches('.fav')&&S.part==='fav')guard={t:e.timeStamp,x:e.clientX,y:e.clientY};A[b.dataset.a](b.dataset);keepDraft()}});
+addEventListener('click',e=>{if(e.detail&&extraTap(e)){guard.t=e.timeStamp;return}const b=e.target.closest('[data-a]');guard=null;if(b){if(b.matches('#done,.once')||b.matches('.fav')&&S.part==='fav'||b.matches('.o')&&going()&&(b.dataset.a==='log'||weights(b.dataset.id,base(b.dataset.id)).o.length===1))guard={t:e.timeStamp,x:e.clientX,y:e.clientY};A[b.dataset.a](b.dataset);keepDraft()}});
 addEventListener('submit',e=>{e.preventDefault();addKit(e.target.dataset.k);render()});
 addEventListener('keydown',e=>{if(e.key!=='Enter')return;const b={cname:'named',rname:'saverename',ename:'saveex'}[e.target.id];if(b)A[b]();else if(e.target.id==='find')e.target.blur()});
 addEventListener('input',e=>{const t=e.target,d=t.dataset;if(t.id.startsWith('kit-')){D.typed[t.id.slice(4)]=t.value;return keepDraft()}

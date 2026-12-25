@@ -50,6 +50,10 @@ main{max-width:640px;margin:auto;padding-bottom:110px}
 .box small{font-size:14px;color:var(--soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .how{position:absolute;right:0;top:150px;width:48px;height:48px;padding:0;display:grid;place-items:center}.how span{width:26px;height:26px;border:1.8px solid var(--soft);border-radius:50%;font:700 17px/23px var(--head);text-align:center}
 .how:focus-visible{outline-offset:-4px}
+.fav{position:absolute;left:0;top:0;width:48px;height:48px;padding:0;display:grid;place-items:center}.fav:focus-visible{outline-offset:-4px}
+.star{width:22px;height:22px;fill:none;stroke:var(--soft);stroke-width:2;stroke-linejoin:round}.star.on{fill:var(--neon);stroke:var(--neon)}
+.nofav{display:grid;justify-items:center;text-align:center;padding:44px 24px 20px}.nofav .star{width:36px;height:36px;margin-bottom:10px}.nofav h2{font-size:26px}.nofav p{margin:6px 0 16px}
+.fb{display:flex;align-items:center;justify-content:center;gap:10px}
 .ask{display:flex;flex-direction:column;background:var(--pic);padding:10px 8px 0;gap:6px}
 .ask .nm{padding:0 4px .15em;-webkit-line-clamp:1}
 .ask .o{flex:1;background:var(--choice);font:700 27px/1 var(--head);padding:0}

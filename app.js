@@ -117,6 +117,8 @@ function replay(id){
   setPlan(w.id,{...p,list:p.list.map(o=>o.ex===id?n:o),log:[...p.log.filter(o=>keep.has(o.s)),...log]})}
 // Saves, changes or removes a set, and keeps the plan going on in step.
 function changeSet(d,id,set){const s=set||setsOf(d)[id];putSet(d,id,set);if(s?.s&&s.s===cur()?.id)replay(s.ex)}
+// Sets may have been changed in History while the workout was finished, so work the plan out again when it is reopened.
+function catchUp(){const p=cur()?.plan,l=doneNow(),gone=p?.log.some(o=>!l.some(s=>s.id===o.s));for(const{ex}of p?.list||[])if(gone||l.some(s=>s.ex===ex))replay(ex)}
 const setPlan=(id,plan)=>{const w=cur();if(w?.id!==id)return;const{id:_,...o}=w;putWorkout(id,{...o,plan})};
 const weightText=(w,u)=>w?conv(w,u)+' '+unit():'no weight';
 // Updates the plan after a set: what to do next, one set fewer after two short ones, and this exercise to the front of what is left.
@@ -530,7 +532,7 @@ function samePlaces(b){
     for(const w of Object.values(b.workouts))if(w.p===id)w.p=mine.id;
     if(b.prefs.main?.place===id)b.prefs.main.place=mine.id;
   }}
-function restore(b){samePlaces(b);if(cur())delete b.workouts[cur().id];for(const id in b.workouts)if(db.workouts[id]?.end>=b.workouts[id].end)b.workouts[id]={...b.workouts[id],...db.workouts[id]};for(const id in b.collections){const c=b.collections[id],was=db.collections[id];c.kit||=was?.kit||null;if(was?.gaps)c.gaps={...was.gaps,...c.gaps}}if(b.saved)(b.prefs.main??={}).backup=Math.max(b.saved,db.prefs.main?.backup||0);for(const l of LISTS)for(const id in b[l])db[l][id]=l==='prefs'?{...db[l][id],...b[l][id]}:b[l][id];for(const d in b.days)db.days[d]={...db.days[d],...b.days[d]};LAST=GROUPS=null;writeAll()}
+function restore(b){samePlaces(b);if(cur())delete b.workouts[cur().id];for(const id in b.workouts)if(db.workouts[id]?.end>=b.workouts[id].end)b.workouts[id]={...b.workouts[id],...db.workouts[id]};for(const id in b.collections){const c=b.collections[id],was=db.collections[id];c.kit||=was?.kit||null;if(was?.gaps)c.gaps={...was.gaps,...c.gaps};if(was?.keep)c.keep||=was.keep}if(b.saved)(b.prefs.main??={}).backup=Math.max(b.saved,db.prefs.main?.backup||0);for(const l of LISTS)for(const id in b[l])db[l][id]=l==='prefs'?{...db[l][id],...b[l][id]}:b[l][id];for(const d in b.days)db.days[d]={...db.days[d],...b.days[d]};LAST=GROUPS=null;writeAll()}
 // Remembers everything as it is now. Calling the result puts it back.
 function snapshot(){const before=structuredClone(db);return()=>{for(const d in db.days)if(!before.days[d])write('day.'+d,null);db=before;LAST=GROUPS=null;writeAll()}}
 function writeAll(){let bad=false;for(const l of LISTS){write(l,db[l]);bad||=saveFailed}for(const d in db.days){write('day.'+d,db.days[d]);bad||=saveFailed}saveFailed=bad}
@@ -684,7 +686,7 @@ const A={
  saveme(){if(leaving)return;const m=S.me;if(Object.keys(badMe(m)).length){S.meTried=1;render();return $('me-'+Object.keys(badMe(m))[0])?.focus()}
   const old=all('me').main,same=old&&conv(old.w,old.u)===m.w;keepCalories();put('me','main',{h:m.h,w:same?old.w:m.w,u:same?old.u:unit(),y:m.y,sex:m.sex});keepCalories();S.me=S.meTried=null;leave(1)},
  dropme(){if(leaving)return;const old=all('me').main;put('me','main',null);S.me=S.meTried=null;leave(1);toast('Details removed',()=>put('me','main',old))},
- reopen(){const w=own(all('workouts'),S.saved||'');if(!w||cur())return;const{cal,...o}=w;putWorkout(S.saved,{...o,end:0});S.saved=null;S.part=o.plan?'plan':null;show()},
+ reopen(){const w=own(all('workouts'),S.saved||'');if(!w||cur())return;const{cal,...o}=w;putWorkout(S.saved,{...o,end:0});S.saved=null;S.part=o.plan?'plan':null;catchUp();show()},
  editplace(b){S.saved=null;setPref({place:b.id});go('place')},
  part(b){S.pick=null;S.part=b.p||null;show()},
  // One list for every place. Taking one off while looking at Favourites removes its box, so that can be undone.

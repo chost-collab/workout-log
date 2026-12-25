@@ -63,7 +63,11 @@ function makePlan(areas, limit, all, favs = [], known = [], bench = '') {
   for (let i = 0; i < 5; i++) for (const a of order) {
     const left = have.filter(e => e.part === a && moveOf(e.id)?.[2] && !used.has(e.id));
     let pick;
-    for (const m of AREAS[a][i] || []) if ((pick = best(left.filter(e => moveOf(e.id)[0] === m)))) break;
+    for (const m of AREAS[a][i] || []) {
+      const now = best(left.filter(e => moveOf(e.id)[0] === m));
+      // The first movement wins, unless a later one uses the bench that is out and does clearly better.
+      if (now && (!pick || benched.includes(now.id) && !benched.includes(pick.id) && score(now.id) - 2 > score(pick.id))) pick = now;
+    }
     if (!pick && i === 0) pick = best(left);
     if (pick) { used.add(pick.id); queue.push({ ex: pick.id, area: a }); }
   }

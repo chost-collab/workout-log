@@ -18,7 +18,7 @@ const fits=(x,kit)=>!angles(kit).length||canDo(x,kit)||!canDo(x,anyAngle(kit));
 /* ---------- storage ----------
    Everything lives in this phone's localStorage. The web address is shared with another app,
    so every key starts with PRE and nothing here may ever call localStorage.clear(). */
-const PRE='workoutlog.',LISTS=['exercises','collections','prefs','workouts','favourites'];
+const PRE='workoutlog.',LISTS=['exercises','collections','prefs','workouts','favourites','me'];
 const isObj=o=>!!o&&typeof o==='object'&&!Array.isArray(o);
 let db,LAST,GROUPS,saveFailed=false;
 const read=k=>{try{const o=JSON.parse(localStorage.getItem(PRE+k));return isObj(o)?o:{}}catch{return{}}};
@@ -55,7 +55,7 @@ const putWorkout=(id,w)=>{put('workouts',id,w);GROUPS=null};
 // Every group of sets, newest first.
 function groups(){
   if(GROUPS)return GROUPS;const m=new Map();
-  for(const d of days().reverse())for(const s of listDay(d)){const w=own(all('workouts'),s.s||''),k=w?s.s:d+'~'+s.p;let g=m.get(k);if(!g)m.set(k,g={id:k,p:w?w.p:s.p,n:w?.n,at:w?w.at:s.t,end:w?.end,live:!!w&&!w.end,mins:w?.end?Math.max(0,Math.floor((w.end-w.at)/6e4)):null,d:w?dayId(new Date(w.at)):d,sets:[]});g.sets.push({...s,d})}
+  for(const d of days().reverse())for(const s of listDay(d)){const w=own(all('workouts'),s.s||''),k=w?s.s:d+'~'+s.p;let g=m.get(k);if(!g)m.set(k,g={id:k,p:w?w.p:s.p,n:w?.n,at:w?w.at:s.t,end:w?.end,live:!!w&&!w.end,cal:w?.cal,mins:w?.end?Math.max(0,Math.floor((w.end-w.at)/6e4)):null,d:w?dayId(new Date(w.at)):d,sets:[]});g.sets.push({...s,d})}
   return GROUPS=[...m.values()].sort((a,b)=>b.at-a.at)}
 const group=id=>groups().find(g=>g.id===id);
 const placeName=g=>own(all('collections'),g.p)?.name||g.n||'';
@@ -63,10 +63,23 @@ const doneNow=()=>{const w=cur();return w?group(w.id)?.sets||[]:[]};
 // When a workout finished now would end: at its last set if that was over half an hour ago.
 const endOf=w=>{const t=doneNow().at(-1)?.t||0,now=Date.now();return Math.max(w.at+1,t&&now-t>18e5?t:now)};
 const minsOf=n=>n<1?'Under a minute':n+' min';
+// The finished form of a workout, with its calories if there are details to work them out from.
+function closed({cal,...w},end,effort=w.effort||'normal'){const n=kcal(Math.floor((end-w.at)/6e4),effort,new Date(w.at).getFullYear());return{...w,end,effort,...(n?{cal:n}:{})}}
 // Finishes a workout left for four hours without a set, counting its time up to the last set. True if it did.
 function autoEnd(){
   const w=cur();if(!w)return false;const l=doneNow(),t=l.at(-1)?.t||w.at;if(Date.now()-t<LIMIT&&own(all('collections'),w.p))return false;
-  const{id,...o}=w;if(l.length){putWorkout(id,{...o,end:Math.max(t,o.at+1)});S.saved=id}else putWorkout(id,null);S.pick=null;return true}
+  const{id,...o}=w;if(l.length){putWorkout(id,closed(o,Math.max(t,o.at+1),'normal'));S.saved=id}else putWorkout(id,null);S.pick=null;return true}
+
+/* ---------- calories ----------
+   Resting burn a day (Mifflin-St Jeor) x effort (2024 Compendium of Physical Activities) x time, to the nearest 10.
+   The details never leave this phone, except in a backup file. A workout keeps the figure it was saved with. */
+const EFFORT={normal:['Normal',3.5],hard:['Hard',5],max:['Very hard',6]},SEX={f:['Female',-161],m:['Male',5],x:['Rather not say',-78]};
+const inKg=m=>m.u==='lb'?m.w/2.20462:m.w;
+function kcal(mins,effort='normal',year=new Date().getFullYear()){const m=all('me').main;return m&&mins>0?Math.max(10,Math.round((10*inKg(m)+6.25*m.h-5*(year-m.y)+SEX[m.sex][1])/1440*EFFORT[effort][1]*mins/10)*10):null}
+const calOf=g=>g.live?null:g.cal||kcal(g.mins,'normal',new Date(g.at).getFullYear());
+const calText=n=>n?`About ${n} calories`:'';
+// What is wrong with the details typed in, by field.
+function badMe({h,w,y,sex}){const k=inKg({w,u:unit()}),bad={},now=new Date().getFullYear();if(!(h>=100&&h<=250))bad.h='Type your height in cm, from 100 to 250.';if(!(k>=30&&k<=300))bad.w=unit()==='kg'?'Type your weight in kg, from 30 to 300.':'Type your weight in lb, from 67 to 661.';if(!(Number.isInteger(y)&&y>=1920&&y<=now-13))bad.y=`Type a year from 1920 to ${now-13}.`;if(!Object.hasOwn(SEX,sex||''))bad.sex='Pick one.';return bad}
 
 const boxes=c=>c.items.map(ex).filter(x=>x&&fits(x,c.kit));
 const listDay=d=>Object.entries(setsOf(d)).map(([id,s])=>({id,...s})).sort((a,b)=>a.t-b.t);
@@ -167,12 +180,14 @@ function start(){
   return `<div class="top"><h1>Where are you working out?</h1><p class="soft">Tap a place to start your workout.</p></div>${notice()}<div class="cards">${places().map(c=>{const g=groups().find(g=>g.p===c.id),xs=boxes(c);
     return `<section class="card"><button class="hit" data-a="start" data-id="${esc(c.id)}" id="go-${esc(c.id)}"><span class="tx"><span class="nm">${esc(c.name)}</span><small>${g?'Last workout '+(g.d===dayId()?'today':esc(dayName(g.d))):'No workouts yet'}</small></span>${pic(/home/i.test(c.name)||!xs.length?'push-up':picKey(xs[0]))}</button><footer><span class="soft small">${plural(xs.length,'exercise')}</span><button data-a="editplace" data-id="${esc(c.id)}" id="ed-${esc(c.id)}" aria-label="Edit ${esc(c.name)}">Edit</button></footer></section>`}).join('')}
   <button class="fill wide" data-a="go" data-v="new" id="newplace">Add a place</button></div>
-  ${sv?`<div class="today saved" id="saved" role="status"><span>${esc((placeName(sv)+' workout').trim())} saved, ${plural(sv.sets.length,'set')}</span>${fresh?'<button data-a="reopen" id="reopen">Reopen</button>':''}</div>`:''}`}
+  ${sv?`<div class="today saved" id="saved" role="status"><span>${esc((placeName(sv)+' workout').trim())} saved, ${calOf(sv)?'about '+calOf(sv)+' calories':plural(sv.sets.length,'set')}</span>${fresh?'<button data-a="reopen" id="reopen">Reopen</button>':''}</div>`:''}`}
 
+const burn=()=>all('me').main?`<section class="burn"><h2 id="cal"></h2><p class="small">How hard was it?</p><div class="three">${Object.entries(EFFORT).map(([k,[n]])=>`<button class="fill" data-a="effort" data-k="${k}" id="ef-${k}" aria-pressed="${(cur().effort||'normal')===k}">${n}</button>`).join('')}</div></section>`
+ :`<div class="pad" style="padding-top:14px"><button class="row fill see" data-a="go" data-v="me" id="seecal"><span class="tx"><b>See calories for your workouts</b><small>Add your height, weight and age</small></span><span aria-hidden="true">›</span></button></div>`;
 // One workout's sets: the one going on, or one from History.
 function workout(g){
   const l=g.sets,live=g.live,sum=[live?'<span id="mins"></span>':g.mins==null?'':minsOf(g.mins),plural(l.length,'set'),plural(uniq(l.map(s=>s.ex)).length,'exercise')].filter(Boolean).join(', '),n=esc(placeName(g));
-  return `<div class="head2">${backBar()}<div class="top"><h1>${live?(n+' workout').trim():dayTitle(g.d)}</h1><p class="soft">${!live&&n?n+', ':''}${sum}</p></div>${l.length?plates(l):''}</div>${notice()}
+  return `<div class="head2">${backBar()}<div class="top"><h1>${live?(n+' workout').trim():dayTitle(g.d)}</h1><p class="soft">${!live&&n?n+', ':''}${sum}</p>${calOf(g)?`<p class="soft cal">${calText(calOf(g))}</p>`:''}</div>${l.length?plates(l):''}</div>${notice()}${live&&l.length?burn():''}
   <div class="pad">${l.length?`<p class="small soft" style="padding:14px 0 2px">Tap a set to change or delete it.</p>`+uniq(l.map(s=>s.ex)).map(e=>`<h3 class="exn">${esc(ex(e)?.name||l.find(s=>s.ex===e).n)}</h3>${chips(l.filter(s=>s.ex===e))}`).join(''):`<p style="padding-top:18px">${live?'Sets you log will show up here.':'No sets left in this workout.'}</p>`}</div>
   ${live?`<div class="foot two2"><button class="fill" data-a="back" id="keep">Keep going</button>${l.length?'<button class="go" data-a="finish" id="done">Finish workout</button>':'<button class="fill" data-a="cancel" id="cancel">Cancel workout</button>'}</div>`:''}`}
 const dayTitle=d=>d===dayId()?'Today':esc(dayName(d));
@@ -197,7 +212,7 @@ function history_(){
   if(!ds.length)h='<p class="pad soft" style="padding-top:18px">Sets you log will show up here.</p>';
   else if(by)h=uniq(ds.flatMap(d=>listDay(d).reverse().map(s=>s.ex))).map(id=>{const l=setsByDay(id).flatMap(([,l])=>l);return `<button class="row" data-a="go" data-v="ex/${esc(id)}" id="r-${esc(id)}"><span class="th">${pic(picKey(ex(id)||{id}))}</span><span class="tx"><b>${esc(nameOf(id))}</b><small>Last ${esc(fmt(setsByDay(id)[0][1].at(-1)))}, best ${esc(fmt(best(l)))}</small></span><span aria-hidden="true">›</span></button>`}).join('');
   else h=groups().slice(0,S.more||30).map(g=>{const l=g.sets,t=g.live?'This workout':dayTitle(g.d),n=placeName(g);
-    return `<button class="day" data-a="go" data-v="${g.live?'workout':'w/'+esc(g.id)}" id="w-${esc(g.id)}" aria-label="${t}, ${n?esc(n)+', ':''}${plural(l.length,'set')}. Open to change sets"><span class="dh"><b>${t}</b><small>${n?esc(n)+', ':''}${plural(l.length,'set')}${g.mins>0?`, ${g.mins} min`:''} ›</small></span>${uniq(l.map(s=>s.ex)).map(e=>{const s=l.filter(x=>x.ex===e);return `<span class="dr"><span>${esc(ex(e)?.name||s[0].n)}</span><span>${esc(s.map(fmt).join(', '))}</span></span>`}).join('')}</button>`}).join('')+(groups().length>(S.more||30)?'<div class="pad" style="padding-top:14px"><button class="fill wide" data-a="more" id="more">Show older workouts</button></div>':'');
+    return `<button class="day" data-a="go" data-v="${g.live?'workout':'w/'+esc(g.id)}" id="w-${esc(g.id)}" aria-label="${t}, ${n?esc(n)+', ':''}${plural(l.length,'set')}. Open to change sets"><span class="dh"><b>${t}</b><small>${n?esc(n)+', ':''}${plural(l.length,'set')}${g.mins>0?`, ${g.mins} min`:''} ›</small></span>${calOf(g)?`<span class="cal soft small">${calText(calOf(g))}</span>`:''}${uniq(l.map(s=>s.ex)).map(e=>{const s=l.filter(x=>x.ex===e);return `<span class="dr"><span>${esc(ex(e)?.name||s[0].n)}</span><span>${esc(s.map(fmt).join(', '))}</span></span>`}).join('')}</button>`}).join('')+(groups().length>(S.more||30)?'<div class="pad" style="padding-top:14px"><button class="fill wide" data-a="more" id="more">Show older workouts</button></div>':'');
   return `<div class="head2"><div class="top"><h1>History</h1></div><div class="seg">${[['day','By workout'],['ex','By exercise']].map(([k,n])=>`<button data-a="by" data-k="${k}" id="by-${k}" aria-pressed="${by===(k==='ex')}">${n}</button>`).join('')}</div></div>${notice()}${h}`}
 
 /* ---------- places: set up in two steps, and change later ---------- */
@@ -245,26 +260,36 @@ function store(d){
   if(old&&c.kit)c.offer=uniq([...c.offer,...LIB.filter(x=>old.kit&&canDo(x,c.kit)&&!canDo(x,old.kit)).map(x=>x.id)]);
   put('collections',id,c);return id}
 
+function details(){
+  const m=S.me??=(m=>m?{...m,w:conv(m.w,m.u)}:{})(all('me').main),bad=S.meTried?badMe(m):{},had=all('me').main;
+  const err=k=>bad[k]?`<p class="err" role="alert">${bad[k]}</p>`:'',num=(k,label,u,mode)=>`<label for="me-${k}">${label}</label><div class="num"><input class="txt" id="me-${k}" inputmode="${mode}" autocomplete="off" value="${esc(m[k])}"${bad[k]?' aria-invalid="true"':''}><span class="soft">${u}</span></div>${err(k)}`;
+  return `${backBar()}${notice()}<div class="pad ex me"><h1>Your details</h1><p class="soft">Used to estimate your calories. They stay on this phone and in the backup files you save.</p>
+  ${num('h','Height','cm','decimal')}${num('w','Weight',unit(),'decimal')}${num('y','Year you were born','','numeric')}
+  <p class="lb">Sex</p><div class="opt">${Object.entries(SEX).map(([k,[n]])=>`<button data-a="sex" data-k="${k}" id="sex-${k}" aria-pressed="${m.sex===k}">${n}</button>`).join('')}</div>${err('sex')}<p class="soft small" style="margin-top:8px">The formula only has female and male versions. “Rather not say” uses the middle.</p>
+  <div class="avoid" style="margin-top:20px"><h3>How it’s worked out</h3><p>Your body’s resting burn, times how hard you worked, times how long you took. It’s a rough guide and includes what you’d burn at rest anyway.</p></div>
+  ${had?'<button class="fill wide" data-a="dropme" id="dropme">Remove my details</button>':''}</div><div class="foot"><button class="go" data-a="saveme" id="saveme">Save</button></div>`}
 function settings(){
   const b=all('prefs').main?.backup,n=days().reduce((a,d)=>a+Object.keys(setsOf(d)).length,0);
   return `<div class="top"><h1>Settings</h1></div>${notice()}<section class="set"><h2>Weight unit</h2><div class="opt">${['kg','lb'].map(u=>`<button data-a="unit" data-u="${u}" id="u-${u}" aria-pressed="${unit()===u}">${u}</button>`).join('')}</div></section>
+  <button class="row" data-a="go" data-v="me" id="details"><span class="tx"><b>Your details</b><small>${all('me').main?'Used to estimate calories':'Add these to see calories for each workout'}</small></span><span aria-hidden="true">›</span></button>
   <section class="set"><h2>Backup</h2><p>Your workouts are saved only on this phone. Clearing Chrome’s site data or losing the phone would erase them, so save a backup file now and then.</p><p class="soft">${plural(n,'set')} on this phone. ${b?'Last backup '+esc(dayName(dayId(new Date(b)))):'No backup yet'}.</p>
   <button class="go wide" data-a="backup" id="backup">Save a backup file</button><button class="fill wide" data-a="choose" id="choose">Restore from a backup</button></section>
   <section class="set"><h2>About</h2><p class="soft" id="ver">Version ${esc(version||'not installed yet')}</p></section>`}
 
 /* ---------- backup ---------- */
 const FORMAT='workout-log-backup';
-const backupText=()=>JSON.stringify({format:FORMAT,v:1,saved:new Date().toISOString(),exercises:db.exercises,collections:db.collections,prefs:db.prefs,workouts:db.workouts,favourites:db.favourites,days:db.days});
+const backupText=()=>JSON.stringify({format:FORMAT,v:1,saved:new Date().toISOString(),exercises:db.exercises,collections:db.collections,prefs:db.prefs,workouts:db.workouts,favourites:db.favourites,me:db.me,days:db.days});
 // Reads a backup file into clean data, or throws. Nothing from the file is trusted as is.
 function readBackup(text){
   const o=JSON.parse(text);if(!isObj(o)||o.format!==FORMAT||o.v!==1)throw Error('format');
   const str=(v,n)=>String(v??'').slice(0,n),num=(v,m)=>Math.min(m,Math.max(0,Number(v)||0)),u=v=>v==='lb'?'lb':'kg',okId=k=>/^[\w-]{1,80}$/.test(k)&&!(k in {}),ents=x=>Object.entries(isObj(x)?x:{}).filter(([k,v])=>okId(k)&&isObj(v));
-  const out={exercises:{},collections:{},prefs:{},workouts:{},favourites:{},days:{}};
+  const out={exercises:{},collections:{},prefs:{},workouts:{},favourites:{},me:{},days:{}};
   for(const[k,x]of ents(o.exercises))if(str(x.name,60))out.exercises[k]={name:str(x.name,60),body:x.body?1:0,kit:Object.hasOwn(WK,x.kit||'')?x.kit:'',inc:num(x.inc,100)||2.5,...(Object.hasOwn(P,x.pic||'')?{pic:x.pic}:{}),...(PARTS.includes(x.part)?{part:x.part}:{})};
   for(const[k,c]of ents(o.collections))if(str(c.name,24))out.collections[k]={name:str(c.name,24),at:num(c.at,1e15),seen:num(c.seen,999)||1,offer:(Array.isArray(c.offer)?c.offer:[]).filter(i=>libOf(String(i))),items:(Array.isArray(c.items)?c.items:[]).filter(i=>typeof i==='string'&&okId(i)),kit:isObj(c.kit)?{u:u(c.kit.u),has:(Array.isArray(c.kit.has)?c.kit.has:[]).filter(g=>Object.hasOwn(GEAR,g)||Object.hasOwn(ANGLES,g)),w:Object.fromEntries(Object.keys(WK).map(w=>[w,(Array.isArray(c.kit.w?.[w])?c.kit.w[w]:[]).map(v=>Array.isArray(v)?[num(v[0],999),u(v[1])]:num(v,999)).filter(v=>Array.isArray(v)?v[0]>0:v>0)]))}:null};
   if(isObj(o.prefs?.main))out.prefs.main={unit:u(o.prefs.main.unit),place:str(o.prefs.main.place,80)};
+  const m=o.me?.main;if(isObj(m)&&num(m.h,999)&&num(m.w,9999)&&num(m.y,9999)&&Object.hasOwn(SEX,String(m.sex)))out.me.main={h:num(m.h,250),w:num(m.w,999),u:u(m.u),y:num(m.y,9999),sex:m.sex};
   for(const[k,f]of ents(o.favourites))out.favourites[k]={at:num(f.at,1e15)};
-  for(const[k,w]of ents(o.workouts))if(num(w.at,1e15))out.workouts[k]={p:okId(str(w.p,80))?str(w.p,80):'',n:str(w.n,24),at:num(w.at,1e15),end:num(w.end,1e15)};
+  for(const[k,w]of ents(o.workouts))if(num(w.at,1e15))out.workouts[k]={p:okId(str(w.p,80))?str(w.p,80):'',n:str(w.n,24),at:num(w.at,1e15),end:num(w.end,1e15),...(Object.hasOwn(EFFORT,String(w.effort))?{effort:w.effort}:{}),...(num(w.cal,99999)?{cal:Math.round(num(w.cal,99999))}:{})};
   for(const[d,l]of Object.entries(isObj(o.days)?o.days:{})){if(!/^\d{4}-\d\d-\d\d$/.test(d))continue;const sets={};for(const[k,s]of ents(l))if(okId(String(s.ex)))sets[k]={p:okId(str(s.p,80))?str(s.p,80):'',ex:String(s.ex),n:str(s.n,60),w:num(s.w,9999),r:Math.round(num(s.r,9999)),u:u(s.u),t:num(s.t,1e15),...(okId(str(s.s,80))?{s:str(s.s,80)}:{})};if(Object.keys(sets).length)out.days[d]=sets}
   // A workout still going when the backup was made ends at its last set.
   for(const[k,w]of Object.entries(out.workouts))if(!w.end){const t=Object.values(out.days).flatMap(d=>Object.values(d)).filter(s=>s.s===k).map(s=>s.t);if(t.length)w.end=Math.max(w.at+1,...t);else delete out.workouts[k]}
@@ -301,7 +326,7 @@ function sheet(){
 let shownDay;
 const view=()=>{
   const r=route(),c=here(),[a,b]=[r.split('/')[0],r.slice(r.indexOf('/')+1)];
-  if(r==='history')return history_();if(r==='settings')return settings();if(r==='new')return naming();
+  if(r==='history'){S.me=S.meTried=null;return history_()}if(r==='settings')return settings();if(r==='me')return details();S.me=S.meTried=null;if(r==='new')return naming();
   if(a==='w'&&(group(b)||own(all('workouts'),b)||/^\d{4}-\d\d-\d\d~[\w-]*$/.test(b)))return workout(group(b)||{id:b,p:b.split('~')[1],d:b.includes('~')?b.split('~')[0]:dayId(new Date(all('workouts')[b].at)),mins:null,sets:[]});
   if(a==='ex'&&(ex(b)||last(b)))return exercise(b);
   if(r==='workout'&&cur())return workout(group(cur().id)||{...cur(),live:true,sets:[]});
@@ -326,6 +351,7 @@ function tick(){
   if(dirty&&idle()&&!leaving)return render();
   const w=cur(),r=$('rest'),m=$('mins');
   if(m&&w){const n=Math.floor((($('done')?endOf(w):Date.now())-w.at)/6e4);m.textContent=$('done')||$('cancel')?minsOf(n):n<1?'Just started':n+' min'}
+  const k=$('cal');if(k&&w)k.textContent=calText(kcal(Math.floor((endOf(w)-w.at)/6e4),w.effort||'normal',new Date(w.at).getFullYear()))||'Too short to estimate yet';
   if(r){const s=doneNow().at(-1),n=s?(Date.now()-s.t)/1000:1e9;r.textContent=n<3600?'Rest '+clock(Math.max(0,n)):''}}
 function toast(m,u,label='Undo'){undo=u;$('toast').innerHTML=`<span>${esc(m)}</span>${u?`<button data-a="undo">${label}</button>`:'<span style="min-height:44px"></span>'}`;$('toast').hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>$('toast').hidden=true,6000)}
 const vals=()=>S.sheet.v;
@@ -347,7 +373,7 @@ function readLink(){
     const b=readBackup(new TextDecoder().decode(Uint8Array.from(atob(r.slice(4).replaceAll('-','+').replaceAll('_','/')),c=>c.charCodeAt(0)))),[id]=Object.keys(b.collections);if(!id)throw Error('empty');
     // Only the place and exercises this phone doesn't know. A link never brings sets or settings.
     const c=b.collections[id],own=Object.fromEntries(Object.entries(b.exercises).filter(([i])=>!libOf(i)&&!all('exercises')[i]&&c.items.includes(i)));
-    c.items=uniq(c.items).filter(i=>libOf(i)||own[i]||all('exercises')[i]);b.exercises=own;b.collections={[id]:c};b.days={};b.workouts={};b.favourites={};b.prefs={};b.saved=0;S.sheet={t:'add',b}
+    c.items=uniq(c.items).filter(i=>libOf(i)||own[i]||all('exercises')[i]);b.exercises=own;b.collections={[id]:c};b.days={};b.workouts={};b.favourites={};b.me={};b.prefs={};b.saved=0;S.sheet={t:'add',b}
   }catch{S.sheet=null;toast('That link doesn’t hold a place for this app')}
   show();sheet();return true}
 
@@ -375,8 +401,13 @@ const A={
   for(const[k,w]of Object.entries(all('workouts')))if(w.end&&!group(k))putWorkout(k,null);// workouts whose sets were all deleted
   S.pick=S.saved=null;S.part=undefined;$('toast').hidden=true;setPref({place:c.id});putWorkout(uid(),{p:c.id,n:c.name,at:Date.now(),end:0});show()},
  cancel(){const w=cur();if(!w||doneNow().length)return;putWorkout(w.id,null);S.pick=null;if(route())leave();else show()},
- finish(){const w=cur();if(!w||leaving)return;const{id,...o}=w;S.pick=S.part=null;S.saved=id;$('toast').hidden=true;putWorkout(id,{...o,end:endOf(w)});leave()},
- reopen(){const w=own(all('workouts'),S.saved||'');if(!w||cur())return;putWorkout(S.saved,{...w,end:0});S.saved=null;show()},
+ finish(){const w=cur();if(!w||leaving)return;const{id,...o}=w;S.pick=S.part=null;S.saved=id;$('toast').hidden=true;putWorkout(id,closed(o,endOf(w)));leave()},
+ effort(b){const w=cur();if(!w)return;const{id,...o}=w;putWorkout(id,{...o,effort:b.k});render()},
+ sex(b){S.me.sex=b.k;render()},
+ saveme(){if(leaving)return;const m=S.me;if(Object.keys(badMe(m)).length){S.meTried=1;render();return $('me-'+Object.keys(badMe(m))[0])?.focus()}
+  const old=all('me').main,same=old&&conv(old.w,old.u)===m.w;put('me','main',{h:m.h,w:same?old.w:m.w,u:same?old.u:unit(),y:m.y,sex:m.sex});S.me=S.meTried=null;leave(1)},
+ dropme(){if(leaving)return;const old=all('me').main;put('me','main',null);S.me=S.meTried=null;leave(1);toast('Details removed',()=>put('me','main',old))},
+ reopen(){const w=own(all('workouts'),S.saved||'');if(!w||cur())return;const{cal,...o}=w;putWorkout(S.saved,{...o,end:0});S.saved=null;show()},
  editplace(b){S.saved=null;setPref({place:b.id});go('place')},
  part(b){S.pick=null;S.part=b.p||null;show()},
  // One list for every place. Taking one off while looking at Favourites removes its box, so that can be undone.
@@ -436,6 +467,7 @@ addEventListener('keydown',e=>{if(e.key!=='Enter')return;const b={cname:'named',
 addEventListener('input',e=>{const t=e.target,d=t.dataset;if(t.id.startsWith('kit-')){D.typed[t.id.slice(4)]=t.value;return keepDraft()}
   if(d.k){const n=parse(d.k,t.value);if(n!=null)vals()[d.k]=n}
   else if(t.id==='find'){D.q=t.value;D.ticked=D.warn=0;$('res').innerHTML=results()}
+  else if(t.id.startsWith('me-'))S.me[t.id.slice(3)]=/\d/.test(t.value)?Number(t.value.trim().replace(',','.')):0
   else if(t.id==='cname')S.newName=t.value
   else if(t.id==='rname'||t.id==='ename')S.sheet.name=t.value;keepDraft()});
 addEventListener('focusin',e=>{if(e.target.dataset?.k)e.target.select?.()});

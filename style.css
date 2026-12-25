@@ -69,6 +69,11 @@ main{max-width:640px;margin:auto;padding-bottom:110px}
 
 .first .rs{height:48px;justify-content:center;background:none;font:600 16px Barlow,system-ui,sans-serif}
 
+.burn{padding:16px;border-bottom:1px solid var(--line)}.burn h2{font-size:28px}.burn p{margin:10px 0 6px;font-weight:600}.three{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.three button{padding:0 4px}.three [aria-pressed=true]{background:var(--neon);color:var(--on-neon)}
+.row.see{border:0;border-radius:12px}.day .cal{display:block;margin-top:2px}
+.me label,.me .lb{display:block;margin:18px 0 6px;font-weight:600}.num{display:flex;align-items:center;gap:12px}.num .txt{width:130px}.txt[aria-invalid]{border-color:var(--neon)}.err{margin-top:6px;font-size:14px;color:#ffa36b}.me h3{font-size:22px;margin-bottom:6px}.me .wide{margin-top:16px}
+#details{padding-block:18px}
+
 /* pages with Back */
 .back{display:flex;align-items:center;justify-content:space-between;min-height:60px;background:var(--deep);padding:0 2px}.back>span{padding-right:14px}
 .head2{background:var(--deep);padding-bottom:12px}.head2 .top{padding-bottom:12px}

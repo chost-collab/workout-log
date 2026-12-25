@@ -89,9 +89,9 @@ function going(){
 const planOpen=()=>cur()?cur().plan||null:S.plan?.list&&S.plan.p===here()?.id?S.plan:null;
 // The next easier and harder weights here for an exercise. Nothing is suggested on top of body weight until some has been used.
 function stepsAt(id){
-  const l=owned(id),n=incOf(id),body=ex(id)?.body,flip=helps(id);
+  const l=ladder(id),n=incOf(id),body=ex(id)?.body,flip=helps(id);
   return w=>{const down=l?l.findLast(q=>q<w)??null:w-n>0?Math.round((w-n)*100)/100:body&&w?0:null,up=body&&!w?null:l?l.find(q=>q>w)??null:Math.round((w+n)*100)/100;return flip?{down:up,up:down}:{down,up}}}
-const setsAs=(id,l)=>{const have=owned(id);return l.filter(s=>s.ex===id).map(s=>{const w=conv(s.w,s.u);return{w:have?near(have,w):w,r:s.r}})};
+const setsAs=(id,l)=>{const have=ladder(id);return l.filter(s=>s.ex===id).map(s=>{const w=conv(s.w,s.u);return{w:have?near(have,w):w,r:s.r}})};
 // One exercise for a plan, with the weight, reps and sets to start on. Goes by workouts at this place, or anywhere if there are none.
 function planItem(id,sets){
   const l=groups().filter(g=>!g.live&&g.sets.some(s=>s.ex===id)),same=l.filter(g=>g.p===here().id);
@@ -149,7 +149,25 @@ function owned(id,at=here()){
   const w=(free?['dumbbell']:kinds).flatMap(q=>kitList(k,q)).map(([v,u])=>conv(v,u));if(free)w.push(0);
   return w.length?[...new Set(w)].sort((a,b)=>a-b):null}
 const near=(l,v)=>l.reduce((a,b)=>Math.abs(b-v)<Math.abs(a-v)?b:a);
-function weights(id,{w:v,none}){const l=owned(id);if(!l)return{o:three(v,incOf(id),0),cur:v};const cur=none&&v?l[Math.min(1,l.length-1)]:near(l,v),i=Math.max(0,Math.min(l.indexOf(cur)-1,l.length-3));return{o:l.slice(i,i+3),cur}}
+/* A machine's own weights at one place, kept with the place as gaps: {exercise: {min, gap, bands: [{from, gap}], u}}.
+   Without one, the choices step by the exercise's saved gap (inc) from the last weight used. */
+const tidy=n=>Math.round(n*1000)/1000,topOf=u=>u==='lb'?1100:500;
+// Every weight on it. The weight where the gap changes is always one of them.
+function stackOf({min,gap,bands=[],u}){
+  const l=bands.filter(b=>b.from>min).sort((a,b)=>a.from-b.from),out=[];
+  for(let w=min,i=0;w<=topOf(u)&&out.length<1000;){while(i<l.length&&w>=l[i].from)gap=l[i++].gap;out.push(w);const next=tidy(w+gap);w=i<l.length&&next>l[i].from?l[i].from:next}
+  return out}
+const stackAt=(id,at)=>{const m=own(at?.gaps||{},id);return m&&!ex(id)?.body?uniq(stackOf(m).map(w=>conv(w,m.u))):null};
+// The weights to choose from at a place, lightest first, or null when any will do.
+const ladder=(id,at=here())=>owned(id,at)||stackAt(id,at);
+const canGap=(id,at)=>!!at&&!!ex(id)&&!ex(id).body&&!owned(id,at);
+// A lightest weight that puts the last weight used on the list.
+const startOf=(gap,last)=>{const over=tidy(last%gap);return over>0&&over<gap?over:gap};
+// A gap setting read from numbers that may be anything, or null if they don't make sense together.
+function readGap(m){
+  if(!isObj(m))return null;const u=m.u==='lb'?'lb':'kg',ok=(v,lo)=>typeof v==='number'&&v>=lo&&v<=topOf(u),l=m.bands??[];
+  return ok(m.gap,.1)&&ok(m.min,.1)&&Array.isArray(l)&&l.length<=3&&l.every(b=>isObj(b)&&ok(b.gap,.1)&&ok(b.from,.1)&&b.from>m.min)?{min:tidy(m.min),gap:tidy(m.gap),bands:l.map(b=>({from:tidy(b.from),gap:tidy(b.gap)})),u}:null}
+function weights(id,{w:v,none}){const have=owned(id),l=have||ladder(id);if(!l)return{o:three(v,incOf(id),0),cur:v};const cur=have&&none&&v?l[Math.min(1,l.length-1)]:near(l,v),i=Math.max(0,Math.min(l.indexOf(cur)-1,l.length-3));return{o:l.slice(i,i+3),cur}}
 const incOf=id=>ex(id)?.inc||2.5;
 
 /* ---------- pictures ---------- */
@@ -221,7 +239,7 @@ function home(){
   ${xs.length&&!pv&&!shown.length?`<section class="nofav" id="nofav">${star(false)}<h2>${Object.keys(all('favourites')).length?'No favourites at '+esc(c.name):'No favourites yet'}</h2><p class="soft">Tap the star on any exercise to keep it here.</p><button class="fill" data-a="part" data-p="" id="showall">Show all exercises</button></section>`:''}
   <div class="grid">${shown.map(x=>{const e=x.id,n=esc(x.name),v=base(e),p=last(e),done=mine.filter(s=>s.ex===e),q=pv&&pl.list.find(q=>q.ex===e),full=q&&q.done>=q.sets,next=q&&pl.left[0]?.ex===e;
     if(S.pick?.id===e){const w=S.pick.r!=null,{o,cur}=w?weights(e,v):{o:three(v.r,2,1),cur:v.r};
-      return `<div class="box ask" role="group" aria-label="${n}, choose ${w?'weight':'reps'}"><b class="nm">${n}</b>${o.map((k,i)=>`<button class="o ${k===cur&&!v.none?'same':''}" data-a="${w?'log':'reps'}" data-id="${esc(e)}" data-n="${k}" id="op${i}">${w?(k?k+' '+unit():'No weight'):plural(k,'rep')}</button>`).join('')}<footer><button data-a="${w?'pick':'unpick'}" data-id="${esc(e)}" id="bk"><span aria-hidden="true">‹ </span>${w?plural(S.pick.r,'rep'):'Back'}</button><button data-a="other" data-id="${esc(e)}" id="ot">Other</button></footer></div>`}
+      return `<div class="box ask" role="group" aria-label="${n}, choose ${w?'weight':'reps'}"><b class="nm">${n}</b>${o.map((k,i)=>`<button class="o ${k===cur&&!v.none?'same':''}" data-a="${w?'log':'reps'}" data-id="${esc(e)}" data-n="${k}" id="op${i}">${w?(k?k+' '+unit():'No weight'):plural(k,'rep')}</button>`).join('')}<footer><button data-a="${w?'pick':'unpick'}" data-id="${esc(e)}" id="bk"><span aria-hidden="true">‹ </span>${w?plural(S.pick.r,'rep'):'Back'}</button>${w&&canGap(e,c)?`<button data-a="gaps" data-id="${esc(e)}" data-p="${esc(c.id)}" id="gp" aria-label="Gaps between weights">Gaps</button>`:''}<button data-a="other" data-id="${esc(e)}" id="ot">Other</button></footer></div>`}
     return `<div class="box${next?' next':''}"><button class="hit" data-a="pick" data-id="${esc(e)}" id="b-${esc(e)}"><span class="art">${pic(picKey(x))}<span class="pips">${'<i></i>'.repeat(Math.min(done.length,8))}${q?'<i class="no"></i>'.repeat(Math.max(0,Math.min(q.sets,8)-done.length)):''}</span>${next?'<span class="tag">Next</span>':full?'<span class="tag did">✓ Done</span>':''}</span><span class="cap"><span class="nm">${n}</span><small>${q&&!full&&q.w?(done.length?`Set ${q.done+1} of ${q.sets}`:plural(q.sets,'set'))+', try '+weightText(q.w,q.u):q&&!done.length?plansets(q):done.length?(q?`${q.done} of ${plural(q.sets,'set')}`:plural(done.length,'set'))+', '+esc(fmt(done.at(-1))):p?'Last '+esc(fmt(p)):'Not logged yet'}</small></span></button>${q?full?'':`<button class="swp once" data-a="swapex" data-id="${esc(e)}" id="sx-${esc(e)}" aria-label="Swap ${n}"><span>Swap</span></button>`:`<button class="fav" data-a="star" data-id="${esc(e)}" id="st-${esc(e)}" aria-pressed="${isFav(e)}" aria-label="Favourite: ${n}">${star(isFav(e))}</button>`}<button class="how" data-a="go" data-v="ex/${esc(e)}" id="h-${esc(e)}" aria-label="How to do ${n}"><span>?</span></button></div>`}).join('')}</div>
  ${pv&&pl.left.length>1?'<div class="pad"><button class="fill wide" data-a="go" data-v="next" id="different">Do a different one next</button></div>':'<div class="pad"><button class="fill wide" data-a="editpart" data-v="place/items" id="change">Change exercises</button></div>'}
   <button class="today" data-a="go" data-v="workout" id="today"><span>${pl?.total?`<b>${pl.left.length?'Your plan':'Plan done'}</b> ${pl.got} of ${plural(pl.total,'set')}`:`<b>This workout</b> ${mine.length?plural(mine.length,'set'):'No sets yet'}`}</span><span><span id="rest"></span><span aria-hidden="true"> ›</span></span></button>`}
@@ -283,6 +301,8 @@ const dayTitle=d=>d===dayId()?'Today':esc(dayName(d));
 function setsByDay(id){return days().map(d=>[d,listDay(d).filter(s=>s.ex===id)]).filter(([,l])=>l.length)}
 const kilos=s=>s.u==='lb'?s.w/2.20462:s.w;
 const best=l=>l.reduce((a,b)=>kilos(b)>kilos(a)||kilos(b)===kilos(a)&&b.r>a.r?b:a);
+const gapOf=(id,at)=>{const m=own(at.gaps||{},id),k=v=>conv(v,m.u);return m?{min:k(m.min),gap:k(m.gap),bands:m.bands.map(b=>({from:k(b.from),gap:k(b.gap)}))}:{gap:incOf(id),bands:[]}};
+const gapText=(id,at)=>{const m=gapOf(id,at),k=v=>v+' '+unit();return`Every ${k(m.gap)}${m.min?', from '+k(m.min):''}${m.bands.map(b=>`, then every ${k(b.gap)} from ${k(b.from)}`).join('')}`};
 const favButton=id=>`<button class="fill wide fb" data-a="star" data-id="${esc(id)}" id="fb">${star(isFav(id))}${isFav(id)?'Remove from favourites':'Add to favourites'}</button>`;
 function exercise(id){
   const x=ex(id)||{id},h=libOf(id)&&HOW[slug(id)],n=nameOf(id),log=setsByDay(id),[a,b]=h?.labels||['Start','Finish'];
@@ -291,6 +311,7 @@ function exercise(id){
    ${S.moving===id?`<div class="mv" id="mv"></div>`:`<div class="two"><figure>${draw(h.start)}<figcaption>${a}</figcaption></figure><figure>${draw(h.finish)}<figcaption>${b}</figcaption></figure></div>`}
    <button class="fill wide" data-a="move" data-id="${esc(id)}" id="move">${S.moving===id?'Show '+a.toLowerCase()+' and '+b.toLowerCase():'Show it moving'}</button>
    <ol>${h.steps.map(s=>`<li>${esc(s)}</li>`).join('')}</ol>${can.length?`<p class="angle"><b>Bench position:</b> ${(set.length?set:can).map(k=>ANGLES[k][0].toLowerCase()).join(' or ')}${blocked?`<span class="soft">. Your bench at ${esc(here().name)} doesn’t have this ticked.</span>`:''}</p>`:''}<p class="avoid"><b>Avoid:</b> ${esc(h.avoid)}</p>`:`${x.part?`<p class="soft">${esc(x.part)}</p>`:''}${ex(id)?favButton(id):''}<div class="mv">${pic(picKey(x))}</div>`}
+   ${canGap(id,at)?`<button class="row fill see" data-a="gaps" data-id="${esc(id)}" data-p="${esc(at.id)}" id="gapex"><span class="tx"><b>Weights at ${esc(at.name)}</b><small>${gapText(id,at)}</small></span><span aria-hidden="true">›</span></button>`:''}
    <a class="fill yt" id="yt" target="_blank" rel="noopener noreferrer" href="https://www.youtube.com/results?search_query=${encodeURIComponent('how to '+n)}"><b>Find a video on YouTube</b><span class="soft small">Needs internet</span></a>
    <h2>Your sets</h2>${log.length?`<p class="soft">Best ${esc(fmt(best(log.flatMap(([,l])=>l))))}. Tap a set to change it.</p>${log.slice(0,S.more||30).map(([d,l])=>`<h3 class="exn">${dayTitle(d)}</h3>${chips(l,d)}`).join('')}${log.length>(S.more||30)?'<button class="fill wide" data-a="more" id="more">Show older days</button>':''}`:'<p class="soft">None logged yet.</p>'}</div>
    ${ex(id)?`<div class="foot">${cur()&&has(here())?`<button class="go" data-a="logthis" data-id="${esc(id)}" id="logthis">Log a set</button>`:`<p class="soft" id="nolog">${cur()?'Not one of your exercises at '+esc(here().name):'Start a workout to log this'}</p>`}</div>`:''}`}
@@ -343,7 +364,7 @@ function changed(d){const c=all('collections')[d.id];return!!c&&(hasTyped(d)||JS
 function store(d){
   const id=d.id||uid(),old=all('collections')[id];
   for(const i of d.items)if(!all('exercises')[i]){const x=d.made[i]||libOf(i);if(x)put('exercises',i,{name:x.name,body:x.body||0,kit:x.kit||'',inc:2.5,...(d.made[i]?.part?{part:x.part}:{})})}
-  const c=packed(d);if(!old?.kit&&d.id&&!hasKit(c.kit))c.kit=null;
+  const c=packed(d);if(old?.gaps)c.gaps=old.gaps;if(!old?.kit&&d.id&&!hasKit(c.kit))c.kit=null;
   // Exercises the new equipment makes possible are offered on the main screen.
   if(old&&c.kit)c.offer=uniq([...c.offer,...LIB.filter(x=>old.kit&&canDo(x,c.kit)&&!canDo(x,old.kit)).map(x=>x.id)]);
   put('collections',id,c);return id}
@@ -377,9 +398,10 @@ function readBackup(text){
     return list.length?{areas:Object.keys(AREAS).filter(a=>Array.isArray(o.areas)&&o.areas.includes(a)),limit:TIMES.some(([t])=>t===o.limit)?o.limit:0,list,start:items(o.start),
       swaps:some(o.swaps).filter(w=>id(w.from)).map(w=>({from:w.from,to:id(w.to)?w.to:'',i:n(w.i),sets:n(w.sets),done:n(w.done),at:num(w.at,1e15)})),
       log:some(o.log).filter(l=>id(l.s)).map(l=>({s:l.s,w:kg(l.w),u:u(l.u),aim:reps(l.aim),to:kg(l.to),next:reps(l.next),sets:n(l.sets),why:why(l.why)}))}:null};
+  const gapsIn=o=>{const l=ents(o).map(([k,m])=>[k,readGap(m)]).filter(([,m])=>m);return l.length?{gaps:Object.fromEntries(l)}:{}};
   const out={exercises:{},collections:{},prefs:{},workouts:{},favourites:{},me:{},days:{}};
   for(const[k,x]of ents(o.exercises))if(str(x.name,60))out.exercises[k]={name:str(x.name,60),body:x.body?1:0,kit:Object.hasOwn(WK,x.kit||'')?x.kit:'',inc:num(x.inc,100)||2.5,...(Object.hasOwn(P,x.pic||'')?{pic:x.pic}:{}),...(PARTS.includes(x.part)?{part:x.part}:{})};
-  for(const[k,c]of ents(o.collections))if(str(c.name,24))out.collections[k]={name:str(c.name,24),at:num(c.at,1e15),seen:num(c.seen,999)||1,offer:(Array.isArray(c.offer)?c.offer:[]).filter(i=>libOf(String(i))),items:(Array.isArray(c.items)?c.items:[]).filter(i=>typeof i==='string'&&okId(i)),kit:isObj(c.kit)?{u:u(c.kit.u),has:(Array.isArray(c.kit.has)?c.kit.has:[]).filter(g=>Object.hasOwn(GEAR,g)||Object.hasOwn(ANGLES,g)),w:Object.fromEntries(Object.keys(WK).map(w=>[w,(Array.isArray(c.kit.w?.[w])?c.kit.w[w]:[]).map(v=>Array.isArray(v)?[num(v[0],999),u(v[1])]:num(v,999)).filter(v=>Array.isArray(v)?v[0]>0:v>0)]))}:null};
+  for(const[k,c]of ents(o.collections))if(str(c.name,24))out.collections[k]={name:str(c.name,24),at:num(c.at,1e15),seen:num(c.seen,999)||1,offer:(Array.isArray(c.offer)?c.offer:[]).filter(i=>libOf(String(i))),items:(Array.isArray(c.items)?c.items:[]).filter(i=>typeof i==='string'&&okId(i)),kit:isObj(c.kit)?{u:u(c.kit.u),has:(Array.isArray(c.kit.has)?c.kit.has:[]).filter(g=>Object.hasOwn(GEAR,g)||Object.hasOwn(ANGLES,g)),w:Object.fromEntries(Object.keys(WK).map(w=>[w,(Array.isArray(c.kit.w?.[w])?c.kit.w[w]:[]).map(v=>Array.isArray(v)?[num(v[0],999),u(v[1])]:num(v,999)).filter(v=>Array.isArray(v)?v[0]>0:v>0)]))}:null,...gapsIn(c.gaps)};
   if(isObj(o.prefs?.main))out.prefs.main={unit:u(o.prefs.main.unit),place:str(o.prefs.main.place,80)};
   const m=o.me?.main;if(isObj(m)&&num(m.h,999)&&num(m.w,9999)&&num(m.y,9999)&&Object.hasOwn(SEX,String(m.sex)))out.me.main={h:num(m.h,250),w:num(m.w,999),u:u(m.u),y:num(m.y,9999),sex:m.sex};
   for(const[k,f]of ents(o.favourites))out.favourites[k]={at:num(f.at,1e15)};
@@ -399,21 +421,36 @@ function samePlaces(b){
     for(const w of Object.values(b.workouts))if(w.p===id)w.p=mine.id;
     if(b.prefs.main?.place===id)b.prefs.main.place=mine.id;
   }}
-function restore(b){samePlaces(b);if(cur())delete b.workouts[cur().id];for(const id in b.workouts)if(db.workouts[id]?.end>=b.workouts[id].end)b.workouts[id]={...b.workouts[id],...db.workouts[id]};for(const id in b.collections)b.collections[id].kit||=db.collections[id]?.kit||null;if(b.saved)(b.prefs.main??={}).backup=Math.max(b.saved,db.prefs.main?.backup||0);for(const l of LISTS)for(const id in b[l])db[l][id]=l==='prefs'?{...db[l][id],...b[l][id]}:b[l][id];for(const d in b.days)db.days[d]={...db.days[d],...b.days[d]};LAST=GROUPS=null;writeAll()}
+function restore(b){samePlaces(b);if(cur())delete b.workouts[cur().id];for(const id in b.workouts)if(db.workouts[id]?.end>=b.workouts[id].end)b.workouts[id]={...b.workouts[id],...db.workouts[id]};for(const id in b.collections){const c=b.collections[id],was=db.collections[id];c.kit||=was?.kit||null;if(was?.gaps)c.gaps={...was.gaps,...c.gaps}}if(b.saved)(b.prefs.main??={}).backup=Math.max(b.saved,db.prefs.main?.backup||0);for(const l of LISTS)for(const id in b[l])db[l][id]=l==='prefs'?{...db[l][id],...b[l][id]}:b[l][id];for(const d in b.days)db.days[d]={...db.days[d],...b.days[d]};LAST=GROUPS=null;writeAll()}
 // Remembers everything as it is now. Calling the result puts it back.
 function snapshot(){const before=structuredClone(db);return()=>{for(const d in db.days)if(!before.days[d])write('day.'+d,null);db=before;LAST=GROUPS=null;writeAll()}}
 function writeAll(){let bad=false;for(const l of LISTS){write(l,db[l]);bad||=saveFailed}for(const d in db.days){write('day.'+d,db.days[d]);bad||=saveFailed}saveFailed=bad}
 
 /* ---------- sheets ---------- */
+// The weights one machine has. The boxes hold what was typed; gapRead turns it into a setting, or null if it isn't one yet.
+const gapRead=s=>{const n=t=>firstNumber(String(t))||0;return readGap({min:n(s.min),gap:n(s.gap),bands:s.bands.map(b=>({from:n(b.from),gap:n(b.gap)})),u:unit()})};
+function gapSheet(s,end){
+  const box=(id,v,l)=>`<input class="txt" id="${id}" inputmode="decimal" autocomplete="off" aria-label="${l}" value="${esc(v)}">`;
+  return `<h2>${esc(ex(s.id).name)} weights</h2><p class="soft small">For ${esc(places().find(c=>c.id===s.p)?.name)} only. Other places keep their own.</p><h3>Gap between weights</h3><div class="opt">${[1,2,2.5,5,10].map(n=>`<button data-a="gapis" data-n="${n}" id="gc-${n}" aria-pressed="${firstNumber(s.gap)===n}">${n} ${unit()}</button>`).join('')}</div>
+  <div class="gf"><label>Or type the gap${box('gx-gap',s.gap,'Gap in '+unit())}</label><label>Lightest weight${box('gx-min',s.min,'Lightest weight in '+unit())}</label></div>
+  ${s.bands.map((b,i)=>`<div class="gb"><span>From</span>${box('gx-from-'+i,b.from,'Change '+(i+1)+', from this weight in '+unit())}<span>${unit()}, every</span>${box('gx-every-'+i,b.gap,'Change '+(i+1)+', gap in '+unit())}<span>${unit()}</span><button data-a="dropband" data-n="${i}" id="gd-${i}" aria-label="Remove change ${i+1}">×</button></div>`).join('')}
+  ${s.bands.length<3?'<button class="lnk" data-a="addband" id="addband">Gap changes higher up? Add it</button>':''}<div class="gprev" id="gprev" role="status">${gapPreview(s)}</div>${end}`}
+function gapPreview(s){
+  const m=gapRead(s);if(!m)return `<p>${!(firstNumber(s.gap)&&firstNumber(s.min))?'Type a gap and a lightest weight.':s.bands.length?'Fill in both boxes for each change, starting above the lightest weight.':'Those numbers are too big or too small.'}</p>`;
+  const l=stackOf(m),w=near(l,s.at||l[0]),i=Math.max(0,Math.min(l.indexOf(w)-1,l.length-3)),turn=m.bands.length?l.indexOf(Math.max(...m.bands.map(b=>b.from))):-1;
+  return `<p class="small soft">Your next choices</p><p class="big">${l.slice(i,i+3).map(k=>`<span>${k} ${unit()}</span>`).join(' ')}</p><p class="small soft">All of them: ${turn>6?l.slice(0,3).join(', ')+' … '+l.slice(turn-2,turn+3).join(', '):l.slice(0,9).join(', ')}${l.length>9?' and so on':''}.</p>${s.last&&!l.includes(s.last)?`<p class="small err" id="gapoff">Your last set was ${s.last} ${unit()}, which isn’t on this list. Check the lightest weight.</p>`:''}`}
+// Picking or typing a gap also moves the lightest weight, until that has been set by hand.
+function setGap(s,t){s.gap=t;const n=firstNumber(t);if(n>=.1&&!s.touched)s.min=String(startOf(n,s.last))}
 function sheet(){
   const d=$('dlg'),s=S.sheet;if(!s){if(d.open)d.close();return}
   const f=document.activeElement?.id,y=d.scrollTop,end=(go,id,a=id,extra='')=>`<div class="end">${extra}<button class="fill" data-a="close" id="x">Cancel</button><button class="go" data-a="${a}" id="${id}">${go}</button></div>`;let h='';
   if(s.t==='rename')h=`<h2>Rename ${esc(here().name)}</h2><label class="small" for="rname">Name</label><input class="txt" id="rname" maxlength="24" autocomplete="off" value="${esc(s.name)}">${end('Save','saverename')}`;
-  if(s.t==='ex')h=`<h2>Edit exercise</h2><label class="small" for="ename">Name</label><input class="txt" id="ename" maxlength="60" autocomplete="off" value="${esc(s.name)}">${s.own?`<h3>Body part</h3><div class="opt">${PARTS.map(p=>`<button data-a="setpart" data-p="${p}" id="sp-${p.replace(' ','-')}" aria-pressed="${s.part===p}">${p}</button>`).join('')}</div><h3>Weights it uses</h3><div class="opt">${Object.entries(WK).map(([k,n])=>`<button data-a="uses" data-k="${k}" id="us-${k}" aria-pressed="${s.kit===k}">${n}</button>`).join('')}</div>`:''}<h3>Gap between weight choices</h3><div class="opt">${[.5,1,2,2.5,5,10].map(n=>`<button data-a="inc" data-n="${n}" id="i${n}" aria-pressed="${s.inc===n}">${n} ${unit()}</button>`).join('')}</div><h3>Picture</h3><div class="pics">${Object.keys(P).map(k=>`<button data-a="setpic" data-k="${k}" id="pc-${k}" aria-label="${k.replaceAll('-',' ')}" aria-pressed="${s.pic===k}">${pic(k)}</button>`).join('')}</div>${end('Save','saveex')}`;
+  if(s.t==='ex')h=`<h2>Edit exercise</h2><label class="small" for="ename">Name</label><input class="txt" id="ename" maxlength="60" autocomplete="off" value="${esc(s.name)}">${s.own?`<h3>Body part</h3><div class="opt">${PARTS.map(p=>`<button data-a="setpart" data-p="${p}" id="sp-${p.replace(' ','-')}" aria-pressed="${s.part===p}">${p}</button>`).join('')}</div><h3>Weights it uses</h3><div class="opt">${Object.entries(WK).map(([k,n])=>`<button data-a="uses" data-k="${k}" id="us-${k}" aria-pressed="${s.kit===k}">${n}</button>`).join('')}</div>`:''}<h3>Picture</h3><div class="pics">${Object.keys(P).map(k=>`<button data-a="setpic" data-k="${k}" id="pc-${k}" aria-label="${k.replaceAll('-',' ')}" aria-pressed="${s.pic===k}">${pic(k)}</button>`).join('')}</div>${end('Save','saveex')}`;
   if(s.t==='restore')h=`<h2>Restore this backup?</h2><p>It has ${plural(count(s.b),'set')} over ${plural(Object.keys(s.b.days).length,'day')} and ${plural(Object.keys(s.b.collections).length,'place')}. They will be added to what is already on this phone. Where both have the same set or place, the backup’s version is used.</p>${end('Restore','restore')}`;
   if(s.t==='add'){const[c]=Object.values(s.b.collections),had=places().some(p=>p.name.toLowerCase()===c.name.toLowerCase());h=`<h2>${had?'Update':'Add'} this place?</h2><p><b>${esc(c.name)}</b>, with ${plural(c.items.length,'exercise')}.</p><p class="soft" style="margin-top:8px">${had?'You already have this place, so any exercises it is missing will be added to it.':'It will be added next to your other places.'} Your saved sets stay as they are.</p>${end(had?'Update':'Add','addplace')}`}
   if(s.t==='set')h=`<h2>${esc(ex(s.set.ex)?.name||s.set.n)}</h2><p class="soft">${esc(dayName(s.d))}, ${esc(new Date(s.set.t).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}))}</p>${steppers(s.v)}${end('Save','saveset','saveset','<button class="fill" data-a="delset" id="delset">Delete</button>')}`;
-  if(s.t==='other')h=`<h2>${esc(ex(s.id).name)}</h2>${owned(s.id)?`<p class="small soft" style="margin-bottom:6px">Weights you have here</p><div class="opt">${owned(s.id).map(w=>`<button data-a="setw" data-n="${w}" id="sw${w}" aria-pressed="${s.v.w===w}">${w?w+' '+unit():'No weight'}</button>`).join('')}</div>`:''}${steppers(s.v)}${end('Log set','logother')}`;
+  if(s.t==='other')h=`<h2>${esc(ex(s.id).name)}</h2>${owned(s.id)?`<p class="small soft" style="margin-bottom:6px">Weights you have here</p><div class="opt">${owned(s.id).map(w=>`<button data-a="setw" data-n="${w}" id="sw${w}" aria-pressed="${s.v.w===w}">${w?w+' '+unit():'No weight'}</button>`).join('')}</div>`:''}${steppers(s.v)}${canGap(s.id,here())?`<button class="fill wide" style="margin-top:8px" data-a="gaps" data-id="${esc(s.id)}" data-p="${esc(here().id)}" id="gapsheet">Change the gaps between weights</button>`:''}${end('Log set','logother')}`;
+  if(s.t==='gaps')h=gapSheet(s,end('Save','savegaps'));
   d.innerHTML='<div class="sh">'+h+'</div>';if(!d.open)d.showModal();d.scrollTop=y;if(f&&$(f)&&d.contains($(f)))$(f).focus({preventScroll:true})}
 
 /* ---------- render ---------- */
@@ -473,7 +510,7 @@ function readLink(){
     const b=readBackup(new TextDecoder().decode(Uint8Array.from(atob(r.slice(4).replaceAll('-','+').replaceAll('_','/')),c=>c.charCodeAt(0)))),[id]=Object.keys(b.collections);if(!id)throw Error('empty');
     // Only the place and exercises this phone doesn't know. A link never brings sets or settings.
     const c=b.collections[id],own=Object.fromEntries(Object.entries(b.exercises).filter(([i])=>!libOf(i)&&!all('exercises')[i]&&c.items.includes(i)));
-    c.items=uniq(c.items).filter(i=>libOf(i)||own[i]||all('exercises')[i]);b.exercises=own;b.collections={[id]:c};b.days={};b.workouts={};b.favourites={};b.me={};b.prefs={};b.saved=0;S.sheet={t:'add',b}
+    c.items=uniq(c.items).filter(i=>libOf(i)||own[i]||all('exercises')[i]);if(c.gaps)c.gaps=Object.fromEntries(Object.entries(c.gaps).filter(([i])=>c.items.includes(i)));b.exercises=own;b.collections={[id]:c};b.days={};b.workouts={};b.favourites={};b.me={};b.prefs={};b.saved=0;S.sheet={t:'add',b}
   }catch{S.sheet=null;toast('That link doesn’t hold a place for this app')}
   show();sheet();return true}
 
@@ -489,7 +526,7 @@ const A={
  restore(){const b=S.sheet.b,back=snapshot();restore(b);A.close();toast('Restored '+plural(count(b),'set'),back)},
  addplace(){
   const{b}=S.sheet,back=snapshot(),[[id,c]]=Object.entries(b.collections),mine=all('collections')[id]?{id,...all('collections')[id]}:places().find(p=>p.name.toLowerCase()===c.name.toLowerCase()),to=mine?.id||id;
-  Object.assign(db.exercises,b.exercises);db.collections[to]=mine?{...all('collections')[to],items:uniq([...mine.items,...c.items])}:{...c,at:Date.now(),seen:NEWEST};db.prefs.main={...db.prefs.main,place:to};writeAll();
+  Object.assign(db.exercises,b.exercises);db.collections[to]=mine?{...all('collections')[to],items:uniq([...mine.items,...c.items]),...(mine.gaps||c.gaps?{gaps:{...c.gaps,...mine.gaps}}:{})}:{...c,at:Date.now(),seen:NEWEST};db.prefs.main={...db.prefs.main,place:to};writeAll();
   S.part=null;A.close();toast((mine?'Updated ':'Added ')+c.name,back)},
 
  go(b){go(b.v)},
@@ -537,7 +574,7 @@ const A={
  other(b){const v=base(b.id);S.sheet={t:'other',id:b.id,v:{r:S.pick?.r??v.r,w:weights(b.id,v).cur}};sheet()},
  logother(){const{id,v}=S.sheet;if(!v.r)return $('vr').focus();S.sheet=null;sheet();addSet(id,v.r,v.w)},
  setw(b){S.sheet.v.w=+b.n;sheet()},
- step(b){const v=vals(),x=ex(S.sheet.set?.ex||S.sheet.id),n=b.k==='w'?x?.inc||2.5:1;const l=b.k==='w'&&owned(x?.id,S.sheet.set?places().find(c=>c.id===S.sheet.set.p)||null:here()),nx=l&&(b.n>0?l.find(q=>q>v.w):l.findLast(q=>q<v.w));v[b.k]=l?nx??v.w:Math.max(0,Math.round(((v[b.k]||0)+b.n*n)*100)/100);if(S.sheet.t==='other'&&l)return sheet();$('v'+b.k).value=v[b.k]},
+ step(b){const v=vals(),x=ex(S.sheet.set?.ex||S.sheet.id),n=b.k==='w'?x?.inc||2.5:1;const l=b.k==='w'&&ladder(x?.id,S.sheet.set?places().find(c=>c.id===S.sheet.set.p)||null:here()),nx=l&&(b.n>0?l.find(q=>q>v.w):l.findLast(q=>q<v.w));v[b.k]=l?nx??v.w:Math.max(0,Math.round(((v[b.k]||0)+b.n*n)*100)/100);if(S.sheet.t==='other'&&l&&owned(x.id))return sheet();$('v'+b.k).value=v[b.k]},
  editset(b){const s=setsOf(b.d)[b.id];if(!s)return;const v={...s,w:conv(s.w,s.u)};S.sheet={t:'set',d:b.d,id:b.id,set:s,v,w0:v.w};sheet()},
  saveset(){const{d,id,set,v,w0}=S.sheet;if(!v.r)return $('vr').focus();putSet(d,id,{...set,r:v.r,...(v.w===w0?{}:{w:v.w,u:unit()})});A.close()},
  delset(){const{d,id,set}=S.sheet;putSet(d,id,null);A.close();toast('Set deleted',()=>putSet(d,id,set))},
@@ -567,20 +604,32 @@ const A={
  saverename(){const n=S.sheet.name.trim();if(!n)return $('rname').focus();const{id,...c}=here();put('collections',id,{...c,name:n});for(const[k,w]of Object.entries(all('workouts')))if(w.p===id)putWorkout(k,{...w,n});A.close()},
  delplace(){if(leaving)return;const{id,...c}=here();put('collections',id,null);S.part=null;leave();toast('Deleted '+c.name+'. Logged sets are kept.',()=>put('collections',id,c))},
  editex(b){const x=ex(b.id);S.sheet={t:'ex',id:b.id,own:!libOf(b.id),part:x.part||'',kit:x.kit||'',pic:picKey(x),name:x.name,body:x.body||0,inc:x.inc||2.5};sheet();$('dlg').scrollTop=0},
+ gaps({id,p}){const at=places().find(c=>c.id===p),m=gapOf(id,at),l=setsByDay(id).flatMap(([,l])=>l).filter(s=>s.p===p).sort((a,b)=>b.t-a.t)[0],last=l?conv(l.w,l.u):0,v=p===here().id?base(id):{none:1};
+  S.sheet={t:'gaps',id,p,prev:S.sheet,last,at:v.none?last:v.w,gap:String(m.gap),min:String(m.min??startOf(m.gap,last)),touched:!!m.min,bands:m.bands.map(b=>({from:String(b.from),gap:String(b.gap)}))};$('dlg').scrollTop=0;sheet()},
+ gapis(b){setGap(S.sheet,b.n);sheet()},
+ addband(){S.sheet.bands.push({from:'',gap:''});sheet();$('gx-from-'+(S.sheet.bands.length-1)).focus()},
+ dropband(b){S.sheet.bands.splice(+b.n,1);sheet()},
+ savegaps(){
+  const{id,p,prev,...s}=S.sheet,m=gapRead(s),c=own(all('collections'),p);if(!m)return $([...document.querySelectorAll('.gf .txt,.gb .txt')].find(i=>!firstNumber(i.value))?.id||'gx-gap').focus();
+  if(c)put('collections',p,{...c,gaps:{...c.gaps,[id]:m}});
+  // A plan already going moves to the nearest weight the machine has.
+  const w=cur(),l=c&&stackAt(id,{...c,gaps:{[id]:m}});if(l&&w?.p===p&&w.plan)setPlan(w.id,{...w.plan,list:w.plan.list.map(q=>q.ex===id&&q.w?{...q,w:near(l,conv(q.w,q.u)),u:unit()}:q)});
+  if(prev&&l&&prev.v)prev.v.w=near(l,prev.v.w);S.sheet=prev;sheet();render()},
  uses(b){S.sheet.kit=S.sheet.kit===b.k?'':b.k;sheet()},
  setpart(b){S.sheet.part=b.p;sheet()},
  setpic(b){S.sheet.pic=b.k;sheet()},
- inc(b){S.sheet.inc=+b.n;sheet()},
  saveex(){const s=S.sheet;if(!s.name.trim())return $('ename').focus();put('exercises',s.id,{name:s.name.trim(),body:s.body,kit:s.kit,inc:s.inc,...(s.pic===slug(s.id)?{}:{pic:s.pic}),...(s.own&&s.part?{part:s.part}:{})});A.close()},
- close(){S.sheet=null;sheet();render()}
+ close(){S.sheet=S.sheet?.prev||null;sheet();render()}
 };
 // Quick extra taps on a button that brings up another page, or makes its box move away, must not press what appears there next.
 let guard=null;const extraTap=e=>guard&&e.timeStamp-guard.t<600&&Math.hypot(e.clientX-guard.x,e.clientY-guard.y)<40;
 addEventListener('click',e=>{if(e.detail&&extraTap(e)){guard.t=e.timeStamp;return}const b=e.target.closest('[data-a]');guard=null;if(b){if(b.matches('#done,.once')||b.matches('.fav')&&S.part==='fav'||b.matches('.o')&&going()&&(b.dataset.a==='log'||weights(b.dataset.id,base(b.dataset.id)).o.length===1))guard={t:e.timeStamp,x:e.clientX,y:e.clientY};A[b.dataset.a](b.dataset);keepDraft()}});
 addEventListener('submit',e=>{e.preventDefault();addKit(e.target.dataset.k);render()});
-addEventListener('keydown',e=>{if(e.key!=='Enter')return;const b={cname:'named',rname:'saverename',ename:'saveex'}[e.target.id];if(b)A[b]();else if(e.target.id==='find')e.target.blur()});
+addEventListener('keydown',e=>{if(e.key!=='Enter')return;const b={'gx-gap':'savegaps','gx-min':'savegaps',cname:'named',rname:'saverename',ename:'saveex'}[e.target.id];if(b)A[b]();else if(e.target.id==='find')e.target.blur()});
 addEventListener('input',e=>{const t=e.target,d=t.dataset;if(t.id.startsWith('kit-')){D.typed[t.id.slice(4)]=t.value;return keepDraft()}
   if(d.k){const n=parse(d.k,t.value);if(n!=null)vals()[d.k]=n}
+  else if(t.id.startsWith('gx-')){const s=S.sheet,[,k,i]=t.id.split('-');if(k==='gap')setGap(s,t.value);else if(k==='min'){s.min=t.value;s.touched=1}else s.bands[i][k==='from'?'from':'gap']=t.value;
+    $('gprev').innerHTML=gapPreview(s);if(k==='gap'){$('gx-min').value=s.min;for(const b of document.querySelectorAll('[data-a=gapis]'))b.setAttribute('aria-pressed',+b.dataset.n===firstNumber(s.gap))}}
   else if(t.id==='find'){D.q=t.value;D.ticked=D.warn=0;$('res').innerHTML=results()}
   else if(t.id.startsWith('me-'))S.me[t.id.slice(3)]=firstNumber(t.value)
   else if(t.id==='cname')S.newName=t.value

@@ -78,6 +78,10 @@ const inKg=m=>m.u==='lb'?m.w/2.20462:m.w;
 function kcal(mins,effort='normal',year=new Date().getFullYear()){const m=all('me').main;return m&&mins>0?Math.max(10,Math.round((10*inKg(m)+6.25*m.h-5*(year-m.y)+SEX[m.sex][1])/1440*EFFORT[effort][1]*mins/10)*10):null}
 const calOf=g=>g.live?null:g.cal||kcal(g.mins,'normal',new Date(g.at).getFullYear());
 const calText=n=>n?`About ${n} calories`:'';
+// Gives workouts finished before there were details their figure, so later changes to the details don't move it.
+function keepCalories(){for(const w of Object.values(all('workouts')))if(w.end&&!w.cal){const n=kcal(Math.floor((w.end-w.at)/6e4),'normal',new Date(w.at).getFullYear());if(n)w.cal=n}write('workouts',all('workouts'));GROUPS=null}
+// The number in "180 cm" or "80,5", or nothing.
+const firstNumber=t=>{const m=t.replace(',','.').match(/\d+(\.\d+)?/);return m?Number(m[0]):''};
 // What is wrong with the details typed in, by field.
 function badMe({h,w,y,sex}){const k=inKg({w,u:unit()}),bad={},now=new Date().getFullYear();if(!(h>=100&&h<=250))bad.h='Type your height in cm, from 100 to 250.';if(!(k>=30&&k<=300))bad.w=unit()==='kg'?'Type your weight in kg, from 30 to 300.':'Type your weight in lb, from 67 to 661.';if(!(Number.isInteger(y)&&y>=1920&&y<=now-13))bad.y=`Type a year from 1920 to ${now-13}.`;if(!Object.hasOwn(SEX,sex||''))bad.sex='Pick one.';return bad}
 
@@ -305,7 +309,7 @@ function samePlaces(b){
     for(const w of Object.values(b.workouts))if(w.p===id)w.p=mine.id;
     if(b.prefs.main?.place===id)b.prefs.main.place=mine.id;
   }}
-function restore(b){samePlaces(b);if(cur())delete b.workouts[cur().id];for(const id in b.workouts)if(db.workouts[id]?.end>b.workouts[id].end)b.workouts[id]=db.workouts[id];for(const id in b.collections)b.collections[id].kit||=db.collections[id]?.kit||null;if(b.saved)(b.prefs.main??={}).backup=Math.max(b.saved,db.prefs.main?.backup||0);for(const l of LISTS)for(const id in b[l])db[l][id]=l==='prefs'?{...db[l][id],...b[l][id]}:b[l][id];for(const d in b.days)db.days[d]={...db.days[d],...b.days[d]};LAST=GROUPS=null;writeAll()}
+function restore(b){samePlaces(b);if(cur())delete b.workouts[cur().id];for(const id in b.workouts)if(db.workouts[id]?.end>=b.workouts[id].end)b.workouts[id]={...b.workouts[id],...db.workouts[id]};for(const id in b.collections)b.collections[id].kit||=db.collections[id]?.kit||null;if(b.saved)(b.prefs.main??={}).backup=Math.max(b.saved,db.prefs.main?.backup||0);for(const l of LISTS)for(const id in b[l])db[l][id]=l==='prefs'?{...db[l][id],...b[l][id]}:b[l][id];for(const d in b.days)db.days[d]={...db.days[d],...b.days[d]};LAST=GROUPS=null;writeAll()}
 // Remembers everything as it is now. Calling the result puts it back.
 function snapshot(){const before=structuredClone(db);return()=>{for(const d in db.days)if(!before.days[d])write('day.'+d,null);db=before;LAST=GROUPS=null;writeAll()}}
 function writeAll(){let bad=false;for(const l of LISTS){write(l,db[l]);bad||=saveFailed}for(const d in db.days){write('day.'+d,db.days[d]);bad||=saveFailed}saveFailed=bad}
@@ -325,8 +329,9 @@ function sheet(){
 /* ---------- render ---------- */
 let shownDay;
 const view=()=>{
+  if(route()!=='me')S.me=S.meTried=null;// typed details that were not saved
   const r=route(),c=here(),[a,b]=[r.split('/')[0],r.slice(r.indexOf('/')+1)];
-  if(r==='history'){S.me=S.meTried=null;return history_()}if(r==='settings')return settings();if(r==='me')return details();S.me=S.meTried=null;if(r==='new')return naming();
+  if(r==='history')return history_();if(r==='settings')return settings();if(r==='me')return details();if(r==='new')return naming();
   if(a==='w'&&(group(b)||own(all('workouts'),b)||/^\d{4}-\d\d-\d\d~[\w-]*$/.test(b)))return workout(group(b)||{id:b,p:b.split('~')[1],d:b.includes('~')?b.split('~')[0]:dayId(new Date(all('workouts')[b].at)),mins:null,sets:[]});
   if(a==='ex'&&(ex(b)||last(b)))return exercise(b);
   if(r==='workout'&&cur())return workout(group(cur().id)||{...cur(),live:true,sets:[]});
@@ -405,7 +410,7 @@ const A={
  effort(b){const w=cur();if(!w)return;const{id,...o}=w;putWorkout(id,{...o,effort:b.k});render()},
  sex(b){S.me.sex=b.k;render()},
  saveme(){if(leaving)return;const m=S.me;if(Object.keys(badMe(m)).length){S.meTried=1;render();return $('me-'+Object.keys(badMe(m))[0])?.focus()}
-  const old=all('me').main,same=old&&conv(old.w,old.u)===m.w;put('me','main',{h:m.h,w:same?old.w:m.w,u:same?old.u:unit(),y:m.y,sex:m.sex});S.me=S.meTried=null;leave(1)},
+  const old=all('me').main,same=old&&conv(old.w,old.u)===m.w;keepCalories();put('me','main',{h:m.h,w:same?old.w:m.w,u:same?old.u:unit(),y:m.y,sex:m.sex});keepCalories();S.me=S.meTried=null;leave(1)},
  dropme(){if(leaving)return;const old=all('me').main;put('me','main',null);S.me=S.meTried=null;leave(1);toast('Details removed',()=>put('me','main',old))},
  reopen(){const w=own(all('workouts'),S.saved||'');if(!w||cur())return;const{cal,...o}=w;putWorkout(S.saved,{...o,end:0});S.saved=null;show()},
  editplace(b){S.saved=null;setPref({place:b.id});go('place')},
@@ -459,15 +464,15 @@ const A={
  saveex(){const s=S.sheet;if(!s.name.trim())return $('ename').focus();put('exercises',s.id,{name:s.name.trim(),body:s.body,kit:s.kit,inc:s.inc,...(s.pic===slug(s.id)?{}:{pic:s.pic}),...(s.own&&s.part?{part:s.part}:{})});A.close()},
  close(){S.sheet=null;sheet();render()}
 };
-// Quick extra taps on Finish must not press what appears under the finger next.
+// Quick extra taps on Finish, or on a star whose box goes away, must not press what appears under the finger next.
 let guard=null;const extraTap=e=>guard&&e.timeStamp-guard.t<600&&Math.hypot(e.clientX-guard.x,e.clientY-guard.y)<40;
-addEventListener('click',e=>{if(e.detail&&extraTap(e)){guard.t=e.timeStamp;return}const b=e.target.closest('[data-a]');guard=null;if(b){if(b.id==='done')guard={t:e.timeStamp,x:e.clientX,y:e.clientY};A[b.dataset.a](b.dataset);keepDraft()}});
+addEventListener('click',e=>{if(e.detail&&extraTap(e)){guard.t=e.timeStamp;return}const b=e.target.closest('[data-a]');guard=null;if(b){if(b.id==='done'||b.matches('.fav')&&S.part==='fav')guard={t:e.timeStamp,x:e.clientX,y:e.clientY};A[b.dataset.a](b.dataset);keepDraft()}});
 addEventListener('submit',e=>{e.preventDefault();addKit(e.target.dataset.k);render()});
 addEventListener('keydown',e=>{if(e.key!=='Enter')return;const b={cname:'named',rname:'saverename',ename:'saveex'}[e.target.id];if(b)A[b]();else if(e.target.id==='find')e.target.blur()});
 addEventListener('input',e=>{const t=e.target,d=t.dataset;if(t.id.startsWith('kit-')){D.typed[t.id.slice(4)]=t.value;return keepDraft()}
   if(d.k){const n=parse(d.k,t.value);if(n!=null)vals()[d.k]=n}
   else if(t.id==='find'){D.q=t.value;D.ticked=D.warn=0;$('res').innerHTML=results()}
-  else if(t.id.startsWith('me-'))S.me[t.id.slice(3)]=/\d/.test(t.value)?Number(t.value.trim().replace(',','.')):0
+  else if(t.id.startsWith('me-'))S.me[t.id.slice(3)]=firstNumber(t.value)
   else if(t.id==='cname')S.newName=t.value
   else if(t.id==='rname'||t.id==='ename')S.sheet.name=t.value;keepDraft()});
 addEventListener('focusin',e=>{if(e.target.dataset?.k)e.target.select?.()});

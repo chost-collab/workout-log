@@ -65,3 +65,10 @@ test('backups carry the details, and older files do not remove them', async ({ p
   await restore(JSON.stringify({ ...JSON.parse(text), me: undefined })); expect(await get(page, 'me')).toEqual(me);
   await page.evaluate(() => localStorage.removeItem('workoutlog.me')); await page.reload(); await restore(text); expect(await get(page, 'me')).toEqual(me);
 });
+
+test('workouts finished before the details were added keep their first estimate', async ({ page }) => {
+  const t = new Date(2026, 5, 1, 9).getTime();
+  await seed(page, { workouts: { w1: { p: 'g', n: 'Gym', at: t, end: t + 36e5 } }, 'day.2026-06-01': { a: { p: 'g', s: 'w1', ex: 'x-leg-press', n: 'Leg press', w: 10, r: 8, u: 'kg', t } } });
+  const save = async w => { await page.tap('#t-settings'); await page.tap('#details'); await type(page, '180', w, '1996'); await page.tap('#sex-m'); await page.tap('#saveme'); await page.tap('#t-history'); await expect(page.locator('.day .cal')).toHaveText('About 260 calories'); };
+  await save('80'); await save('160');
+});

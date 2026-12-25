@@ -1,5 +1,4 @@
 // QA checks of favourites and calorie estimates. All body details here are made up.
-// Tests marked `test.fail` describe a known bug. Once it is fixed, change `test.fail` to `test` in the same commit.
 const { test, expect } = require('@playwright/test');
 const fs = require('fs');
 
@@ -18,23 +17,23 @@ const minutes = async (page, n) => { await page.clock.fastForward(n * 60000 - 20
 const hour = async page => { await page.tap('#go-g'); await log(page); await minutes(page, 60); await log(page); };
 const openDetails = async page => { await page.tap('#t-settings'); await page.tap('#details'); };
 
-/* ---------- known bugs ---------- */
+/* ---------- bugs that were fixed ---------- */
 
-test.fail('looking at your details, then switching to lb, does not turn 80 kg into 80 lb', async ({ page }) => {
+test('looking at your details, then switching to lb, does not turn 80 kg into 80 lb', async ({ page }) => {
   await seed(page, { me }); await openDetails(page); await page.tap('#back');
   await page.tap('#u-lb'); await page.tap('#details');
   expect(Number(await page.inputValue('#me-w'))).toBeCloseTo(176.5, 0);
   await page.tap('#saveme'); await expect(page.locator('#u-lb')).toBeVisible(); expect(await get(page, 'me')).toEqual(me);
 });
 
-test.fail('a quick double tap on a star in Favourites only takes off that one', async ({ page }) => {
+test('a quick double tap on a star in Favourites only takes off that one', async ({ page }) => {
   await seed(page, { favourites }); await page.tap('#go-g');
   const b = await page.locator('#st-x-leg-press').boundingBox();
   for (let i = 0; i < 2; i++) await page.touchscreen.tap(b.x + b.width / 2, b.y + b.height / 2);
   await expect(page.locator('#toast')).toBeVisible(); expect(Object.keys(await get(page, 'favourites'))).toContain('x-leg-curl');
 });
 
-test.fail('restoring a backup made during a workout keeps the calories it was finished with', async ({ page }) => {
+test('restoring a backup made during a workout keeps the calories it was finished with', async ({ page }) => {
   await seed(page, { me }); await hour(page);
   await page.tap('#t-settings'); const [d] = await Promise.all([page.waitForEvent('download'), page.tap('#backup')]), buffer = fs.readFileSync(await d.path());
   await page.tap('#t-home'); await page.tap('#finish'); await page.tap('#ef-max'); await minutes(page, 40); await page.tap('#done');
@@ -43,7 +42,7 @@ test.fail('restoring a backup made during a workout keeps the calories it was fi
   await expect(page.locator('.day .cal')).toHaveText('About 450 calories', { timeout: 1000 });
 });
 
-test.fail('a unit typed after a number does not turn the box into NaN', async ({ page }) => {
+test('a unit typed after a number does not turn the box into NaN', async ({ page }) => {
   await seed(page); await openDetails(page); await page.fill('#me-h', '180 cm'); await page.fill('#me-w', '80kg'); await page.tap('#sex-f');
   expect([await page.inputValue('#me-h'), await page.inputValue('#me-w')].join()).not.toContain('NaN');
 });

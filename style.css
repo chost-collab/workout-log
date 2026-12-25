@@ -181,3 +181,10 @@ dialog::backdrop{background:#0009}
 .step input{width:100%;border:0;background:none;text-align:center;font:700 38px/1 var(--head);color:var(--ink);padding:6px 0 0}
 .end{position:sticky;bottom:0;background:var(--bg);display:flex;gap:8px;padding:14px 0 calc(16px + env(safe-area-inset-bottom,0px));margin-top:12px}.end .go{flex:1;min-height:54px}
 .offer .more{flex:1;background:var(--choice)}.add .tx>span:not(.tag),.add small{display:block}
+
+/* Rest timer */
+.restpick{padding:0 16px 18px}.restpick h2{font-size:22px;margin-bottom:8px}.restpick div{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}.restpick button{padding:0 4px;background:var(--fill)}.restpick [aria-pressed=true]{background:var(--ink);color:var(--deep)}.prow~.restpick{padding-top:20px}
+.resting{position:fixed;inset:auto 0 calc(111px + env(safe-area-inset-bottom,0px));z-index:1;max-width:640px;margin:auto;display:flex;align-items:center;gap:6px;padding:10px 12px 14px 16px;background:var(--choice);font-variant-numeric:tabular-nums}.resting[hidden]{display:none}
+.resting div{flex:1;min-width:0;line-height:1.15}.resting b{display:block;font:700 40px/1 var(--head)}.resting span{font-size:14px}.resting button{background:var(--deep);padding:0 12px}.resting i{position:absolute;left:0;bottom:0;height:5px;background:var(--neon)}
+.resting.over{background:var(--neon);color:var(--on-neon)}.resting.over button{background:var(--on-neon);color:var(--ink)}.resting.over i{display:none}
+.bare .resting{bottom:0;padding-bottom:calc(14px + env(safe-area-inset-bottom,0px))}.hasrest #app{padding-bottom:210px}.page.bare.hasrest #toast{bottom:calc(92px + env(safe-area-inset-bottom,0px))}

@@ -152,3 +152,45 @@ test('every mix of areas and times gives a sensible plan, and suggestions stay w
   });
   expect(bad).toEqual([]);
 });
+
+test('deleting one of two short sets brings the dropped set back, and so does its Undo', async ({ page }) => {
+  await seed(page, history); await plan(page, 'g', ['Chest']); await tap(page, '#startplan'); await tap(page, '.rec');
+  await other(page, 'chest-press-machine', 6); await other(page, 'chest-press-machine', 7); await tap(page, '#back'); await expect(page.locator('#b-x-chest-press-machine')).toContainText('2 of 2 sets');
+  await page.clock.runFor(6500); await page.tap('#today'); await page.tap('.chips button >> nth=0'); await page.tap('#delset'); expect((await live(page)).plan.list.find(q => q.ex === 'x-chest-press-machine').sets).toBe(3); expect((await live(page)).plan.log).toHaveLength(1);
+  await page.tap('#toast button'); expect((await live(page)).plan.list.find(q => q.ex === 'x-chest-press-machine').sets).toBe(2); expect((await live(page)).plan.log).toHaveLength(2);
+});
+
+/* ---------- keeping the bench in one position ---------- */
+const bench = (...has) => ({ ...places, h: { ...places.h, items: ['x-incline-dumbbell-press', 'x-bench-fly', 'x-incline-fly', 'x-chest-supported-row', 'x-push-up', 'x-dumbbell-floor-press', 'x-dumbbell-row', 'x-incline-curl', 'x-seated-shoulder-press', 'x-decline-dumbbell-press'], kit: { u: 'kg', w: { dumbbell: [5, 10] }, has: ['bench', ...has], mid: 1 } } });
+
+test('a plan can keep the bench in one position, and says when a swap moves it', async ({ page }) => {
+  await seed(page, { collections: bench('bench-flat', 'bench-low', 'bench-mid') });
+  await tap(page, '#pl-g'); await expect(page.locator('.bens')).toHaveCount(0); await page.tap('#back');
+  await tap(page, '#pl-h'); await expect(page.locator('.bens button')).toHaveText(['Any position', 'Flat', 'Low slope', 'Medium slope']); await page.tap('#kb-bench-low'); await page.reload(); await expect(page.locator('#kb-bench-low')).toHaveAttribute('aria-pressed', 'true');
+  await page.tap('#ar-Chest'); await page.tap('#ar-Arms'); await tap(page, '#makeplan'); await expect(page.locator('#benchline')).toHaveText('Bench stays at low slope'); await expect(page.locator('#nobench')).toHaveText('You have nothing for arms with the bench at low slope.');
+  await expect(page.locator('#p-x-incline-dumbbell-press')).toBeVisible(); await expect(page.locator('#p-x-bench-fly')).toHaveCount(0);
+  await tap(page, '#sx-x-incline-dumbbell-press'); await expect(page.locator('.gh').last()).toHaveText('Means moving the bench'); await expect(page.locator('#to-x-bench-fly')).toContainText('Bench to flat.');
+  await tap(page, '#to-x-bench-fly'); await expect(page.locator('#toast')).toContainText('Move the bench to flat'); await expect(page.locator('#p-x-bench-fly')).toContainText('Move the bench to flat.'); await expect(page.locator('#benchline')).toHaveText('Bench at low slope, except where it says');
+  await tap(page, '#startplan'); await expect(page.locator('h1')).toHaveText('Where do you want to start?'); expect((await live(page)).plan.bench).toBe('bench-low');
+  // Remembered for the place, also after its equipment is saved again.
+  expect((await get(page, 'collections')).h.keep).toBe('bench-low');
+});
+
+test('nothing possible at that bench position says so instead of making an empty plan', async ({ page }) => {
+  const c = bench('bench-flat', 'bench-upright'); c.h.items = ['x-seated-shoulder-press', 'x-bench-fly']; await seed(page, { collections: c });
+  await tap(page, '#pl-h'); await page.tap('#kb-bench-flat'); await page.tap('#ar-Shoulders'); await tap(page, '#makeplan'); await expect(page.locator('#nobench')).toContainText('nothing for shoulders'); await expect(page.locator('#startplan')).toHaveCount(0);
+});
+
+test('the planning page fits one screen with every bench position ticked', async ({ page }) => {
+  const c = bench('bench-flat', 'bench-low', 'bench-mid', 'bench-steep', 'bench-upright', 'bench-decline'); c.h.items.push('x-goblet-squat', 'x-sit-up'); await seed(page, { collections: c });
+  await page.setViewportSize({ width: 412, height: 800 }); await tap(page, '#pl-h'); await page.tap('#ar-Chest'); await expect(page.locator('.bens button')).toHaveCount(7); await expect(page.locator('.areas button')).toHaveCount(6);
+  const [text, foot] = await page.evaluate(() => [document.querySelector('.bens+p').getBoundingClientRect().bottom, document.querySelector('.foot').getBoundingClientRect().top]); expect(text).toBeLessThanOrEqual(foot);
+  expect(await page.evaluate(() => document.documentElement.scrollHeight - innerHeight)).toBeLessThanOrEqual(0);
+});
+
+test('a bench list from before medium slope gets it once if steep was ticked', async ({ page }) => {
+  const c = bench('bench-steep'); delete c.h.kit.mid; await seed(page, { collections: c });
+  await page.tap('#ed-h'); await page.tap('#e-kit'); await expect(page.locator('#g-bench-mid')).toHaveAttribute('aria-pressed', 'true');
+  await page.tap('#g-bench-mid'); await page.tap('#kitnext'); await page.reload(); expect(await page.evaluate(() => here().kit.has)).toEqual(['bench', 'bench-steep']);
+  expect(await page.evaluate(() => readBackup(JSON.stringify({ format: FORMAT, v: 1, collections: { a: { name: 'A', items: [], kit: { u: 'kg', w: {}, has: ['bench', 'bench-steep'] } }, b: { name: 'B', items: [], kit: { u: 'kg', w: {}, has: ['bench', 'bench-steep'], mid: 1 } } } })).collections).then(o => [o.a.kit.has, o.b.kit.has])).toEqual([['bench', 'bench-steep', 'bench-mid'], ['bench', 'bench-steep']]);
+});

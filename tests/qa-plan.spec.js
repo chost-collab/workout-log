@@ -28,21 +28,21 @@ const openSet = async page => { await page.clock.runFor(6500); await tap(page, '
 const box = (page, id) => page.locator('#b-x-' + id), today = page => page.locator('#today');
 const order = async page => (await live(page)).plan.list.map(q => q.ex.slice(2)).slice(0, 3);
 
-/* ---------- known bugs ---------- */
+/* ---------- found and fixed ---------- */
 
-test.fail('correcting a mistyped set corrects the weight suggested next', async ({ page }) => {
+test('correcting a mistyped set corrects the weight suggested next', async ({ page }) => {
   await start(page); await typed(page, chest, 10, 100); await expect(box(page, chest)).toContainText('Set 2 of 3, try 100 kg');
   await openSet(page); await page.fill('#vw', '40'); await page.tap('#saveset'); await tap(page, '#back');
   await expect(box(page, chest)).toContainText('Set 2 of 3, try 40 kg', { timeout: 1000 });
 });
 
-test.fail('deleting a mistyped set brings back the weight the plan had', async ({ page }) => {
+test('deleting a mistyped set brings back the weight the plan had', async ({ page }) => {
   await start(page); await typed(page, chest, 10, 100);
   await openSet(page); await page.tap('#delset'); await tap(page, '#back');
   await expect(box(page, chest)).toContainText('3 sets, try 42.5 kg', { timeout: 1000 });
 });
 
-test.fail('the plan does not promise one more set when there are already four', async ({ page }) => {
+test('the plan does not promise one more set when there are already four', async ({ page }) => {
   await seed(page, past(['h', null, ['push-up', 0, 15, 15, 15, 15], ['hammer-curl', 15, 15, 15, 15, 15]])); await plan(page, 'h', 'Chest', 'Arms');
   await expect(page.locator('#p-x-push-up')).toContainText('4 sets'); expect(await page.locator('main').innerText()).not.toContain('One more set');
 });

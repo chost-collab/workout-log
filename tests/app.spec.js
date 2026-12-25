@@ -111,6 +111,58 @@ test('says so when a set cannot be saved', async ({ page }) => {
   await expect(page.locator('.note')).toContainText('could not be saved');
 });
 
+test('restoring after setting a place up again joins the two, and shows the backup date', async ({ page }) => {
+  await gym(page, 'leg-press'); await other(page, 'leg-press', '80', '8');
+  await page.click('#t-settings');
+  const [file] = await Promise.all([page.waitForEvent('download'), page.click('#backup')]);
+  const buffer = fs.readFileSync(await file.path());
+  await page.evaluate(() => Object.keys(localStorage).forEach(k => localStorage.removeItem(k)));
+  await page.goto('./'); await page.reload(); await gym(page, 'leg-curl');
+  await page.click('#t-settings'); await page.setInputFiles('#file', { name: 'b.json', mimeType: 'application/json', buffer }); await page.click('#restore');
+  await expect(page.locator('.set', { hasText: 'Backup' }).first()).toContainText('Last backup');
+  await page.click('#t-home');
+  await expect(page.locator('.places button')).toHaveText(['Gym']);
+  await expect(page.locator('#b-x-leg-press small')).toHaveText('1 set, 80 kg × 8');
+  await expect(page.locator('#b-x-leg-curl')).toBeVisible();
+});
+
+test('reads weights the way people type them, and keeps each in its own unit', async ({ page }) => {
+  await page.goto('./'); await page.click('#fh');
+  const own = () => page.locator('[data-a=unown]').allTextContents(), type = async t => { await page.fill('#kit-dumbbell', t); await page.click('#kb-dumbbell'); };
+  await type('2x10kg 4,5'); expect(await own()).toEqual(['4.5 kg', '10 kg']);
+  await type('1,15,20'); expect(await own()).toEqual(['1 kg', '4.5 kg', '10 kg', '15 kg', '20 kg']);
+  await page.click('#tickall'); await page.click('#saveplace');
+  await page.click('#t-settings'); await page.click('#u-lb'); await page.click('#t-home'); await page.click('#editplace');
+  await type('25'); await page.click('#saveplace'); await page.reload(); await page.click('#editplace');
+  expect(await own()).toContain('25 lb'); expect(await own()).toHaveLength(6);
+  await page.click('#x'); await page.click('#t-settings'); await page.click('#u-kg'); await page.click('#t-home'); await page.click('#editplace');
+  expect(await own()).toEqual(['1 kg', '4.5 kg', '10 kg', '11.5 kg', '15 kg', '20 kg']);
+});
+
+test('changing only the reps leaves the weight exactly as it was', async ({ page }) => {
+  await gym(page, 'leg-press'); await other(page, 'leg-press', '101.25', '8');
+  await page.click('#t-settings'); await page.click('#u-lb'); await page.click('#t-history');
+  await page.click('.chips button'); await page.click('#mr-sheet'); await page.click('#saveset');
+  expect((await sets(page)).map(s => [s.w, s.u, s.r])).toEqual([[101.25, 'kg', 7]]);
+});
+
+test('asks before leaving out a typed name that is close to others', async ({ page }) => {
+  await page.goto('./'); await page.click('#fg'); await page.fill('#find', 'cable row'); await page.click('#saveplace');
+  await expect(page.locator('dialog')).toContainText('Tap Create to add “cable row”');
+  await page.click('#mk'); await page.click('#saveplace');
+  await expect(page.locator('.box .nm')).toHaveText('cable row');
+  await page.click('#editplace'); await page.fill('#find', 'press'); await page.click('#a-x-leg-press'); await page.click('#saveplace');
+  await expect(page.locator('.box')).toHaveCount(2);
+});
+
+test('a backup still loads if the screen redraws while the file picker is open', async ({ page }) => {
+  await gym(page, 'leg-press'); await page.click('#t-settings');
+  const [picker] = await Promise.all([page.waitForEvent('filechooser'), page.click('#choose')]);
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  await picker.setFiles({ name: 'b.json', mimeType: 'application/json', buffer: Buffer.from('{"format":"workout-log-backup","v":1}') });
+  await expect(page.locator('dialog')).toContainText('Restore this backup?');
+});
+
 const ready = page => page.evaluate(async () => { await navigator.serviceWorker.ready; while (!navigator.serviceWorker.controller) await new Promise(r => setTimeout(r, 50)); });
 
 test('works offline once opened, with its fonts', async ({ page, context }) => {

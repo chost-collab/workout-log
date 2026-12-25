@@ -1,6 +1,4 @@
 // QA checks: everyday use, awkward input, and bugs found by hand.
-// Tests marked `test.fail` describe a known bug. Once the bug is fixed they report
-// "expected to fail, but passed": change `test.fail` to `test` in the same commit.
 const { test, expect } = require('@playwright/test');
 const fs = require('fs');
 
@@ -19,9 +17,9 @@ async function log(page, id, w, r) { await page.tap('#b-x-' + id); await page.ta
 async function addPlace(page, name, id) { await page.tap('#newplace'); await page.fill('#cname', name); await page.tap('#a-x-' + id); await page.tap('#saveplace'); }
 async function saveBackup(page) { await page.tap('#t-settings'); const [d] = await Promise.all([page.waitForEvent('download'), page.tap('#backup')]); return fs.readFileSync(await d.path(), 'utf8'); }
 
-/* ---------- known bugs ---------- */
+/* ---------- bugs that were fixed ---------- */
 
-test.fail('tapping the Log tab while choosing a weight does not lose the set', async ({ page }) => {
+test('tapping the Log tab while choosing a weight does not lose the set', async ({ page }) => {
   await gym(page, 'leg-press');
   await page.tap('#b-x-leg-press'); await page.tap('#op1'); await page.tap('#t-home');
   // Either the box closes, or the weights still on screen must work.
@@ -29,19 +27,19 @@ test.fail('tapping the Log tab while choosing a weight does not lose the set', a
   expect(errors).toEqual([]);
 });
 
-test.fail('a light last weight is one of the three choices', async ({ page }) => {
+test('a light last weight is one of the three choices', async ({ page }) => {
   await gym(page, 'lateral-raise'); await log(page, 'lateral-raise', '2', '10');
   await page.tap('#b-x-lateral-raise'); await page.tap('#op1');
   expect(await choices(page)).toContain('2 kg');
 });
 
-test.fail('a last set of 2 reps is one of the three choices', async ({ page }) => {
+test('a last set of 2 reps is one of the three choices', async ({ page }) => {
   await gym(page, 'leg-press'); await log(page, 'leg-press', '200', '2');
   await page.tap('#b-x-leg-press');
   expect(await choices(page)).toContain('2 reps');
 });
 
-test.fail('editing a gym set while Home is selected steps by gym weights', async ({ page }) => {
+test('editing a gym set while Home is selected steps by gym weights', async ({ page }) => {
   await gym(page, 'biceps-curl'); await log(page, 'biceps-curl', '30', '8');
   await page.tap('#newplace'); await page.fill('#cname', 'Home'); await page.tap('#usekit');
   await page.fill('#kit-dumbbell', '1 4.5 10 15'); await page.tap('#kb-dumbbell');
@@ -50,14 +48,14 @@ test.fail('editing a gym set while Home is selected steps by gym weights', async
   expect(await page.inputValue('#vw-sheet')).toBe('32.5');
 });
 
-test.fail('the selected place is visible when there are several', async ({ page }) => {
+test('the selected place is visible when there are several', async ({ page }) => {
   await gym(page, 'leg-press');
   for (const n of ['Home', 'Hotel', 'Work gym', 'Parents']) await addPlace(page, n, 'leg-press');
   await expect(page.locator('.places [aria-current]')).toHaveText('Parents');
   await expect(page.locator('.places [aria-current]')).toBeInViewport({ ratio: 0.9 });
 });
 
-test.fail('a new exercise typed but not created is not silently dropped on save', async ({ page }) => {
+test('a new exercise typed but not created is not silently dropped on save', async ({ page }) => {
   await page.tap('#fg'); await page.tap('#a-x-leg-press');
   await page.fill('#find', 'Sled push'); await page.tap('#saveplace');
   // Saving may add it, or keep the sheet open so it can be created.
@@ -65,7 +63,7 @@ test.fail('a new exercise typed but not created is not silently dropped on save'
   expect(kept).toBeGreaterThan(0);
 });
 
-test.fail('looking at lb and back leaves the owned weights as typed', async ({ page }) => {
+test('looking at lb and back leaves the owned weights as typed', async ({ page }) => {
   await page.tap('#fh'); await page.fill('#kit-dumbbell', '1.25 4.5'); await page.tap('#kb-dumbbell'); await page.tap('#tickall'); await page.tap('#saveplace');
   await page.tap('#t-settings'); await page.tap('#u-lb');
   await page.tap('#t-home'); await page.tap('#editplace'); await page.tap('#saveplace');
@@ -73,7 +71,7 @@ test.fail('looking at lb and back leaves the owned weights as typed', async ({ p
   expect(await page.locator('[data-a=unown]').allTextContents()).toEqual(['1.25 kg', '4.5 kg']);
 });
 
-test.fail('the main screen moves on to the new day at midnight', async ({ page }) => {
+test('the main screen moves on to the new day at midnight', async ({ page }) => {
   await page.clock.install({ time: new Date(2026, 5, 1, 23, 58) }); await page.reload();
   await gym(page, 'leg-press'); await log(page, 'leg-press', '80', '8');
   await page.clock.runFor(5 * 60000);
@@ -152,4 +150,62 @@ test('an update that finished downloading can be applied with no signal, midway 
   await expect.poll(() => page.evaluate(() => window.release).catch(() => 0)).toBe(2);
   expect(await data(page)).toEqual(before);
   await context.setOffline(false);
+});
+
+/* ---------- upgrades, restores and equipment ---------- */
+
+const own = page => page.locator('[data-a=unown]');
+async function wipe(page) { await page.evaluate(() => Object.keys(localStorage).forEach(k => localStorage.removeItem(k))); await page.goto('./'); await page.reload(); }
+
+// What the first release (85220a8a05) saved. Phones may still hold this, so it must always load.
+test('data saved by the first release still works and is kept as it was', async ({ page }) => {
+  const kit = { u: 'kg', w: { dumbbell: [1, 4.5, 10, 15] }, has: ['bench'] };
+  await page.evaluate(kit => {
+    const put = (k, o) => localStorage.setItem('workoutlog.' + k, JSON.stringify(o));
+    put('exercises', { 'x-hammer-curl': { name: 'Hammer curl', body: 0, kit: '', inc: 2.5 } });
+    put('collections', { h: { name: 'Home', items: ['x-hammer-curl'], kit, at: 1 } });
+    put('prefs', { main: { unit: 'kg', place: 'h' } });
+    put('day.2026-01-02', { a: { p: 'h', ex: 'x-hammer-curl', n: 'Hammer curl', w: 10, r: 8, u: 'kg', t: new Date(2026, 0, 2, 12).getTime() } });
+  }, kit);
+  await page.reload();
+  await page.tap('#b-x-hammer-curl'); await page.tap('#op1');
+  expect(await choices(page)).toEqual(['4.5 kg', '10 kg', '15 kg']);
+  await page.tap('#bk'); await page.tap('#bk'); await page.tap('#editplace');
+  await expect(own(page)).toHaveText(['1 kg', '4.5 kg', '10 kg', '15 kg']);
+  await page.tap('#saveplace');
+  expect(JSON.parse((await data(page))['workoutlog.collections']).h.kit).toMatchObject(kit);
+});
+
+test('undoing a restore that joined two places puts the phone back as it was', async ({ page }) => {
+  await gym(page, 'leg-press'); await log(page, 'leg-press', '80', '8');
+  const file = await saveBackup(page);
+  await wipe(page); await gym(page, 'leg-curl');
+  const before = (await data(page))['workoutlog.collections'];
+  await page.tap('#t-settings'); await upload(page, file); await page.tap('#restore'); await page.tap('#toast button');
+  expect((await data(page))['workoutlog.collections']).toBe(before);
+  await page.tap('#t-history'); await expect(chips(page)).toHaveCount(0);
+});
+
+test('cancelling an edit leaves the equipment list alone', async ({ page }) => {
+  await page.tap('#fh'); await page.fill('#kit-dumbbell', '1 4.5 10 15'); await page.tap('#tickall'); await page.tap('#saveplace');
+  const before = await data(page);
+  await page.tap('#editplace'); await page.fill('#kit-dumbbell', '20'); await page.tap('#kb-dumbbell'); await page.tap('#x');
+  expect(await data(page)).toEqual(before);
+});
+
+/* Known bugs. Once fixed, change `test.fail` to `test` in the same commit. */
+
+test.fail('restoring a place that had no equipment list keeps the one on the phone', async ({ page }) => {
+  await gym(page, 'biceps-curl');
+  const file = await saveBackup(page);
+  await wipe(page);
+  await page.tap('#fg'); await page.tap('#usekit'); await page.fill('#kit-dumbbell', '5 10'); await page.tap('#kb-dumbbell'); await page.tap('#saveplace');
+  await page.tap('#t-settings'); await upload(page, file); await page.tap('#restore');
+  await page.tap('#t-home'); await page.tap('#editplace');
+  await expect(own(page)).toHaveText(['5 kg', '10 kg']);
+});
+
+test.fail('a weight that cannot be read stays in the box', async ({ page }) => {
+  await page.tap('#fh'); await page.fill('#kit-dumbbell', 'ten'); await page.tap('#kb-dumbbell');
+  expect(await page.inputValue('#kit-dumbbell')).toBe('ten');
 });

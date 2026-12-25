@@ -10,6 +10,7 @@ Plain HTML, CSS and JavaScript, with no build step.
 
 - `index.html`, `style.css`, `app.js`: the app
 - `exercises.js`: built-in exercises: body part, the equipment and bench positions they need, how-to steps and drawings
+- `progress.js`: the sums behind the Progress page, and the body map
 - `plan.js`: planned workouts: which exercises to pick, swaps, suggested weights, and the muscle pictures
 - `#add=` links: open the app at `#add=` plus a backup file as base64url to offer a place to add. What follows `#` never reaches a server
 - `sw.js`: the offline copy and updates

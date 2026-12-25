@@ -12,13 +12,16 @@ const chips = page => page.locator('.chips button');
 const data = page => page.evaluate(() => Object.fromEntries(Object.entries(localStorage).sort()));
 const upload = (page, text) => page.setInputFiles('#file', { name: 'b.json', mimeType: 'application/json', buffer: Buffer.from(text) });
 const ready = page => page.evaluate(async () => { await navigator.serviceWorker.ready; while (!navigator.serviceWorker.controller) await new Promise(r => setTimeout(r, 50)); });
-async function gym(page, ...ids) { await page.tap('#fg'); for (const id of ids) await page.tap('#a-x-' + id); await page.tap('#saveplace'); }
+// Starts a workout at a place, or finishes the one going on.
+const go = (page, name) => page.tap(`.card .hit:has-text("${name}")`);
+const finish = async page => { await page.tap('#finish'); if (await page.locator('.cards').count()) return; await page.tap('#done'); await page.waitForSelector('.cards'); };
+async function gym(page, ...ids) { await page.tap('#fg'); for (const id of ids) await page.tap('#a-x-' + id); await page.tap('#saveplace'); await go(page, 'Gym'); }
 async function log(page, id, w, r) { await page.tap('#b-x-' + id); await page.tap('#ot'); await page.fill('#vw', w); await page.fill('#vr', r); await page.tap('#logother'); }
 // Sets shown on the Today page. Leaves that page open.
 const todays = async (page, texts) => { await page.tap('#today'); await expect(chips(page)).toHaveText(texts); };
 const openDay = async page => { await page.tap('#t-history'); await page.tap('.day'); };
-const kitPage = async page => { await page.tap('#t-home'); await page.tap('#editplace'); await page.tap('#e-kit'); await page.waitForSelector('#kitnext'); };
-const toLog = async page => { await page.waitForSelector('#rename'); await page.tap('#back'); await page.waitForSelector('#editplace'); };
+const kitPage = async page => { await page.tap('#t-home'); await page.tap('[data-a=editplace]'); await page.tap('#e-kit'); await page.waitForSelector('#kitnext'); };
+const toLog = async page => { await page.waitForSelector('#rename'); await page.tap('#back'); await page.waitForSelector('.cards'); };
 async function own4(page, w) { await page.tap('#ko-dumbbell'); await page.fill('#kit-dumbbell', w); await page.tap('#kb-dumbbell'); }
 async function addPlace(page, name, id) { await page.tap('#newplace'); await page.fill('#cname', name); await page.tap('#named'); await page.tap('#skipkit'); await page.tap('#a-x-' + id); await page.tap('#saveplace'); }
 async function saveBackup(page) { await page.tap('#t-settings'); const [d] = await Promise.all([page.waitForEvent('download'), page.tap('#backup')]); return fs.readFileSync(await d.path(), 'utf8'); }
@@ -46,7 +49,7 @@ test('a last set of 2 reps is one of the three choices', async ({ page }) => {
 });
 
 test('editing a gym set while Home is selected steps by gym weights', async ({ page }) => {
-  await gym(page, 'biceps-curl'); await log(page, 'biceps-curl', '30', '8');
+  await gym(page, 'biceps-curl'); await log(page, 'biceps-curl', '30', '8'); await finish(page);
   await page.tap('#newplace'); await page.fill('#cname', 'Home'); await page.tap('#named');
   await own4(page, '1 4.5 10 15'); await page.tap('#kitnext');
   await page.tap('#a-x-biceps-curl'); await page.tap('#saveplace');
@@ -54,18 +57,18 @@ test('editing a gym set while Home is selected steps by gym weights', async ({ p
   expect(await page.inputValue('#vw')).toBe('32.5');
 });
 
-test('the selected place is visible when there are several', async ({ page }) => {
-  await gym(page, 'leg-press');
+test('every place has a card when there are several', async ({ page }) => {
+  await gym(page, 'leg-press'); await finish(page);
   for (const n of ['Home', 'Hotel', 'Work gym', 'Parents']) await addPlace(page, n, 'leg-press');
-  await expect(page.locator('.places [aria-current]')).toHaveText('Parents');
-  await expect(page.locator('.places [aria-current]')).toBeInViewport({ ratio: 0.9 });
+  await expect(page.locator('.card .nm')).toHaveText(['Gym', 'Home', 'Hotel', 'Work gym', 'Parents']);
+  await go(page, 'Parents'); await expect(page.locator('h1')).toHaveText('Parents');
 });
 
 test('a new exercise typed but not created is not silently dropped on save', async ({ page }) => {
   await page.tap('#fg'); await page.tap('#a-x-leg-press');
-  await page.fill('#find', 'Sled push'); await page.tap('#saveplace');
+  await page.fill('#find', 'Rope climb'); await page.tap('#saveplace');
   // Saving may add it, or keep the sheet open so it can be created.
-  const kept = await page.locator('#make.warn').count() || await page.locator('.box', { hasText: 'Sled push' }).count();
+  const kept = await page.locator('#make.warn').count() || await page.locator('.box', { hasText: 'Rope climb' }).count();
   expect(kept).toBeGreaterThan(0);
 });
 
@@ -77,11 +80,11 @@ test('looking at lb and back leaves the owned weights as typed', async ({ page }
   expect(await page.locator('[data-a=unown]').allTextContents()).toEqual(['1.25 kg', '4.5 kg']);
 });
 
-test('the main screen moves on to the new day at midnight', async ({ page }) => {
+test('a workout carries on past midnight', async ({ page }) => {
   await page.clock.install({ time: new Date(2026, 5, 1, 23, 58) }); await page.reload();
   await gym(page, 'leg-press'); await log(page, 'leg-press', '80', '8');
   await page.clock.runFor(5 * 60000);
-  expect(await page.textContent('#today')).toContain('No sets yet');
+  expect(await page.textContent('#today')).toContain('1 set');
 });
 
 /* ---------- working today, and must stay that way ---------- */
@@ -106,9 +109,10 @@ test('takes a comma as a decimal point in a set', async ({ page }) => {
 
 test('deleting a place keeps its sets, and undo brings the place back', async ({ page }) => {
   await gym(page, 'leg-press'); await log(page, 'leg-press', '80', '8');
-  await page.tap('#editplace'); await page.tap('#delplace'); await page.tap('#toast button');
-  await expect(page.locator('#b-x-leg-press small')).toHaveText('1 set, 80 kg × 8');
-  await page.tap('#editplace'); await page.tap('#delplace');
+  await finish(page);
+  await page.tap('[data-a=editplace]'); await page.tap('#delplace'); await page.tap('#toast button');
+  await expect(page.locator('.card')).toContainText('Last workout today');
+  await page.tap('[data-a=editplace]'); await page.tap('#delplace');
   await openDay(page); await expect(chips(page)).toHaveText(['80 kg × 8']);
 });
 
@@ -173,10 +177,10 @@ test('data saved by the first release still works and is kept as it was', async 
     put('prefs', { main: { unit: 'kg', place: 'h' } });
     put('day.2026-01-02', { a: { p: 'h', ex: 'x-hammer-curl', n: 'Hammer curl', w: 10, r: 8, u: 'kg', t: new Date(2026, 0, 2, 12).getTime() } });
   }, kit);
-  await page.reload();
+  await page.reload(); await go(page, 'Home');
   await page.tap('#b-x-hammer-curl'); await page.tap('#op1');
   expect(await choices(page)).toEqual(['4.5 kg', '10 kg', '15 kg']);
-  await page.tap('#bk'); await page.tap('#bk'); await kitPage(page);
+  await page.tap('#bk'); await page.tap('#bk'); await finish(page); await kitPage(page);
   await expect(own(page)).toHaveText(['1 kg', '4.5 kg', '10 kg', '15 kg']);
   await page.tap('#kitnext'); await page.waitForSelector('#rename');
   expect(JSON.parse((await data(page))['workoutlog.collections']).h.kit).toMatchObject(kit);
@@ -185,7 +189,7 @@ test('data saved by the first release still works and is kept as it was', async 
 test('undoing a restore that joined two places puts the phone back as it was', async ({ page }) => {
   await gym(page, 'leg-press'); await log(page, 'leg-press', '80', '8');
   const file = await saveBackup(page);
-  await wipe(page); await gym(page, 'leg-curl');
+  await wipe(page); await gym(page, 'leg-curl'); await finish(page);
   const before = (await data(page))['workoutlog.collections'];
   await page.tap('#t-settings'); await upload(page, file); await page.tap('#restore'); await page.tap('#toast button');
   expect((await data(page))['workoutlog.collections']).toBe(before);
@@ -203,7 +207,7 @@ test('restoring a place that had no equipment list keeps the one on the phone', 
   await gym(page, 'biceps-curl');
   const file = await saveBackup(page);
   await wipe(page);
-  await gym(page, 'biceps-curl'); await kitPage(page); await own4(page, '5 10'); await page.tap('#kitnext'); await toLog(page);
+  await gym(page, 'biceps-curl'); await finish(page); await kitPage(page); await own4(page, '5 10'); await page.tap('#kitnext'); await toLog(page);
   await page.tap('#t-settings'); await upload(page, file); await page.tap('#restore');
   await kitPage(page);
   await expect(own(page)).toHaveText(['5 kg', '10 kg']);

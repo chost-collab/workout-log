@@ -9,6 +9,8 @@ test.afterEach(() => expect(errors).toEqual([]));
 const data = page => page.evaluate(() => Object.fromEntries(Object.entries(localStorage).sort()));
 const put = (page, o) => page.evaluate(o => { for (const k in o) localStorage.setItem('workoutlog.' + k, JSON.stringify(o[k])); }, o);
 const kit = (...has) => ({ u: 'kg', w: { dumbbell: [1, 4.5, 10, 15] }, has });
+const go = (page, name) => page.tap(`.card .hit:has-text("${name}")`);
+const atHome = async (...a) => { await homeWith(...a); await go(a[0], 'Home'); };
 const homeWith = async (page, items, k, more) => { await put(page, { collections: { h: { name: 'Home', items, kit: k, at: 1, ...more } }, prefs: { main: { unit: 'kg', place: 'h' } } }); await page.reload(); };
 const names = page => page.locator('.box .nm').allTextContents();
 const link = b => './#add=' + Buffer.from(JSON.stringify({ format: 'workout-log-backup', v: 1, ...b })).toString('base64url');
@@ -24,7 +26,7 @@ test('every exercise has a body part, steps and a start and finish that match', 
 });
 
 test('the how-to page shows steps and a moving picture, and logs from there', async ({ page }) => {
-  await homeWith(page, ['x-biceps-curl', 'x-goblet-squat'], kit(), { seen: 99 });
+  await atHome(page, ['x-biceps-curl', 'x-goblet-squat'], kit(), { seen: 99 });
   await page.tap('#pt-Legs'); expect(await names(page)).toEqual(['Goblet squat']);
   await page.tap('#h-x-goblet-squat');
   await expect(page.locator('li')).toHaveCount(3);
@@ -40,25 +42,25 @@ test('the how-to page shows steps and a moving picture, and logs from there', as
 
 test('the phone’s back button closes pages one at a time', async ({ page }) => {
   await homeWith(page, ['x-biceps-curl'], kit(), { seen: 99 });
-  await page.tap('#editplace'); await page.tap('#e-items'); await expect(page.locator('#find')).toBeVisible();
+  await page.tap('#ed-h'); await page.tap('#e-items'); await expect(page.locator('#find')).toBeVisible();
   await page.goBack(); await expect(page.locator('#rename')).toBeVisible();
-  await page.goBack(); await expect(page.locator('.grid')).toBeVisible();
-  await page.tap('#t-history'); await page.tap('#t-settings'); await page.goBack(); await expect(page.locator('.grid')).toBeVisible();
+  await page.goBack(); await expect(page.locator('.cards')).toBeVisible();
+  await page.tap('#t-history'); await page.tap('#t-settings'); await page.goBack(); await expect(page.locator('.cards')).toBeVisible();
   // Finishing a new place goes to the main screen, not back through the setup.
   await page.tap('#newplace'); await page.fill('#cname', 'Park'); await page.tap('#named'); await page.tap('#kitnext'); await page.tap('#a-x-push-up'); await page.tap('#saveplace');
-  await expect(page.locator('.places [aria-current]')).toHaveText('Park');
+  await expect(page.locator('.card .nm')).toHaveText(['Home', 'Park']);
   expect(await page.evaluate(() => history.state?.d || 0)).toBe(0);
 });
 
 test('leaving a change unsaved offers to save it', async ({ page }) => {
   await homeWith(page, ['x-biceps-curl'], kit(), { seen: 99 });
-  await page.tap('#editplace'); await page.tap('#e-items'); await page.tap('#a-x-push-up'); await page.goBack();
-  await expect(page.locator('#e-items')).toContainText('1 box');
-  await page.tap('#toast button'); await expect(page.locator('#e-items')).toContainText('2 boxes');
+  await page.tap('#ed-h'); await page.tap('#e-items'); await page.tap('#a-x-push-up'); await page.goBack();
+  await expect(page.locator('#e-items')).toContainText('1 exercise');
+  await page.tap('#toast button'); await expect(page.locator('#e-items')).toContainText('2 exercises');
 });
 
 test('exercises from an update are offered once, and removed ones stay away', async ({ page }) => {
-  await homeWith(page, ['x-biceps-curl'], kit());
+  await atHome(page, ['x-biceps-curl'], kit());
   await expect(page.locator('#offer')).toContainText('22 more exercises');
   await page.tap('#addoffer'); await expect(page.locator('.box')).toHaveCount(23);
   await page.tap('#toast button'); await expect(page.locator('.box')).toHaveCount(1);
@@ -68,20 +70,20 @@ test('exercises from an update are offered once, and removed ones stay away', as
 
 test('only exercises the bench can be set up for are shown', async ({ page }) => {
   await homeWith(page, ['x-biceps-curl'], kit(), { seen: 99 });
-  const setKit = async (...ids) => { await page.tap('#editplace'); await page.tap('#e-kit'); for (const id of ids) await page.tap('#' + id); await page.tap('#kitnext'); await page.waitForSelector('#rename'); await page.tap('#back'); await page.waitForSelector('.grid'); };
+  const setKit = async (...ids) => { await page.tap('#ed-h'); await page.tap('#e-kit'); for (const id of ids) await page.tap('#' + id); await page.tap('#kitnext'); await page.waitForSelector('#rename'); await page.tap('#back'); await go(page, 'Home'); };
   await setKit('g-bench', 'g-bench-low');
   await page.tap('#addoffer');
-  const low = await names(page);
+  const low = await names(page); await page.tap('#finish');
   expect(low).toContain('Bench fly'); expect(low).toContain('Incline fly'); expect(low).not.toContain('Spider curl'); expect(low).not.toContain('Seated shoulder press');
   await setKit('g-bench-low');
-  expect(await names(page)).not.toContain('Incline fly');
+  expect(await names(page)).not.toContain('Incline fly'); await page.tap('#finish');
   await setKit('g-bench-low');
   expect((await names(page)).sort()).toEqual(low.sort());
   await page.tap('#h-x-incline-fly'); await expect(page.locator('.angle')).toHaveText('Bench position: low slope');
 });
 
 test('a bench saved before positions existed hides nothing', async ({ page }) => {
-  await homeWith(page, ['x-incline-dumbbell-press', 'x-bulgarian-split-squat'], kit('bench'), { seen: 99 });
+  await atHome(page, ['x-incline-dumbbell-press', 'x-bulgarian-split-squat'], kit('bench'), { seen: 99 });
   await expect(page.locator('.box')).toHaveCount(2);
 });
 
@@ -94,12 +96,12 @@ test('a link adds a place once, and brings nothing else', async ({ page }) => {
   expect(await page.evaluate(() => location.hash)).toBe('');
   await page.tap('#x'); expect(await data(page)).toEqual(before);
   await visit(page, link(b)); await page.tap('#addplace');
-  await expect(page.locator('.places [aria-current]')).toHaveText('Test Gym'); await expect(page.locator('.places button')).toHaveText(['Home', 'Test Gym', '+']);
+  await expect(page.locator('.card .nm')).toHaveText(['Home', 'Test Gym']); await go(page, 'Test Gym');
   expect(await names(page)).toEqual(['Lat pulldown', 'Rope climb', 'Wall ball']);
   const now = await data(page);
   expect(Object.keys(now).some(k => k.includes('2025'))).toBe(false); expect(JSON.parse(now['workoutlog.prefs']).main.unit).toBe('kg'); expect(now['workoutlog.exercises']).not.toContain('Not used');
   await visit(page, link(b)); await expect(page.locator('dialog')).toContainText('already have this place'); await page.tap('#addplace');
-  await expect(page.locator('.places button')).toHaveCount(3); await expect(page.locator('.box')).toHaveCount(3);
+  await expect(page.locator('.box')).toHaveCount(3); await page.tap('#finish'); await expect(page.locator('.card')).toHaveCount(2);
 });
 
 test('a broken link says so and changes nothing', async ({ page }) => {
@@ -110,9 +112,9 @@ test('a broken link says so and changes nothing', async ({ page }) => {
 
 test('exercises first shared as custom ones now use the built-in entry', async ({ page }) => {
   await put(page, { exercises: { 'u-hack-squat-machine': { name: 'Hack squat machine', body: 0, kit: '', inc: 2.5, pic: 'leg-press' } } });
-  await homeWith(page, ['u-hack-squat-machine'], null);
+  await atHome(page, ['u-hack-squat-machine'], null);
   const [box, own] = await page.evaluate(() => [document.querySelector('.box .pic').outerHTML, pic('hack-squat-machine')]);
   expect(box).toBe(await page.evaluate(h => { const d = document.createElement('div'); d.innerHTML = h; return d.innerHTML; }, own));
-  await page.tap('#editplace'); await page.tap('#e-items');
+  await page.tap('#change');
   await expect(page.locator('.have button', { hasText: 'Hack squat machine' })).toHaveCount(1);
 });

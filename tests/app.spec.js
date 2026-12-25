@@ -8,15 +8,18 @@ test.afterEach(() => expect(errors).toEqual([]));
 const choices = page => page.locator('.ask .o').allTextContents();
 const saved = page => page.evaluate(() => Object.fromEntries(Object.entries(localStorage)));
 const sets = async page => Object.entries(await saved(page)).filter(([k]) => k.startsWith('workoutlog.day.')).flatMap(([, v]) => Object.values(JSON.parse(v)));
+// Starts a workout at a place, or finishes the one going on.
+const go = (page, name) => page.click(`.card .hit:has-text("${name}")`);
+const finish = async page => { await page.click('#finish'); await page.click('#done'); await page.waitForSelector('.cards'); };
 async function gym(page, ...ids) {
   await page.goto('./'); await page.click('#fg');
   for (const id of ids) await page.click('#a-x-' + id);
-  await page.click('#saveplace');
+  await page.click('#saveplace'); await go(page, 'Gym');
 }
 async function home(page) {
   await page.goto('./'); await page.click('#fh');
   await page.click('#ko-dumbbell'); await page.fill('#kit-dumbbell', '1, 4.5 10 and 15kg'); await page.click('#kb-dumbbell');
-  await page.click('#kitnext'); await page.click('#tickall'); await page.click('#saveplace');
+  await page.click('#kitnext'); await page.click('#tickall'); await page.click('#saveplace'); await go(page, 'Home');
 }
 const other = async (page, id, w, r) => { await page.click('#b-x-' + id); await page.click('#ot'); await page.fill('#vw', w); await page.fill('#vr', r); await page.click('#logother'); };
 
@@ -52,15 +55,15 @@ test('home offers only the dumbbells you own', async ({ page }) => {
 });
 
 test('each place has its own exercises, sets and last weights', async ({ page }) => {
-  await gym(page, 'biceps-curl'); await other(page, 'biceps-curl', '30', '8');
-  await page.click('#newplace'); await page.fill('#cname', 'Hotel'); await page.click('#named'); await page.click('#skipkit'); await page.click('#a-x-biceps-curl'); await page.click('#saveplace');
+  await gym(page, 'biceps-curl'); await other(page, 'biceps-curl', '30', '8'); await finish(page);
+  await page.click('#newplace'); await page.fill('#cname', 'Hotel'); await page.click('#named'); await page.click('#skipkit'); await page.click('#a-x-biceps-curl'); await page.click('#saveplace'); await go(page, 'Hotel');
   await expect(page.locator('#today')).toContainText('No sets yet');
   await other(page, 'biceps-curl', '12', '8');
-  await page.click('.places button:has-text("Gym")');
+  await finish(page); await go(page, 'Gym');
   await page.click('#b-x-biceps-curl'); await page.click('#op1');
   await expect(page.locator('.same')).toHaveText('30 kg');
   await page.reload();
-  await expect(page.locator('.places [aria-current]')).toHaveText('Gym');
+  await expect(page.locator('h1')).toHaveText('Gym');
 });
 
 test('undo, edit and delete a set', async ({ page }) => {
@@ -75,7 +78,7 @@ test('undo, edit and delete a set', async ({ page }) => {
 
 test('own exercises can be added, renamed and given a picture, and names are never treated as code', async ({ page }) => {
   await page.goto('./'); await page.click('#fg');
-  await page.fill('#find', '<img src=x onerror=alert(1)>'); await page.click('#mk-Legs'); await page.click('#saveplace');
+  await page.fill('#find', '<img src=x onerror=alert(1)>'); await page.click('#mk-Legs'); await page.click('#saveplace'); await go(page, 'Gym');
   await expect(page.locator('.box .nm')).toHaveText('<img src=x onerror=alert(1)>');
   await page.click('.how'); await page.click('#edx');
   await page.fill('#ename', 'Sled'); await page.click('#pc-calf-raise'); await page.click('#saveex');
@@ -94,8 +97,8 @@ test('backup and restore bring everything back, and undo reverses a restore', as
   await page.setInputFiles('#file', { name: 'b.json', mimeType: 'application/json', buffer: fs.readFileSync(path) });
   await expect(page.locator('dialog')).toContainText('1 set over 1 day and 1 place');
   await page.click('#restore'); expect(await sets(page)).toEqual(before);
-  await page.click('#t-home'); await expect(page.locator('#b-x-hammer-curl small')).toHaveText('1 set, 10 kg × 8');
-  await page.reload(); await expect(page.locator('#b-x-hammer-curl small')).toHaveText('1 set, 10 kg × 8');
+  await page.click('#t-home'); await go(page, 'Home'); await expect(page.locator('#b-x-hammer-curl small')).toHaveText('Last 10 kg × 8');
+  await page.reload(); await expect(page.locator('#b-x-hammer-curl small')).toHaveText('Last 10 kg × 8');
   await page.click('#t-settings');
   await page.setInputFiles('#file', { name: 'b.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ format: 'workout-log-backup', v: 1, days: { '2025-01-02': { a: { ex: 'x-squat', n: '<b>', w: 'x', r: 5, t: 1 } }, bad: { b: {} } }, exercises: { q: { name: 'Q', pic: 'constructor' } } })) });
   await page.click('#restore'); expect(await sets(page)).toHaveLength(2);
@@ -113,22 +116,22 @@ test('says so when a set cannot be saved', async ({ page }) => {
 
 test('restoring after setting a place up again joins the two, and shows the backup date', async ({ page }) => {
   await gym(page, 'leg-press'); await other(page, 'leg-press', '80', '8');
-  await page.click('#t-settings');
+  await finish(page); await page.click('#t-settings');
   const [file] = await Promise.all([page.waitForEvent('download'), page.click('#backup')]);
   const buffer = fs.readFileSync(await file.path());
   await page.evaluate(() => Object.keys(localStorage).forEach(k => localStorage.removeItem(k)));
-  await page.goto('./'); await page.reload(); await gym(page, 'leg-curl');
+  await page.goto('./'); await page.reload(); await gym(page, 'leg-curl'); await page.click('#finish');
   await page.click('#t-settings'); await page.setInputFiles('#file', { name: 'b.json', mimeType: 'application/json', buffer }); await page.click('#restore');
   await expect(page.locator('.set', { hasText: 'Backup' }).first()).toContainText('Last backup');
   await page.click('#t-home');
-  await expect(page.locator('.places button')).toHaveText(['Gym', '+']);
-  await expect(page.locator('#b-x-leg-press small')).toHaveText('1 set, 80 kg × 8');
+  await expect(page.locator('.card')).toHaveCount(1); await expect(page.locator('.card')).toContainText('Last workout today'); await go(page, 'Gym');
+  await expect(page.locator('#b-x-leg-press small')).toHaveText('Last 80 kg × 8');
   await expect(page.locator('#b-x-leg-curl')).toBeVisible();
 });
 
 test('reads weights the way people type them, and keeps each in its own unit', async ({ page }) => {
   await page.goto('./'); await page.click('#fh');
-  const kit = async () => { await page.click('#t-home'); await page.click('#editplace'); await page.click('#e-kit'); await page.waitForSelector('#kitnext'); };
+  const kit = async () => { await page.click('#t-home'); await page.click('[data-a=editplace]'); await page.click('#e-kit'); await page.waitForSelector('#kitnext'); };
   const own = () => page.locator('[data-a=unown]').allTextContents(), type = async t => { await page.click('#ko-dumbbell'); await page.fill('#kit-dumbbell', t); await page.click('#kb-dumbbell'); };
   await type('2x10kg 4,5'); expect(await own()).toEqual(['4.5 kg', '10 kg']);
   await type('1,15,20'); expect(await own()).toEqual(['1 kg', '4.5 kg', '10 kg', '15 kg', '20 kg']);
@@ -150,9 +153,9 @@ test('changing only the reps leaves the weight exactly as it was', async ({ page
 test('asks before leaving out a typed name that is close to others', async ({ page }) => {
   await page.goto('./'); await page.click('#fg'); await page.fill('#find', 'cable row'); await page.click('#saveplace');
   await expect(page.locator('#make')).toContainText('add “cable row”');
-  await page.click('#mk-Back'); await page.click('#saveplace');
+  await page.click('#mk-Back'); await page.click('#saveplace'); await go(page, 'Gym');
   await expect(page.locator('.box .nm')).toHaveText('cable row');
-  await page.click('#editplace'); await page.click('#e-items'); await page.fill('#find', 'press'); await page.click('#a-x-leg-press'); await page.click('#saveplace'); await page.click('#rename'); await page.click('#x'); await page.click('#back');
+  await page.click('#change'); await page.fill('#find', 'press'); await page.click('#a-x-leg-press'); await page.click('#saveplace');
   await expect(page.locator('.box')).toHaveCount(2);
 });
 
@@ -217,7 +220,7 @@ for (const width of [320, 412, 480]) test(`nothing runs off the side at ${width}
     await page.click('#t-' + tab);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   }
-  for (const p of ['today', 'place', 'place/items', 'place/kit', 'new', 'ex/x-incline-dumbbell-press']) {
+  for (const p of ['workout', 'place', 'place/items', 'place/kit', 'new', 'ex/x-incline-dumbbell-press']) {
     await page.evaluate(p => { location.hash = p; }, p); await page.waitForSelector('#back');
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   }

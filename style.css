@@ -20,12 +20,17 @@ main{max-width:640px;margin:auto;padding-bottom:110px}
 .soft{color:var(--soft)}.small{font-size:14px}
 .note{padding:10px 16px;background:#5a2408;font-size:15px}
 
-/* main screen: places, body parts */
+/* start screen: a card for each place */
+.cards{display:grid;gap:12px;padding:4px 12px 12px}
+.card{border-radius:14px;overflow:hidden;background:var(--fill)}
+.card .hit{flex-direction:row;align-items:center;height:150px;background:var(--pic);border-radius:0;padding:0 12px 0 18px}.card .nm{font-size:36px}.card small{display:block;margin-top:6px;color:var(--soft);font-size:14px}.card .pic{flex:none;width:136px;height:136px}
+.card footer{display:flex;align-items:center;justify-content:space-between;padding:2px 4px 2px 18px}
+.saved{background:#f7f4f1!important;color:var(--on-neon)}.saved button{text-decoration:underline;text-underline-offset:3px}
+
+/* during a workout */
 .head{background:var(--deep);padding:8px 16px 10px}
-.head nav{display:flex;align-items:center;margin-inline:-14px}
-.places{flex:1;display:flex;overflow-x:auto;scrollbar-width:none}
-.places button{flex:none;min-height:60px;font:700 34px/1 var(--head);opacity:.72}
-.places [aria-current]{opacity:1;box-shadow:inset 0 -5px var(--neon);border-radius:0}
+.head nav{display:flex;align-items:center;margin-inline:-14px 0}
+.head h1{font-size:34px;overflow-wrap:anywhere}.head .tx{padding-left:14px}
 .head :focus-visible,.back :focus-visible{outline-offset:-4px}
 .parts{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin:12px -16px 0;padding:0 16px}
 .parts button{flex:none;border-radius:22px;padding:0 18px;background:var(--fill);font-size:15px}
@@ -74,6 +79,7 @@ ol{list-style:none;counter-reset:n;margin:18px 0 0;padding:0}li{counter-incremen
 .avoid{background:var(--fill);border-radius:10px;padding:12px 14px}
 .yt{display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:54px;margin-top:10px;padding:0 14px;border-radius:10px;color:inherit;text-decoration:none}.yt b{font-weight:600}
 .foot{position:fixed;inset:auto 0 0;z-index:2;max-width:640px;margin:auto;background:var(--bg);border-top:1px solid var(--line);padding:12px 16px calc(14px + env(safe-area-inset-bottom,0px))}.foot .go{width:100%;min-height:54px}
+.two2{display:grid;grid-template-columns:1fr 1fr;gap:8px}.two2 button{min-height:54px}.foot p{text-align:center;padding:12px 0}
 .bar{display:flex;align-items:center;height:92px;position:relative;padding-left:50px;gap:2px;overflow:hidden}
 .bar::before{content:"";position:absolute;left:0;right:0;height:8px;background:var(--ink);opacity:.45}
 .bar::after{content:"";position:absolute;left:36px;width:9px;height:26px;border-radius:2px;background:var(--ink)}

@@ -27,7 +27,7 @@ test('a plan is made, swapped, started and carried through to History', async ({
   await seed(page, history);
   await tap(page, '#pl-g'); await expect(page.locator('#makeplan')).toHaveCount(0); await expect(page.locator('.areas button')).toHaveText(['Legs', 'Chest', 'Back']);
   await page.tap('#fullbody'); await expect(page.locator('.areas [aria-pressed=true]')).toHaveCount(3); await page.tap('#ar-Legs'); await page.tap('#li-45'); await tap(page, '#makeplan');
-  await expect(page.locator('h1')).toHaveText('Chest and back'); await expect(page.locator('#plansum')).toHaveText('About 43 min, 5 exercises, 15 sets');
+  await expect(page.locator('h1')).toHaveText('Chest and back'); await expect(page.locator('#plansum')).toHaveText('About 39 min, 5 exercises, 15 sets');
   await expect(page.locator('#p-x-chest-press-machine')).toContainText('3 sets of 8 to 12, 42.5 kgUp from 40 kg: you hit every rep last time');
   await expect(page.locator('#p-x-lat-pulldown')).toContainText('50 kgSame weight as last time, aim for 9 reps');
   await expect(page.locator('#p-x-seated-cable-row')).toContainText('37.5 kgDown from 40 kg: last time was heavy');
@@ -45,7 +45,7 @@ test('a plan is made, swapped, started and carried through to History', async ({
   expect(await names(page)).toEqual(['Chest press machine', 'Lat pulldown', 'Incline dumbbell press', 'Seated cable row']);
   await log(page, 'chest-press-machine'); await page.reload();
   await expect(page.locator('.box.next')).toContainText('Set 2 of 3, try 42.5 kg'); await expect(page.locator('#pt-plan')).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.locator('#rest')).toHaveText(/Rest 0:0\d of 2:00/);
+  await expect(page.locator('#restleft')).toHaveText(/1:2\d|1:30/);
   await page.tap('#finish'); await expect(page.locator('main')).toContainText('11 planned sets left. You can finish now anyway.'); await tap(page, '#done');
   await page.tap('#reopen'); await expect(page.locator('#today')).toContainText('Your plan 1 of 12 sets');
   // Tapping a place still starts without a plan.
@@ -55,8 +55,8 @@ test('a plan is made, swapped, started and carried through to History', async ({
 test('what’s next opens when an exercise is done, and only changes the order', async ({ page }) => {
   await seed(page, history); await plan(page, 'g', ['Chest', 'Back'], 45); await tap(page, '#startplan'); await tap(page, '#back');
   await log(page, 'chest-press-machine'); await log(page, 'chest-press-machine'); await log(page, 'chest-press-machine');
-  await expect(page.locator('h1')).toHaveText('What’s next?'); await expect(page.locator('main')).toContainText('Chest press machine done. Rest 0:0');
-  await page.clock.runFor(150000); await expect(page.locator('#rest')).toHaveText(/Rest 2:3\d of 2:00/); // it carries on past the target
+  await expect(page.locator('h1')).toHaveText('What’s next?'); await expect(page.locator('main')).toContainText('Chest press machine done.');
+  await page.clock.runFor(150000); await expect(page.locator('#resting')).toHaveClass(/over/); await expect(page.locator('#restleft')).toHaveText(/1:0\d/); // it carries on past the target
   await expect(page.locator('.rec')).toContainText('Lat pulldown'); await expect(page.locator('.alt').first()).toContainText('Best alternativeSeated cable row');
   await tap(page, '#nx-x-seated-cable-row');
   expect(await names(page)).toEqual(['Seated cable row', 'Lat pulldown', 'Incline dumbbell press', 'Pec fly machine', 'Chest press machine']);

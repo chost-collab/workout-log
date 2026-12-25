@@ -100,7 +100,7 @@ test('a weight typed but not added is offered when leaving', async ({ page }) =>
 test('the rest time carries on past midnight', async ({ page }) => {
   await page.clock.install({ time: new Date(2026, 5, 1, 23, 59) }); await home(page); await go(page, 'Home'); await log(page);
   await page.clock.runFor(2 * 60000);
-  await expect(page.locator('#rest')).toHaveText(/^Rest 2:/);
+  await expect(page.locator('#resting')).toContainText(/^0:3\d ?over/);
 });
 
 test('a backup with odd names in its sets loads safely', async ({ page }) => {

@@ -387,8 +387,7 @@ function calendar(){
   return `<section class="panel week" id="week"><div class="wh"><button data-a="week" data-n="1" id="wk-back" aria-label="Week before"${oldest<w[0]?'':' disabled'}>‹</button><h2>${title}</h2><button data-a="week" data-n="-1" id="wk-on" aria-label="Week after"${back?'':' disabled'}>›</button></div>
   <div class="wd">${w.map(d=>{const t=on.includes(d),q=workedOn([d]),bk=['back','lowback','glutes','hamstrings'].filter(k=>q[k]===2).length>['chest','core','quads'].filter(k=>q[k]===2).length;return `<button data-a="wday" data-d="${d}" id="wd-${d}" class="${t?'yes':''}${d===today?' now':''}" aria-pressed="${t&&d===pick}"${t?'':' disabled'} aria-label="${esc(dayName(d,{weekday:'long',day:'numeric',month:'long'}))}, ${t?'trained':'no workout'}"><small>${dayName(d,{weekday:'narrow'})}</small><b>${+d.slice(8)}</b>${t?workedMap(q,bk?'back':'front'):'<i></i>'}</button>`}).join('')}</div>
   <p class="wt">${on.length?`${plural(on.length,'day')} trained, ${plural(on.reduce((a,d)=>a+listDay(d).length,0),'set')}`:'No workouts this week'}</p>
-  ${pick?`<div class="wday" role="status"><div class="wm">${workedMap(m,'front')}${workedMap(m,'back')}</div><div><h3>${d3(pick)}</h3>${main.length?`<p><b>${said(main)}</b></p>`:''}${help.length?`<p class="small soft">Also helped: ${listOf(help.map(name))}</p>`:''}${gs.map(g=>`<button class="fill" data-a="go" data-v="${g.live?'workout':'w/'+esc(g.id)}" id="wo-${esc(g.id)}">${esc(placeName(g))||'Workout'}, ${plural(g.sets.length,'set')} ›</button>`).join('')}</div></div>`:''}</section>`}
-const d3=d=>d===dayId()?'Today':dayName(d,{weekday:'long'});
+  ${pick?`<div class="wday" role="status"><div class="wm">${workedMap(m,'front')}${workedMap(m,'back')}</div><div><h3>${pick===today?'Today':dayName(pick,{weekday:'long'})}</h3>${main.length?`<p><b>${said(main)}</b></p>`:''}${help.length?`<p class="small soft">Also helped: ${listOf(help.map(name))}</p>`:''}${gs.map(g=>`<button class="fill" data-a="go" data-v="${g.live?'workout':'w/'+esc(g.id)}" id="wo-${esc(g.id)}">${esc(placeName(g))||'Workout'}, ${plural(g.sets.length,'set')} ›</button>`).join('')}</div></div>`:''}</section>`}
 
 function history_(){
   const ds=days(),by=S.by==='ex';let h='';
@@ -418,6 +417,7 @@ function musclePart(k,n,log,span){
   ${at.length?`<div class="mplans">${at.map(c=>`<button data-a="planarea" data-p="${esc(c.id)}" data-k="${area}" id="mp-${esc(c.id)}">Plan ${area.toLowerCase()} at ${esc(c.name)}</button>`).join('')}</div>`:''}</div>`}
 // Body weight: one entry a day, { w, u }. The newest is also the weight in Your details, which the calories use.
 const weighIns=()=>Object.entries(all('weights')).sort(([a],[b])=>a<b?-1:1).map(([d,o])=>({d,w:o.u===unit()?o.w:Math.round((unit()==='lb'?o.w*2.20462:o.w/2.20462)*10)/10}));
+const okWeight=(w,u)=>u==='lb'?w>=45&&w<=880:w>=20&&w<=400;
 const noon=d=>{const[y,m,n]=d.split('-').map(Number);return+new Date(y,m-1,n,12)};
 function weightPanel(){
   const l=weighIns(),z=l.at(-1),span=(S.wspan||12)*7*DAY,from=Date.now()-span,v=l.filter(o=>noon(o.d)>from),a=v[0],ch=z&&a&&z!==a?Math.round((z.w-a.w)*10)/10:0;
@@ -427,7 +427,7 @@ function weightPanel(){
 // Weight as a line, and under it what was lifted each week, over the same dates.
 function twoCharts(v,from){
   const now=Date.now(),X0=40,X1=346,x=t=>X0+(t-from)/(now-from)*(X1-X0),ws=v.map(o=>o.w),lo=Math.floor(Math.min(...ws)-.5),hi=Math.ceil(Math.max(...ws)+.5),y=w=>104-(w-lo)/(hi-lo)*88,weeks=S.wspan||12;
-  const wk=Array.from({length:weeks},(_,i)=>{const a=from+i*7*DAY;return groups().filter(g=>g.at>a&&g.at<=a+7*DAY).flatMap(g=>g.sets).reduce((t,s)=>t+kilos(s)*s.r,0)*(unit()==='lb'?2.20462:1)}),top=Math.max(...wk,1),bw=(X1-X0)/weeks,nice=n=>n>=1000?Math.round(n/100)/10+'k':Math.round(n);
+  const all=liftLog(),wk=Array.from({length:weeks},(_,i)=>{const a=from+i*7*DAY;return all.filter(g=>g.t>a&&g.t<=a+7*DAY).flatMap(g=>g.sets).reduce((t,s)=>t+setKg(s,s.barbell),0)*(unit()==='lb'?2.20462:1)}),top=Math.max(...wk,1),bw=(X1-X0)/weeks,nice=n=>n>=1000?Math.round(n/100)/10+'k':Math.round(n);
   const dates=[from+DAY,(from+now)/2,now].map((t,i)=>`<text x="${[X0,(X0+X1)/2,X1][i]}" y="222" text-anchor="${['start','middle','end'][i]}">${dayName(dayId(new Date(t)),{day:'numeric',month:'short'})}</text>`).join('');
   return `<div class="seg" style="margin-top:14px">${[[12,'12 weeks'],[52,'1 year']].map(([n,t])=>`<button data-a="wspan" data-n="${n}" id="ws-${n}" aria-pressed="${weeks===n}">${t}</button>`).join('')}</div><h3 class="ch">Your weight, ${unit()}</h3><svg class="chart" viewBox="0 0 356 116" role="img" aria-label="Body weight from ${v[0].w} to ${v.at(-1).w} ${unit()}">${uniq([lo,Math.round((lo+hi)/2),hi]).map(w=>`<path class="gr" d="M${X0} ${y(w).toFixed(1)}H${X1}"/><text x="32" y="${(y(w)+4).toFixed(1)}" text-anchor="end">${w}</text>`).join('')}<polyline points="${v.map(o=>x(noon(o.d)).toFixed(1)+' '+y(o.w).toFixed(1)).join(' ')}"/>${v.map(o=>`<circle cx="${x(noon(o.d)).toFixed(1)}" cy="${y(o.w).toFixed(1)}" r="${o===v.at(-1)?5:2.5}"/>`).join('')}</svg>
   <h3 class="ch">Lifted each week, ${unit()}</h3><svg class="chart" viewBox="0 118 356 110" role="img" aria-label="Weight lifted each week, most ${Math.round(top)} ${unit()}"><path class="gr" d="M${X0} 126H${X1}M${X0} 204H${X1}"/><text x="32" y="130" text-anchor="end">${nice(top)}</text><text x="32" y="208" text-anchor="end">0</text>${wk.map((t,i)=>t?`<path class="wb" d="M${(X0+i*bw+Math.min(3,bw*.15)).toFixed(1)} 204V${(204-t/top*78).toFixed(1)}H${(X0+(i+1)*bw-Math.min(3,bw*.15)).toFixed(1)}V204Z"/>`:'').join('')}${dates}</svg>`}
@@ -492,8 +492,8 @@ function bestBanner(){
 /* ---------- places: set up in two steps, and change later ---------- */
 let D=null;// the place being set up or changed; nothing is saved until its button is tapped
 // Android may reload an app left in the background, so a half-finished setup is kept until this window closes.
-function keepDraft(){try{if(D||S.newName||S.plan)sessionStorage.setItem(PRE+'draft',JSON.stringify({D,name:S.newName,plan:S.plan}));else sessionStorage.removeItem(PRE+'draft')}catch{}}
-function findDraft(){try{const o=JSON.parse(sessionStorage.getItem(PRE+'draft'));if(o&&route())S.plan=o.plan;if(o&&/^(new|place\/)/.test(route())){D=o.D;S.newName=o.name}}catch{}}
+function keepDraft(){try{if(D||S.newName||S.plan||S.rest)sessionStorage.setItem(PRE+'draft',JSON.stringify({D,name:S.newName,plan:S.plan,rest:S.rest}));else sessionStorage.removeItem(PRE+'draft')}catch{}}
+function findDraft(){try{const o=JSON.parse(sessionStorage.getItem(PRE+'draft'));if(isObj(o?.rest))S.rest=o.rest;if(o&&route())S.plan=o.plan;if(o&&/^(new|place\/)/.test(route())){D=o.D;S.newName=o.name}}catch{}}
 const newKit=()=>({u:unit(),w:{},has:[],mid:1});
 const draft=c=>({id:c.id,name:c.name,items:[...c.items],at:c.at,offer:c.offer||[],seen:c.seen,q:'',made:{},typed:{},kit:c.kit?{u:c.kit.u,w:Object.fromEntries(Object.keys(WK).map(k=>[k,kitList(c.kit,k)])),has:[...c.kit.has],mid:1}:null});
 const kitText=kit=>{const l=Object.entries(WK).filter(([k])=>kit?.w[k]?.length).map(([k,n])=>n+' '+kitList(kit,k).map(x=>conv(...x)).join(', ')+' '+unit());return[...l,...Object.entries(GEAR).filter(([k])=>kit?.has.includes(k)).map(([k,n])=>n+(k==='bench'&&angles(kit).length?' ('+angles(kit).map(a=>ANGLES[a][0].toLowerCase()).join(', ')+')':''))].join(', ')};
@@ -554,7 +554,7 @@ function settings(){
 // The page before erasing everything. Back, on the page or the phone, keeps it all.
 function resetPage(){
   const n=groups().filter(g=>!g.live).length,pl=places(),f=favIds().length,mine=Object.keys(all('exercises')).filter(id=>!libOf(id)).length;
-  const l=[n&&`${plural(n,'workout')}, with your progress and bests`,pl.length&&`${plural(pl.length,'place')}, with the equipment and weights you set (${esc(listOf(pl.map(c=>c.name)))})`,(f||mine)&&listOf([f&&plural(f,'favourite'),mine&&plural(mine,'exercise')+' you added'].filter(Boolean)),all('me').main&&'Your details for calories'].filter(Boolean);
+  const l=[n&&`${plural(n,'workout')}, with your progress and bests`,pl.length&&`${plural(pl.length,'place')}, with the equipment and weights you set (${esc(listOf(pl.map(c=>c.name)))})`,(f||mine)&&listOf([f&&plural(f,'favourite'),mine&&plural(mine,'exercise')+' you added'].filter(Boolean)),all('me').main&&'Your details for calories',Object.keys(all('weights')).length&&plural(Object.keys(all('weights')).length,'body weight')+' you saved'].filter(Boolean);
   return `<div class="pad wipe"><svg viewBox="0 0 48 48" width="60" height="60" aria-hidden="true"><path d="M24 4L46 43H2Z" fill="#c62828" stroke="#c62828" stroke-width="3" stroke-linejoin="round"/><path d="M22 17H26L25.3 30H22.7ZM21.5 33.5H26.5V38H21.5Z" fill="#fff"/></svg><h1>Erase everything?</h1><p>This can’t be undone. These will be gone from your phone:</p><ul>${l.map(t=>`<li>${t}</li>`).join('')}</ul>${cur()?'<p id="golive"><b>Your unfinished workout will go too.</b></p>':''}
   <section class="avoid">${S.kept?'<p role="status" id="kept"><b>Backup file sent to your Downloads.</b> Check it’s there before you erase.</p>':'<p>Might want it back? Save a backup file first. You can restore it any time.</p><button class="wide" data-a="keepcopy" id="keepcopy">Save a backup file</button>'}</section></div>
   <div class="foot"><button class="go" data-a="back" id="keepdata">Keep my data</button><button class="wide red once" data-a="erase" id="erase">Erase everything</button></div>`}
@@ -565,7 +565,7 @@ function eraseAll(){
 
 /* ---------- backup ---------- */
 const FORMAT='workout-log-backup';
-const backupText=()=>JSON.stringify({format:FORMAT,v:1,saved:new Date().toISOString(),exercises:db.exercises,collections:db.collections,prefs:db.prefs,workouts:db.workouts,favourites:db.favourites,me:db.me,days:db.days});
+const backupText=()=>JSON.stringify({format:FORMAT,v:1,saved:new Date().toISOString(),exercises:db.exercises,collections:db.collections,prefs:db.prefs,workouts:db.workouts,favourites:db.favourites,me:db.me,weights:db.weights,days:db.days});
 // Reads a backup file into clean data, or throws. Nothing from the file is trusted as is.
 function readBackup(text){
   const o=JSON.parse(text);if(!isObj(o)||o.format!==FORMAT||o.v!==1)throw Error('format');
@@ -577,10 +577,11 @@ function readBackup(text){
       swaps:some(o.swaps).filter(w=>id(w.from)).map(w=>({from:w.from,to:id(w.to)?w.to:'',i:n(w.i),sets:n(w.sets),done:n(w.done),at:num(w.at,1e15)})),
       log:some(o.log).filter(l=>id(l.s)).map(l=>({s:l.s,w:kg(l.w),u:u(l.u),aim:reps(l.aim),to:kg(l.to),next:reps(l.next),sets:n(l.sets),why:why(l.why)}))}:null};
   const gapsIn=o=>{const l=ents(o).map(([k,m])=>[k,readGap(m)]).filter(([,m])=>m);return l.length?{gaps:Object.fromEntries(l)}:{}};
-  const out={exercises:{},collections:{},prefs:{},workouts:{},favourites:{},me:{},days:{}};
+  const out={exercises:{},collections:{},prefs:{},workouts:{},favourites:{},me:{},weights:{},days:{}};
   for(const[k,x]of ents(o.exercises))if(str(x.name,60))out.exercises[k]={name:str(x.name,60),body:x.body?1:0,kit:Object.hasOwn(WK,x.kit||'')?x.kit:'',inc:num(x.inc,100)||2.5,...(Object.hasOwn(P,x.pic||'')?{pic:x.pic}:{}),...(PARTS.includes(x.part)?{part:x.part}:{})};
   for(const[k,c]of ents(o.collections))if(str(c.name,24))out.collections[k]={name:str(c.name,24),at:num(c.at,1e15),seen:num(c.seen,999)||1,offer:(Array.isArray(c.offer)?c.offer:[]).filter(i=>libOf(String(i))),items:(Array.isArray(c.items)?c.items:[]).filter(i=>typeof i==='string'&&okId(i)),...(typeof c.keep==='string'&&Object.hasOwn(ANGLES,c.keep)?{keep:c.keep}:{}),kit:isObj(c.kit)?withMid({...(c.kit.mid?{mid:1}:{}),u:u(c.kit.u),has:(Array.isArray(c.kit.has)?c.kit.has:[]).filter(g=>Object.hasOwn(GEAR,g)||Object.hasOwn(ANGLES,g)),w:Object.fromEntries(Object.keys(WK).map(w=>[w,(Array.isArray(c.kit.w?.[w])?c.kit.w[w]:[]).map(v=>Array.isArray(v)?[num(v[0],999),u(v[1])]:num(v,999)).filter(v=>Array.isArray(v)?v[0]>0:v>0)]))}):null,...gapsIn(c.gaps)};
-  if(isObj(o.prefs?.main))out.prefs.main={unit:u(o.prefs.main.unit),place:str(o.prefs.main.place,80)};
+  if(isObj(o.prefs?.main))out.prefs.main={unit:u(o.prefs.main.unit),place:str(o.prefs.main.place,80),...(RESTS.includes(o.prefs.main.rest)?{rest:o.prefs.main.rest}:{})};
+  for(const[d,x]of ents(o.weights))if(/^\d{4}-\d\d-\d\d$/.test(d)&&dayId(new Date(noon(d)))===d&&okWeight(num(x.w,999),u(x.u)))out.weights[d]={w:num(x.w,999),u:u(x.u)};
   const m=o.me?.main;if(isObj(m)&&num(m.h,999)&&num(m.w,9999)&&num(m.y,9999)&&Object.hasOwn(SEX,String(m.sex)))out.me.main={h:num(m.h,250),w:num(m.w,999),u:u(m.u),y:num(m.y,9999),sex:m.sex};
   for(const[k,f]of ents(o.favourites))out.favourites[k]={at:num(f.at,1e15)};
   for(const[k,w]of ents(o.workouts))if(num(w.at,1e15))out.workouts[k]={p:okId(str(w.p,80))?str(w.p,80):'',n:str(w.n,24),at:num(w.at,1e15),end:num(w.end,1e15),...(Object.hasOwn(EFFORT,String(w.effort))?{effort:w.effort}:{}),...(num(w.cal,99999)?{cal:Math.round(num(w.cal,99999))}:{}),...(plan(w.plan)?{plan:plan(w.plan)}:{})};
@@ -599,7 +600,10 @@ function samePlaces(b){
     for(const w of Object.values(b.workouts))if(w.p===id)w.p=mine.id;
     if(b.prefs.main?.place===id)b.prefs.main.place=mine.id;
   }}
-function restore(b){samePlaces(b);if(cur())delete b.workouts[cur().id];for(const id in b.workouts)if(db.workouts[id]?.end>=b.workouts[id].end)b.workouts[id]={...b.workouts[id],...db.workouts[id]};for(const id in b.collections){const c=b.collections[id],was=db.collections[id];c.kit||=was?.kit||null;if(was?.gaps)c.gaps={...was.gaps,...c.gaps};if(was?.keep)c.keep||=was.keep}if(b.saved)(b.prefs.main??={}).backup=Math.max(b.saved,db.prefs.main?.backup||0);for(const l of LISTS)for(const id in b[l])db[l][id]=l==='prefs'?{...db[l][id],...b[l][id]}:b[l][id];for(const d in b.days)db.days[d]={...db.days[d],...b.days[d]};LAST=GROUPS=null;writeAll()}
+function restore(b){samePlaces(b);
+  // Your details keep the weight on this phone if it was weighed after the backup's last one.
+  const newest=o=>Object.keys(o).sort().at(-1)||'';if(b.me.main&&db.me.main&&newest(db.weights)>newest(b.weights))Object.assign(b.me.main,{w:db.me.main.w,u:db.me.main.u});
+  if(cur())delete b.workouts[cur().id];for(const id in b.workouts)if(db.workouts[id]?.end>=b.workouts[id].end)b.workouts[id]={...b.workouts[id],...db.workouts[id]};for(const id in b.collections){const c=b.collections[id],was=db.collections[id];c.kit||=was?.kit||null;if(was?.gaps)c.gaps={...was.gaps,...c.gaps};if(was?.keep)c.keep||=was.keep}if(b.saved)(b.prefs.main??={}).backup=Math.max(b.saved,db.prefs.main?.backup||0);for(const l of LISTS)for(const id in b[l])db[l][id]=l==='prefs'?{...db[l][id],...b[l][id]}:b[l][id];for(const d in b.days)db.days[d]={...db.days[d],...b.days[d]};LAST=GROUPS=null;writeAll()}
 // Remembers everything as it is now. Calling the result puts it back.
 function snapshot(){const before=structuredClone(db);return()=>{for(const d in db.days)if(!before.days[d])write('day.'+d,null);db=before;LAST=GROUPS=null;writeAll()}}
 function writeAll(){let bad=false;for(const l of LISTS){write(l,db[l]);bad||=saveFailed}for(const d in db.days){write('day.'+d,db.days[d]);bad||=saveFailed}saveFailed=bad}
@@ -625,7 +629,7 @@ function sheet(){
   const f=document.activeElement?.id,y=d.scrollTop,end=(go,id,a=id,extra='')=>`<div class="end">${extra}<button class="fill" data-a="close" id="x">Cancel</button><button class="go" data-a="${a}" id="${id}">${go}</button></div>`;let h='';
   if(s.t==='rename')h=`<h2>Rename ${esc(here().name)}</h2><label class="small" for="rname">Name</label><input class="txt" id="rname" maxlength="24" autocomplete="off" value="${esc(s.name)}">${end('Save','saverename')}`;
   if(s.t==='ex')h=`<h2>Edit exercise</h2><label class="small" for="ename">Name</label><input class="txt" id="ename" maxlength="60" autocomplete="off" value="${esc(s.name)}">${s.own?`<h3>Body part</h3><div class="opt">${PARTS.map(p=>`<button data-a="setpart" data-p="${p}" id="sp-${p.replace(' ','-')}" aria-pressed="${s.part===p}">${p}</button>`).join('')}</div><h3>Weights it uses</h3><div class="opt">${Object.entries(WK).map(([k,n])=>`<button data-a="uses" data-k="${k}" id="us-${k}" aria-pressed="${s.kit===k}">${n}</button>`).join('')}</div>`:''}<h3>Picture</h3><div class="pics">${Object.keys(P).map(k=>`<button data-a="setpic" data-k="${k}" id="pc-${k}" aria-label="${k.replaceAll('-',' ')}" aria-pressed="${s.pic===k}">${pic(k)}</button>`).join('')}</div>${end('Save','saveex')}`;
-  if(s.t==='restore')h=`<h2>Restore this backup?</h2><p>It has ${plural(count(s.b),'set')} over ${plural(Object.keys(s.b.days).length,'day')} and ${plural(Object.keys(s.b.collections).length,'place')}. They will be added to what is already on this phone. Where both have the same set or place, the backup’s version is used.</p>${end('Restore','restore')}`;
+  if(s.t==='restore')h=`<h2>Restore this backup?</h2><p>It has ${plural(count(s.b),'set')} over ${plural(Object.keys(s.b.days).length,'day')} and ${plural(Object.keys(s.b.collections).length,'place')}${Object.keys(s.b.weights).length?`, and ${plural(Object.keys(s.b.weights).length,'body weight')}`:''}. They will be added to what is already on this phone. Where both have the same set, place${Object.keys(s.b.weights).length?', body weight':''} or details, the backup’s version is used.</p>${end('Restore','restore')}`;
   if(s.t==='add'){const[c]=Object.values(s.b.collections),had=places().some(p=>p.name.toLowerCase()===c.name.toLowerCase());h=`<h2>${had?'Update':'Add'} this place?</h2><p><b>${esc(c.name)}</b>, with ${plural(c.items.length,'exercise')}.</p><p class="soft" style="margin-top:8px">${had?'You already have this place, so any exercises it is missing will be added to it.':'It will be added next to your other places.'} Your saved sets stay as they are.</p>${end(had?'Update':'Add','addplace')}`}
   if(s.t==='set')h=`<h2>${esc(ex(s.set.ex)?.name||s.set.n)}</h2><p class="soft">${esc(dayName(s.d))}, ${esc(new Date(s.set.t).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}))}</p>${steppers(s.v)}${end('Save','saveset','saveset','<button class="fill" data-a="delset" id="delset">Delete</button>')}`;
   if(s.t==='other')h=`<h2>${esc(ex(s.id).name)}</h2>${owned(s.id)?`<p class="small soft" style="margin-bottom:6px">Weights you have here</p><div class="opt">${owned(s.id).map(w=>`<button data-a="setw" data-n="${w}" id="sw${w}" aria-pressed="${s.v.w===w}">${w?w+' '+unit():'No weight'}</button>`).join('')}</div>`:''}${steppers(s.v)}${canGap(s.id,here())?`<button class="fill wide" style="margin-top:8px" data-a="gaps" data-id="${esc(s.id)}" data-p="${esc(here().id)}" id="gapsheet">Change the gaps between weights</button>`:''}${end('Log set','logother')}`;
@@ -651,7 +655,7 @@ const view=()=>{
   if(D&&(r==='new/items'||c&&r==='place/items'))return chooser();
   if(r){history.replaceState(history.state,'','#');if(depth())queueMicrotask(()=>leave())}return home()};
 function render(){
-  if(leaving)return;autoEnd();
+  if(leaving)return;autoEnd();chosenRest=restPref();
   keepDraft();dirty=false;shownDay=dayId();const strip=document.querySelector('.parts')?.scrollLeft,f=document.activeElement?.id;
   $('app').innerHTML=view();const h=route(),tabs=['','history','progress','settings'].includes(h)&&!!(h||here()||days().length);
   document.body.className=h||!here()?(tabs?'':/^(next|swap|add)/.test(h)?'page bare':'page'):'log';document.querySelector('.tabs').hidden=!tabs;
@@ -689,7 +693,7 @@ function readLink(){
     const b=readBackup(new TextDecoder().decode(Uint8Array.from(atob(r.slice(4).replaceAll('-','+').replaceAll('_','/')),c=>c.charCodeAt(0)))),[id]=Object.keys(b.collections);if(!id)throw Error('empty');
     // Only the place and exercises this phone doesn't know. A link never brings sets or settings.
     const c=b.collections[id],own=Object.fromEntries(Object.entries(b.exercises).filter(([i])=>!libOf(i)&&!all('exercises')[i]&&c.items.includes(i)));
-    c.items=uniq(c.items).filter(i=>libOf(i)||own[i]||all('exercises')[i]);if(c.gaps)c.gaps=Object.fromEntries(Object.entries(c.gaps).filter(([i])=>c.items.includes(i)));b.exercises=own;b.collections={[id]:c};b.days={};b.workouts={};b.favourites={};b.me={};b.prefs={};b.saved=0;S.sheet={t:'add',b}
+    c.items=uniq(c.items).filter(i=>libOf(i)||own[i]||all('exercises')[i]);if(c.gaps)c.gaps=Object.fromEntries(Object.entries(c.gaps).filter(([i])=>c.items.includes(i)));b.exercises=own;b.collections={[id]:c};b.days={};b.workouts={};b.favourites={};b.me={};b.weights={};b.prefs={};b.saved=0;S.sheet={t:'add',b}
   }catch{S.sheet=null;toast('That link doesn’t hold a place for this app')}
   show();sheet();return true}
 
@@ -714,18 +718,22 @@ const A={
 
  go(b){go(b.v)},
  back(){leave(1)},
- nav(b){S.pick=S.mus=S.seeAs=null;S.more=S.moreCh=S.moreEx=0;if(route()===b.v)show();else if(!b.v)leave();else if(route())swap(b.v);else go(b.v)},
+ nav(b){S.pick=S.mus=S.seeAs=S.wadd=S.wday=null;S.week=S.wlist=0;S.more=S.moreCh=S.moreEx=0;if(route()===b.v)show();else if(!b.v)leave();else if(route())swap(b.v);else go(b.v)},
  undo(){const u=undo;undo=null;$('toast').hidden=true;u?.();render()},
  more(){S.more=(S.more||30)+30;render()},
  week(b){S.week=Math.max(0,(S.week||0)+Number(b.n));S.wday=null;render()},
  wday(b){S.wday=b.d;render()},
  addw(){const z=weighIns().at(-1),m=all('me').main;S.wadd={v:String(z?.w??(m?conv(m.w,m.u):''))};render();$('bwin').focus();$('bwin').select()},
- savew(){const t=$('bwin').value,n=Math.round(parseFloat(t.replace(',','.'))*10)/10,lb=unit()==='lb';if(!(n>=(lb?45:20)&&n<=(lb?880:400))){S.wadd={v:t,bad:1};render();return $('bwin').focus()}
+ savew(){const t=$('bwin').value,n=Math.round(parseFloat(t.replace(',','.'))*10)/10;if(!okWeight(n,unit())){S.wadd={v:t,bad:1};render();return $('bwin').focus()}
   const d=dayId(),m=all('me').main;keepCalories();put('weights',d,{w:n,u:unit()});if(m){put('me','main',{...m,w:n,u:unit()});keepCalories();S.me=null}S.wadd=null;render();toast('Weight saved')},
- dropw(b){const old=all('weights')[b.d];put('weights',b.d,null);render();toast('Entry deleted',()=>put('weights',b.d,old))},
+ // Deleting the newest one puts the one before it back in Your details, if that is where the weight there came from.
+ dropw(b){
+  const old=all('weights')[b.d],m=all('me').main,last=Object.keys(all('weights')).sort().at(-1)===b.d;keepCalories();put('weights',b.d,null);
+  const now=Object.keys(all('weights')).sort().at(-1),swap=last&&now&&m&&m.w===old.w&&m.u===old.u;if(swap)put('me','main',{...m,...all('weights')[now]});
+  render();toast('Entry deleted',()=>{put('weights',b.d,old);if(swap)put('me','main',m)})},
  wlist(){S.wlist=!S.wlist;render()},
  wspan(b){S.wspan=+b.n;render()},
- restlen(b){setPref({rest:+b.n});render()},
+ restlen(b){setPref({rest:+b.n});chosenRest=restPref();render()},
  restadd(b){const r=resting();if(!r)return;S.rest={t:r.s.t,add:r.all-restPref()+Number(b.n)};drawRest()},
  restskip(){const r=resting();if(!r)return;S.rest={t:r.s.t,add:0,skip:true};drawRest()},
  unit(b){if(unit()===b.u)return;setPref({unit:b.u});S.pick=null;render()},
@@ -834,7 +842,7 @@ const A={
 let guard=null;const extraTap=e=>guard&&e.timeStamp-guard.t<600&&Math.hypot(e.clientX-guard.x,e.clientY-guard.y)<40;
 addEventListener('click',e=>{if(e.detail&&extraTap(e)){guard.t=e.timeStamp;return}const b=e.target.closest('[data-a]');guard=null;if(b){if(b.matches('#done,.once')||b.matches('.fav')&&S.part==='fav'||b.matches('.o')&&going()&&(b.dataset.a==='log'||weights(b.dataset.id,base(b.dataset.id)).o.length===1))guard={t:e.timeStamp,x:e.clientX,y:e.clientY};A[b.dataset.a](b.dataset);keepDraft()}});
 addEventListener('submit',e=>{e.preventDefault();addKit(e.target.dataset.k);render()});
-addEventListener('keydown',e=>{if(e.key!=='Enter')return;const b={'gx-gap':'savegaps','gx-min':'savegaps',cname:'named',rname:'saverename',ename:'saveex'}[e.target.id];if(b)A[b]();else if(e.target.id==='find')e.target.blur()});
+addEventListener('keydown',e=>{if(e.key!=='Enter')return;const b={'gx-gap':'savegaps','gx-min':'savegaps',cname:'named',rname:'saverename',ename:'saveex',bwin:'savew'}[e.target.id];if(b)A[b]();else if(e.target.id==='find')e.target.blur()});
 addEventListener('input',e=>{const t=e.target,d=t.dataset;if(t.id.startsWith('kit-')){D.typed[t.id.slice(4)]=t.value;return keepDraft()}
   if(d.k){const n=parse(d.k,t.value);if(n!=null)vals()[d.k]=n}
   else if(t.id.startsWith('gx-')){const s=S.sheet,[,k,i]=t.id.split('-');if(k==='gap')setGap(s,t.value);else if(k==='min'){s.min=t.value;s.touched=1}else s.bands[i][k==='from'?'from':'gap']=t.value;
@@ -842,6 +850,7 @@ addEventListener('input',e=>{const t=e.target,d=t.dataset;if(t.id.startsWith('ki
   else if(t.id==='find'){D.q=t.value;D.ticked=D.warn=0;$('res').innerHTML=results()}
   else if(t.id.startsWith('me-'))S.me[t.id.slice(3)]=firstNumber(t.value)
   else if(t.id==='cname')S.newName=t.value
+  else if(t.id==='bwin'){S.wadd={v:t.value};document.querySelector('#bw .err')?.remove()}
   else if(t.id==='rname'||t.id==='ename')S.sheet.name=t.value;keepDraft()});
 addEventListener('focusin',e=>{if(e.target.dataset?.k)e.target.select?.()});
 addEventListener('change',e=>{const d=e.target.dataset;if(d.k&&S.sheet)e.target.value=vals()[d.k]});

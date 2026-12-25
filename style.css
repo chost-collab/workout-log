@@ -210,3 +210,4 @@ dialog::backdrop{background:#0009}
 .ssh{display:flex;align-items:center;justify-content:space-between;padding:8px 16px 0 26px}.ssh b{font:700 18px var(--head)}.ssh button{background:none;color:var(--soft);padding:0}.ssa,.ssz{position:relative}.ssa{border:0}.ssa::before,.ssz::before{content:"";position:absolute;left:10px;width:4px;background:var(--ink)}.ssa::before{top:10px;bottom:0;border-radius:2px 2px 0 0}.ssz::before{top:0;bottom:12px;border-radius:0 0 2px 2px}.ssa .row,.ssz .row{padding-left:26px}.straight #restleft{font-size:26px}
 .ask .nm{flex:none}
 .dr small+*,.dr span:has(small){color:var(--ink)}
+.box:has(.nt){height:auto;min-height:240px}

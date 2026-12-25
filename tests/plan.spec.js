@@ -196,7 +196,7 @@ test('a bench list from before medium slope gets it once if steep was ticked', a
 });
 
 test('a full body plan uses the bench it asks to keep in place', async ({ page }) => {
-  const c = bench('bench-flat', 'bench-low', 'bench-mid'); c.h.items = ['x-incline-dumbbell-press', 'x-dumbbell-floor-press', 'x-goblet-squat', 'x-dumbbell-row', 'x-arnold-press', 'x-biceps-curl', 'x-crunch']; await seed(page, { collections: c });
+  const c = bench('bench-flat', 'bench-low', 'bench-mid'); c.h.items = ['x-incline-dumbbell-press', 'x-dumbbell-floor-press', 'x-goblet-squat', 'x-dumbbell-row', 'x-arnold-press', 'x-biceps-curl', 'x-sit-up']; await seed(page, { collections: c });
   await tap(page, '#pl-h'); await page.tap('#kb-bench-low'); await page.tap('#fullbody'); await tap(page, '#makeplan');
   await expect(page.locator('#benchline')).toHaveText('Bench stays at low slope'); await expect(page.locator('#p-x-incline-dumbbell-press')).toBeVisible(); await expect(page.locator('#p-x-dumbbell-floor-press')).toHaveCount(0);
 });

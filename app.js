@@ -36,9 +36,10 @@ load();
 let S={pick:null,sheet:null,part:null};let undo=null,toastT,dirty=false,down=false,reg=null,version='';
 const unit=()=>all('prefs').main?.unit||'kg';
 const conv=(w,u)=>u===unit()||!u?w:Math.round((unit()==='lb'?w*2.20462:w/2.20462)*2)/2;
-const libOf=id=>LIBID[id];
+// Looks up a name that may come from a file or link, so "constructor" finds nothing.
+const own=(o,k)=>Object.hasOwn(o,k)?o[k]:undefined,libOf=id=>own(LIBID,id);
 // A built-in exercise with any changes made to it, or one of the user's own.
-const ex=id=>{const l=libOf(id),x=all('exercises')[id];return(l||x)&&{...l,...x,id}};
+const ex=id=>{const l=libOf(id),x=own(all('exercises'),id);return(l||x)&&{...l,...x,id}};
 const places=()=>Object.entries(all('collections')).map(([id,c])=>({id,...c})).sort((a,b)=>a.at-b.at);
 const here=()=>{const l=places(),id=all('prefs').main?.place;return l.find(c=>c.id===id)||l[0]};
 const setPref=o=>put('prefs','main',{...all('prefs').main,...o});
@@ -47,7 +48,7 @@ const listDay=d=>Object.entries(setsOf(d)).map(([id,s])=>({id,...s})).sort((a,b)
 const days=()=>Object.keys(db.days).sort().reverse();
 // The latest set of an exercise, preferring one logged at the current place. Rebuilt after each change.
 function last(id){
-  if(!LAST){LAST={};for(const d of days().reverse())for(const s of listDay(d)){const e=LAST[s.ex]??={at:{}};e.any=s;e.at[s.p]=s}}
+  if(!LAST){LAST=Object.create(null);for(const d of days().reverse())for(const s of listDay(d)){const e=LAST[s.ex]??={at:Object.create(null)};e.any=s;e.at[s.p]=s}}
   return LAST[id]?.at[here()?.id]||LAST[id]?.any}
 const fmt=s=>s.w?`${conv(s.w,s.u)} ${unit()} × ${s.r}`:plural(s.r,'rep');
 // Three rep choices and three weight choices, centred on the last set logged.
@@ -92,7 +93,10 @@ function leave(n=depth()){
   if(!depth())return swap(to);
   leaving=true;history.go(-n);setTimeout(()=>{if(leaving){leaving=false;swap('')}},1000)}
 function arrived(){leaving=false;S.moving=null;if(readLink())return;
-  if(!route().startsWith('new')&&!route().startsWith('place/')&&D){const d=D;D=null;if(d.id&&changed(d))toast('Changes not saved',()=>store(d),'Save them')}
+  if(!route().startsWith('new')&&!route().startsWith('place/')&&D){
+    const d=D;D=null;
+    if(d.id){if(changed(d))toast('Changes not saved',()=>{addTyped(d);store(d)},'Save them')}
+    else if(d.items.length||hasKit(d.kit)||hasTyped(d))toast(d.name+' isn’t saved yet',()=>{D=d;go(d.items.length||!d.kit?'new/items':'new/kit')},'Keep going')}
   show(scrolls[depth()]||0)}
 
 /* ---------- views ---------- */
@@ -128,7 +132,7 @@ function home(){
 
 // One day's sets. The main screen's Today page keeps to the current place.
 function day(d,place){
-  const l=listDay(d).filter(s=>!place||s.p===place.id),at=uniq(l.map(s=>all('collections')[s.p]?.name).filter(Boolean)).join(' and ');
+  const l=listDay(d).filter(s=>!place||s.p===place.id),at=uniq(l.map(s=>own(all('collections'),s.p)?.name).filter(Boolean)).join(' and ');
   return `<div class="head2">${backBar()}<div class="top"><h1>${dayTitle(d)}</h1><p class="soft">${l.length?plural(l.length,'set')+(at?' at '+esc(at):''):'No sets yet'}</p></div>${l.length?plates(l):''}</div>${notice()}
   <div class="pad">${l.length?`<p class="small soft" style="padding:14px 0 2px">Tap a set to change or delete it.</p>`+uniq(l.map(s=>s.ex)).map(e=>`<h3 class="exn">${esc(ex(e)?.name||l.find(s=>s.ex===e).n)}</h3>${chips(l.filter(s=>s.ex===e),d)}`).join(''):'<p style="padding-top:18px">Sets you log will show up here.</p>'}</div>`}
 const dayTitle=d=>d===dayId()?'Today':esc(dayName(d));
@@ -151,12 +155,15 @@ function history_(){
   const ds=days(),by=S.by==='ex';let h='';
   if(!ds.length)h='<p class="pad soft" style="padding-top:18px">Sets you log will show up here.</p>';
   else if(by)h=uniq(ds.flatMap(d=>listDay(d).reverse().map(s=>s.ex))).map(id=>{const l=setsByDay(id).flatMap(([,l])=>l);return `<button class="row" data-a="go" data-v="ex/${esc(id)}" id="r-${esc(id)}"><span class="th">${pic(picKey(ex(id)||{id}))}</span><span class="tx"><b>${esc(nameOf(id))}</b><small>Last ${esc(fmt(setsByDay(id)[0][1].at(-1)))}, best ${esc(fmt(best(l)))}</small></span><span aria-hidden="true">›</span></button>`}).join('');
-  else h=ds.slice(0,S.more||30).map(d=>{const l=listDay(d),at=uniq(l.map(s=>all('collections')[s.p]?.name).filter(Boolean)).join(' and ');
+  else h=ds.slice(0,S.more||30).map(d=>{const l=listDay(d),at=uniq(l.map(s=>own(all('collections'),s.p)?.name).filter(Boolean)).join(' and ');
     return `<button class="day" data-a="go" data-v="day/${d}" id="d-${d}" aria-label="${dayTitle(d)}, ${plural(l.length,'set')}. Open to change sets"><span class="dh"><b>${dayTitle(d)}</b><small>${at?esc(at)+', ':''}${plural(l.length,'set')} ›</small></span>${uniq(l.map(s=>s.ex)).map(e=>{const s=l.filter(x=>x.ex===e);return `<span class="dr"><span>${esc(ex(e)?.name||s[0].n)}</span><span>${esc(s.map(fmt).join(', '))}</span></span>`}).join('')}</button>`}).join('')+(ds.length>(S.more||30)?'<div class="pad" style="padding-top:14px"><button class="fill wide" data-a="more" id="more">Show older days</button></div>':'');
   return `<div class="head2"><div class="top"><h1>History</h1></div><div class="seg">${[['day','By day'],['ex','By exercise']].map(([k,n])=>`<button data-a="by" data-k="${k}" id="by-${k}" aria-pressed="${by===(k==='ex')}">${n}</button>`).join('')}</div></div>${notice()}${h}`}
 
 /* ---------- places: set up in two steps, and change later ---------- */
 let D=null;// the place being set up or changed; nothing is saved until its button is tapped
+// Android may reload an app left in the background, so a half-finished setup is kept until this window closes.
+function keepDraft(){try{if(D||S.newName)sessionStorage.setItem(PRE+'draft',JSON.stringify({D,name:S.newName}));else sessionStorage.removeItem(PRE+'draft')}catch{}}
+function findDraft(){try{const o=JSON.parse(sessionStorage.getItem(PRE+'draft'));if(o&&/^(new|place\/)/.test(route())){D=o.D;S.newName=o.name}}catch{}}
 const newKit=()=>({u:unit(),w:{},has:[]});
 const draft=c=>({id:c.id,name:c.name,items:[...c.items],at:c.at,offer:c.offer||[],seen:c.seen,q:'',made:{},typed:{},kit:c.kit?{u:c.kit.u,w:Object.fromEntries(Object.keys(WK).map(k=>[k,kitList(c.kit,k)])),has:[...c.kit.has]}:null});
 const kitText=kit=>{const l=Object.entries(WK).filter(([k])=>kit?.w[k]?.length).map(([k,n])=>n+' '+kitList(kit,k).map(x=>conv(...x)).join(', ')+' '+unit());return[...l,...Object.entries(GEAR).filter(([k])=>kit?.has.includes(k)).map(([k,n])=>n+(k==='bench'&&angles(kit).length?' ('+angles(kit).map(a=>ANGLES[a][0].toLowerCase()).join(', ')+')':''))].join(', ')};
@@ -186,12 +193,13 @@ function results(){
   (s.kit&&!q&&todo.length?`<button class="fill wide" data-a="tickall" data-ids="${esc(todo.map(x=>x.id).join())}" id="tickall">Add all ${main.length}</button>`:'')+tiles(main)+
   (rest.length&&!q?`<button class="fill wide" style="margin-top:22px" data-a="rest" id="restb">${s.rest?'Hide':'Show'} ${plural(rest.length,'exercise')} that ${rest.length===1?'needs':'need'} other equipment</button>`:'')+(s.rest&&!q?tiles(rest):'')+(hits.length>show.length?`<p class="soft small" style="margin-top:18px">${plural(hits.length-show.length,'exercise')} left out because your bench doesn’t have the right position ticked. You can change that under Equipment.</p>`:'')}
 const packed=d=>({name:d.name.trim(),items:d.items,kit:d.kit?{...d.kit,w:Object.fromEntries(Object.entries(d.kit.w).map(([k,l])=>[k,l.map(x=>x[1]===d.kit.u?x[0]:x)]))}:null,at:d.at||Date.now(),seen:d.seen,offer:d.offer});
-// Whether a draft differs from the saved place.
-function changed(d){const c=all('collections')[d.id];return!!c&&JSON.stringify(packed(d))!==JSON.stringify(packed(draft({id:d.id,...c})))}
+const hasKit=k=>!!k&&(k.has.length>0||Object.values(k.w).some(l=>l.length)),hasTyped=d=>Object.values(d.typed).some(t=>readWeights(t||'').length);
+// Whether a draft differs from the saved place. An equipment list that was opened and left empty doesn't count.
+function changed(d){const c=all('collections')[d.id];return!!c&&(hasTyped(d)||JSON.stringify(packed({...d,kit:c.kit||hasKit(d.kit)?d.kit:null}))!==JSON.stringify(packed(draft({id:d.id,...c}))))}
 function store(d){
   const id=d.id||uid(),old=all('collections')[id];
   for(const i of d.items)if(!all('exercises')[i]){const x=d.made[i]||libOf(i);if(x)put('exercises',i,{name:x.name,body:x.body||0,kit:x.kit||'',inc:2.5,...(d.made[i]?.part?{part:x.part}:{})})}
-  const c=packed(d);if(c.kit&&!old?.kit&&d.id&&!c.kit.has.length&&!Object.values(c.kit.w).some(l=>l.length))c.kit=null;
+  const c=packed(d);if(!old?.kit&&d.id&&!hasKit(c.kit))c.kit=null;
   // Exercises the new equipment makes possible are offered on the main screen.
   if(old&&c.kit)c.offer=uniq([...c.offer,...LIB.filter(x=>old.kit&&canDo(x,c.kit)&&!canDo(x,old.kit)).map(x=>x.id)]);
   put('collections',id,c);return id}
@@ -209,12 +217,12 @@ const backupText=()=>JSON.stringify({format:FORMAT,v:1,saved:new Date().toISOStr
 // Reads a backup file into clean data, or throws. Nothing from the file is trusted as is.
 function readBackup(text){
   const o=JSON.parse(text);if(!isObj(o)||o.format!==FORMAT||o.v!==1)throw Error('format');
-  const str=(v,n)=>String(v??'').slice(0,n),num=(v,m)=>Math.min(m,Math.max(0,Number(v)||0)),u=v=>v==='lb'?'lb':'kg',okId=k=>/^[\w-]{1,80}$/.test(k)&&k!=='__proto__',ents=x=>Object.entries(isObj(x)?x:{}).filter(([k,v])=>okId(k)&&isObj(v));
+  const str=(v,n)=>String(v??'').slice(0,n),num=(v,m)=>Math.min(m,Math.max(0,Number(v)||0)),u=v=>v==='lb'?'lb':'kg',okId=k=>/^[\w-]{1,80}$/.test(k)&&!(k in {}),ents=x=>Object.entries(isObj(x)?x:{}).filter(([k,v])=>okId(k)&&isObj(v));
   const out={exercises:{},collections:{},prefs:{},days:{}};
   for(const[k,x]of ents(o.exercises))if(str(x.name,60))out.exercises[k]={name:str(x.name,60),body:x.body?1:0,kit:Object.hasOwn(WK,x.kit||'')?x.kit:'',inc:num(x.inc,100)||2.5,...(Object.hasOwn(P,x.pic||'')?{pic:x.pic}:{}),...(PARTS.includes(x.part)?{part:x.part}:{})};
   for(const[k,c]of ents(o.collections))if(str(c.name,24))out.collections[k]={name:str(c.name,24),at:num(c.at,1e15),seen:num(c.seen,999)||1,offer:(Array.isArray(c.offer)?c.offer:[]).filter(i=>libOf(String(i))),items:(Array.isArray(c.items)?c.items:[]).filter(i=>typeof i==='string'&&okId(i)),kit:isObj(c.kit)?{u:u(c.kit.u),has:(Array.isArray(c.kit.has)?c.kit.has:[]).filter(g=>Object.hasOwn(GEAR,g)||Object.hasOwn(ANGLES,g)),w:Object.fromEntries(Object.keys(WK).map(w=>[w,(Array.isArray(c.kit.w?.[w])?c.kit.w[w]:[]).map(v=>Array.isArray(v)?[num(v[0],999),u(v[1])]:num(v,999)).filter(v=>Array.isArray(v)?v[0]>0:v>0)]))}:null};
   if(isObj(o.prefs?.main))out.prefs.main={unit:u(o.prefs.main.unit),place:str(o.prefs.main.place,80)};
-  for(const[d,l]of Object.entries(isObj(o.days)?o.days:{})){if(!/^\d{4}-\d\d-\d\d$/.test(d))continue;const sets={};for(const[k,s]of ents(l))if(okId(String(s.ex)))sets[k]={p:str(s.p,80),ex:String(s.ex),n:str(s.n,60),w:num(s.w,9999),r:Math.round(num(s.r,9999)),u:u(s.u),t:num(s.t,1e15)};if(Object.keys(sets).length)out.days[d]=sets}
+  for(const[d,l]of Object.entries(isObj(o.days)?o.days:{})){if(!/^\d{4}-\d\d-\d\d$/.test(d))continue;const sets={};for(const[k,s]of ents(l))if(okId(String(s.ex)))sets[k]={p:okId(str(s.p,80))?str(s.p,80):'',ex:String(s.ex),n:str(s.n,60),w:num(s.w,9999),r:Math.round(num(s.r,9999)),u:u(s.u),t:num(s.t,1e15)};if(Object.keys(sets).length)out.days[d]=sets}
   out.saved=Math.min(Date.now(),Date.parse(o.saved)||0);return out}
 const count=b=>Object.values(b.days).reduce((a,d)=>a+Object.keys(d).length,0);
 // Adds the backup to what is on the phone. Where both have the same item, the backup wins.
@@ -255,10 +263,10 @@ const view=()=>{
   if(c&&a==='place'&&D?.id!==c.id)D=draft(c);
   if(D&&(r==='new/kit'||c&&r==='place/kit')){D.kit||=newKit();return equipment()}
   if(D&&(r==='new/items'||c&&r==='place/items'))return chooser();
-  if(r)history.replaceState(history.state,'','#');return home()};
+  if(r){history.replaceState(history.state,'','#');if(depth())queueMicrotask(()=>leave())}return home()};
 function render(){
   if(leaving)return;
-  dirty=false;shownDay=dayId();const strips=['.places','.parts'].map(q=>[q,document.querySelector(q)?.scrollLeft]),f=document.activeElement?.id;
+  keepDraft();dirty=false;shownDay=dayId();const strips=['.places','.parts'].map(q=>[q,document.querySelector(q)?.scrollLeft]),f=document.activeElement?.id;
   $('app').innerHTML=view();const h=route(),tabs=['','history','settings'].includes(h)&&!!(h||here()||days().length);
   document.body.className=h||!here()?(tabs?'':'page'):'log';document.querySelector('.tabs').hidden=!tabs;
   for(const t of['home','history','settings'])$('t-'+t).toggleAttribute('aria-current',t===(h||'home'));
@@ -272,7 +280,7 @@ function soft(){dirty=true;if(idle())render()}
 function tick(){
   if(shownDay!==dayId())dirty=true;
   if(dirty&&idle()&&!leaving)return render();
-  const r=$('rest');if(r){const s=listDay(dayId()).at(-1),n=s?(Date.now()-s.t)/1000:1e9;r.textContent=n<3600?'Rest '+clock(Math.max(0,n)):''}}
+  const r=$('rest');if(r){const s=(listDay(dayId()).at(-1)||listDay(dayId(new Date(Date.now()-36e5))).at(-1)),n=s?(Date.now()-s.t)/1000:1e9;r.textContent=n<3600?'Rest '+clock(Math.max(0,n)):''}}
 function toast(m,u,label='Undo'){undo=u;$('toast').innerHTML=`<span>${esc(m)}</span>${u?`<button data-a="undo">${label}</button>`:'<span style="min-height:44px"></span>'}`;$('toast').hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>$('toast').hidden=true,6000)}
 const vals=()=>S.sheet.v;
 const parse=(k,t)=>{const n=parseFloat(t.replace(',','.'));return isFinite(n)&&n>=0?Math.min(9999,k==='w'?Math.round(n*100)/100:Math.round(n)):null};
@@ -281,7 +289,8 @@ function addSet(e,r,w){const x=ex(e),d=dayId(),id=uid();putSet(d,id,{p:here().id
 // Reads weights as people type them: "1, 4.5 10 and 15kg", "2x10kg" (a pair of tens), "4,5" (four and a half).
 const readWeights=t=>t.replace(/\d+\s*[x×]\s*(?=\d)/gi,'').replace(/(kg|lbs?)\s*[x×]\s*\d+/gi,'$1').split(/\s+/).map(w=>w.replace(/^(\d+),5(?=\D*$)/,'$1.5')).join(' ').split(/[^\d.]+/).map(Number).filter(v=>v>0&&v<=999);
 // Adds what was typed for one kind of weight. False when none of it could be read.
-function addKit(k){const l=D.kit.w[k]||[],t=(D.typed[k]||'').trim(),found=readWeights(t);D.hint=t&&!found.length?k:'';if(D.hint)return false;for(const n of found)if(!l.some(x=>conv(...x)===n))l.push([n,unit()]);if(l.length)D.kit.w[k]=l.sort((a,b)=>conv(...a)-conv(...b));D.typed[k]='';if(D.open===k&&found.length)D.open='';return true}
+function addKit(k,d=D){const l=d.kit.w[k]||[],t=(d.typed[k]||'').trim(),found=readWeights(t);d.hint=t&&!found.length?k:'';if(d.hint)return false;for(const n of found)if(!l.some(x=>conv(...x)===n))l.push([n,unit()]);if(l.length)d.kit.w[k]=l.sort((a,b)=>conv(...a)-conv(...b));d.typed[k]='';if(d.open===k&&found.length)d.open='';return true}
+const addTyped=d=>{for(const k in WK)if(d.kit)addKit(k,d)};
 
 /* ---------- a link that adds a place ----------
    #add= followed by a backup file as base64url. Phones never send what follows # to the server. */
@@ -352,7 +361,7 @@ const A={
     else{D.warn=1;render();return $('make').scrollIntoView({block:'center'})}
   }
   if(!D.items.length)return $('find').focus();
-  const fresh=!D.id;if(fresh)D.seen=NEWEST;const id=store(D);D=null;if(!fresh)return leave(1);S.part=null;S.newName='';setPref({place:id});leave()},
+  const fresh=!D.id;if(fresh)D.seen=NEWEST;const id=store(D);D=null;if(!fresh)return leave(1);S.part=null;S.newName='';keepDraft();setPref({place:id});leave()},
  editpart(b){D=draft(here());go(b.v)},
  rename(){S.sheet={t:'rename',name:here().name};sheet();$('rname').focus()},
  saverename(){const n=S.sheet.name.trim();if(!n)return $('rname').focus();const{id,...c}=here();put('collections',id,{...c,name:n});A.close()},
@@ -365,14 +374,14 @@ const A={
  saveex(){const s=S.sheet;if(!s.name.trim())return $('ename').focus();put('exercises',s.id,{name:s.name.trim(),body:s.body,kit:s.kit,inc:s.inc,...(s.pic===slug(s.id)?{}:{pic:s.pic}),...(s.own&&s.part?{part:s.part}:{})});A.close()},
  close(){S.sheet=null;sheet();render()}
 };
-addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b)A[b.dataset.a](b.dataset)});
+addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b){A[b.dataset.a](b.dataset);keepDraft()}});
 addEventListener('submit',e=>{e.preventDefault();addKit(e.target.dataset.k);render()});
 addEventListener('keydown',e=>{if(e.key!=='Enter')return;const b={cname:'named',rname:'saverename',ename:'saveex'}[e.target.id];if(b)A[b]();else if(e.target.id==='find')e.target.blur()});
-addEventListener('input',e=>{const t=e.target,d=t.dataset;if(t.id.startsWith('kit-'))return void(D.typed[t.id.slice(4)]=t.value);
+addEventListener('input',e=>{const t=e.target,d=t.dataset;if(t.id.startsWith('kit-')){D.typed[t.id.slice(4)]=t.value;return keepDraft()}
   if(d.k){const n=parse(d.k,t.value);if(n!=null)vals()[d.k]=n}
   else if(t.id==='find'){D.q=t.value;D.ticked=D.warn=0;$('res').innerHTML=results()}
   else if(t.id==='cname')S.newName=t.value
-  else if(t.id==='rname'||t.id==='ename')S.sheet.name=t.value});
+  else if(t.id==='rname'||t.id==='ename')S.sheet.name=t.value;keepDraft()});
 addEventListener('focusin',e=>{if(e.target.dataset?.k)e.target.select?.()});
 addEventListener('change',e=>{const d=e.target.dataset;if(d.k&&S.sheet)e.target.value=vals()[d.k]});
 addEventListener('pointerdown',()=>down=true,true);for(const n of['pointerup','pointercancel'])addEventListener(n,()=>setTimeout(()=>down=false,60),true);
@@ -397,6 +406,6 @@ async function install(){
     await navigator.serviceWorker.ready;const ch=new MessageChannel();ch.port1.onmessage=e=>{version=e.data;if(location.hash==='#settings')soft()};reg.active.postMessage('version',[ch.port2]);
   }catch{}
 }
-if(!readLink())render();install();
+findDraft();if(!readLink())render();install();
 // Ask Chrome not to clear our data when the phone runs low on space.
 navigator.storage?.persist?.().catch(()=>{});

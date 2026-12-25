@@ -1,5 +1,4 @@
 // QA checks of the redesigned flow: back button, interrupted setup, hostile links, midnight and days with two places.
-// Tests marked `test.fail` describe a known bug. Once it is fixed, change `test.fail` to `test` in the same commit.
 const { test, expect } = require('@playwright/test');
 
 test.use({ viewport: { width: 412, height: 891 }, isMobile: true, hasTouch: true });
@@ -13,9 +12,9 @@ const home = (page, k = kit(), items = ['x-biceps-curl']) => seed(page, { h: { n
 const log = async page => { await page.tap('#b-x-biceps-curl'); await page.tap('#op1'); await page.tap('#op1'); await page.clock.runFor(7000); };
 const openLink = async (page, b) => { await page.goto('about:blank'); await page.goto('./#add=' + Buffer.from(JSON.stringify({ format: 'workout-log-backup', v: 1, ...b })).toString('base64url')); };
 
-/* ---------- known bugs ---------- */
+/* ---------- bugs that were fixed ---------- */
 
-test.fail('going back from a new gym’s exercise list does not lose what was ticked', async ({ page }) => {
+test('going back from a new gym’s exercise list does not lose what was ticked', async ({ page }) => {
   await page.tap('#fg'); await page.tap('#a-x-leg-press'); await page.tap('#a-x-lat-pulldown');
   await page.goBack(); await expect(page.locator('#fg')).toBeVisible();
   // Either offer to keep them, or still have them on the way back in.
@@ -23,13 +22,13 @@ test.fail('going back from a new gym’s exercise list does not lose what was ti
   await page.tap('#fg'); await expect(page.locator('#saveplace')).toHaveText('Show these 2', { timeout: 1000 });
 });
 
-test.fail('looking at a gym’s empty equipment page is not an unsaved change', async ({ page }) => {
+test('looking at a gym’s empty equipment page is not an unsaved change', async ({ page }) => {
   await home(page, null, ['x-leg-press']);
   await page.tap('#editplace'); await page.tap('#e-kit'); await page.tap('#back');
   await expect(page.locator('#rename')).toBeVisible(); await expect(page.locator('#toast')).toBeHidden({ timeout: 500 });
 });
 
-test.fail('after a reload during setup, Back does not reopen the setup', async ({ page }) => {
+test('after a reload during setup, Back does not reopen the setup', async ({ page }) => {
   await home(page);
   await page.tap('#newplace'); await page.fill('#cname', 'Park'); await page.tap('#named'); await expect(page.locator('#kitnext')).toBeVisible();
   await page.reload();
@@ -40,7 +39,7 @@ test.fail('after a reload during setup, Back does not reopen the setup', async (
 for (const [what, b] of [
   ['an exercise', { collections: { t: { name: 'Test', items: ['constructor', 'x-leg-press'], kit: kit('bench', 'bench-flat') } } }],
   ['a place', { collections: { constructor: { name: 'Test', items: ['x-leg-press'] } } }],
-]) test.fail(`a link that names ${what} “constructor” cannot break the app`, async ({ page }) => {
+]) test(`a link that names ${what} “constructor” cannot break the app`, async ({ page }) => {
   await home(page); await openLink(page, b);
   if (await page.locator('#addplace').isVisible()) await page.tap('#addplace');
   await page.reload(); await expect(page.locator('.places')).toBeVisible({ timeout: 1000 });
@@ -80,4 +79,33 @@ test('quick repeated taps on Save make one place, and on Back stop at the main s
   await expect(page.locator('.places button')).toHaveText(['Gym', '+']);
   await page.tap('#editplace'); await page.tap('#e-items'); await mash('#back');
   await expect(page.locator('.grid')).toBeVisible();
+});
+
+test('a half-finished setup survives a reload, and can be picked up after leaving', async ({ page }) => {
+  await page.tap('#fg'); await page.tap('#a-x-leg-press'); await page.reload();
+  await expect(page.locator('#saveplace')).toHaveText('Show this 1');
+  await page.tap('#back'); await expect(page.locator('#fg')).toBeVisible(); await page.tap('#toast button');
+  await page.tap('#a-x-leg-curl'); await page.tap('#saveplace');
+  await expect(page.locator('.box')).toHaveCount(2);
+  expect(await page.evaluate(() => [history.state?.d || 0, sessionStorage.length])).toEqual([0, 0]);
+});
+
+test('a weight typed but not added is offered when leaving', async ({ page }) => {
+  await home(page); await page.tap('#editplace'); await page.tap('#e-kit'); await page.tap('#ko-dumbbell'); await page.fill('#kit-dumbbell', '20');
+  await page.tap('#back'); await page.tap('#toast button');
+  await expect(page.locator('#e-kit')).toContainText('1, 4.5, 10, 15, 20 kg');
+});
+
+test('the rest time carries on past midnight', async ({ page }) => {
+  await page.clock.install({ time: new Date(2026, 5, 1, 23, 59) }); await home(page); await log(page);
+  await page.clock.runFor(2 * 60000);
+  await expect(page.locator('#rest')).toHaveText(/^Rest 2:/);
+});
+
+test('a backup with odd names in its sets loads safely', async ({ page }) => {
+  await home(page); await page.tap('#t-settings');
+  const day = { a: { ex: 'constructor', p: 'constructor', w: 5, r: 5, t: 1 }, b: { ex: 'x-leg-press', p: 'constructor', w: 5, r: 5, t: 2 } };
+  await page.setInputFiles('#file', { name: 'b.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ format: 'workout-log-backup', v: 1, days: { '2026-01-02': day } })) });
+  await page.tap('#restore'); await page.tap('#t-history'); await expect(page.locator('.dh small')).toHaveText('1 set ›');
+  await page.tap('#by-ex'); await expect(page.locator('.row')).toHaveCount(1);
 });

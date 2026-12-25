@@ -252,6 +252,7 @@ function home(){
   return `<header class="head"><nav><div class="tx"><h1>${esc(c.name)}</h1><span class="soft small" id="mins"></span></div><button class="fill" data-a="${mine.length?'go':'cancel'}" data-v="workout" id="finish">${mine.length?'Finish':'Cancel'}</button></nav>
   <div class="parts" role="group" aria-label="Show">${[...(pl?['plan']:[]),'fav',null,...(parts.length>1?parts:[])].map(p=>`<button data-a="part" data-p="${p||''}" id="pt-${p?p.replace(' ','-'):'all'}" aria-pressed="${S.part===p}">${p==='plan'?'Plan':p==='fav'?'Favourites':p||'All'}</button>`).join('')}</div></header>${notice()}
   ${n?`<section class="offer" id="offer"><p>${plural(n,'more exercise')} you can do with your equipment</p><div><button class="go" data-a="addoffer" id="addoffer">Add ${n===1?'it':'all '+n}</button><button class="fill" data-a="nooffer" id="nooffer">Not now</button></div></section>`:''}
+  ${pv&&pl.list.length&&pl.left.length<2?`<section class="offer" id="more"><p>${pl.left.length?'This is your last exercise':'You’ve finished your plan'}</p><div><button class="${pl.left.length?'more':'go'}" data-a="go" data-v="add" id="addmore">Add another exercise</button></div></section>`:''}
   ${pv&&!shown.length?`<p class="pad" style="padding-top:20px">The exercises in this plan aren’t at ${esc(c.name)} any more. Tap All to see what is.</p>`:''}
   ${xs.length||pv?'':'<p class="pad" style="padding-top:20px">No exercises here yet. Tap Change exercises to choose some.</p>'}
   ${xs.length&&!pv&&!shown.length?`<section class="nofav" id="nofav">${star(false)}<h2>${Object.keys(all('favourites')).length?'No favourites at '+esc(c.name):'No favourites yet'}</h2><p class="soft">Tap the star on any exercise to keep it here.</p><button class="fill" data-a="part" data-p="" id="showall">Show all exercises</button></section>`:''}
@@ -300,6 +301,14 @@ function nextPage(g){
   return `${backBar()}${notice()}<div class="pad ex"><h1>${l?'What’s next?':'Where do you want to start?'}</h1><p class="soft">${was?esc(nameOf(was.ex))+' done.':'If it’s busy, pick another. Nothing drops out of your plan.'} <span id="rest"></span></p><div class="recs">${row(c.first,'Next in your plan',1)}</div>
   ${c.more.length?`<h2>Or do one of these first</h2><div class="recs">${c.more.map(q=>row(q.id,q.best?'Best alternative':'')).join('')}</div>`:''}</div>`}
 // Picking something else for one exercise in the plan.
+// Adding to the end of the plan going on. Offered on its last exercise and after it, however many have been added.
+function addPage(g,c){
+  const e=extrasOf(g,c),row=(x,rec)=>{const n=planItem(x.id,3),mv=moveTo(x.id,g.bench,c);return `<button class="row once add${rec?' rec':''}" data-a="addto" data-id="${esc(x.id)}" id="ad-${esc(x.id)}"><span class="th">${pic(picKey(ex(x.id)))}</span><span class="tx">${rec?'<span class="tag">Recommended</span>':''}<b>${esc(nameOf(x.id))}</b><span>${plansets(n)}${n.w?', '+weightText(n.w,n.u):''}</span><small>${mv?`Bench to ${benchName(mv)}. `:''}About ${extraMins(g.list,x.id,n.sets)} min more</small></span></button>`};
+  const near=listOf(g.areas.map(a=>a.toLowerCase())),all=g.areas.length>3;
+  return `${backBar()}${notice()}<div class="pad ex"><h1>Add another exercise</h1><p class="soft">It goes on the end of your workout.${g.bench?` The bench stays at ${benchName(g.bench)}.`:''}</p>${e.rec.length?`<div class="recs">${e.rec.map(x=>row(x,1)).join('')}</div>`:`<p style="margin-top:14px" id="norec">${e.same.length+e.other.length+e.move.length?`Nothing else here to recommend for ${near}${g.bench?' without moving the bench':''}.`:`Every exercise at ${esc(c.name)} is already in this workout.`}</p>`}</div>
+  ${[[all?'More for this workout':`More for ${near}`,e.same],['Other exercises',e.other],['Means moving the bench',e.move]].filter(([,l])=>l.length).map(([n,l])=>`<h2 class="pad gh">${n}</h2>${l.map(x=>row(x)).join('')}`).join('')}`}
+const extrasOf=(g,c)=>{const have=haveAt(c),mine=doneNow(),part=id=>have.find(e=>e.id===id)?.part,sets={};for(const q of g.list)sets[part(q.ex)]=(sets[part(q.ex)]||0)+q.sets;
+  return extrasFor(g.areas,have,uniq([...g.list.map(q=>q.ex),...mine.map(s=>s.ex)]),sets,favIds(),have.map(e=>e.id).filter(last),g.bench)};
 function swapPage(id,p,c){
   const w=swapsFor(id,haveAt(c),p.list.map(q=>q.ex),favIds(),p.bench),d=doneOf(doneNow(),id);
   const row=(e,rec)=>`<button class="row once${rec?' rec':''}" data-a="swapto" data-from="${esc(id)}" data-id="${esc(e.id)}" id="to-${esc(e.id)}"><span class="th">${pic(picKey(ex(e.id)))}</span><span class="tx">${rec?'<span class="tag">Recommended</span>':''}<b>${esc(nameOf(e.id))}</b><small>${moveTo(e.id,p.bench,c)?`Bench to ${benchName(moveTo(e.id,p.bench,c))}. `:''}${worksOf(e.id)}</small></span></button>`;
@@ -574,6 +583,7 @@ const view=()=>{
   if(c&&r==='place')return place(c);
   if(c&&!cur()&&S.plan?.p===c.id){if(r==='plan')return planAsk(c);if(r==='plan/list'&&S.plan.list)return planList(c)}
   if(r==='next'&&going()?.left.length)return nextPage(going());
+  if(c&&r==='add'&&going()?.list.length&&going().left.length<2)return addPage(going(),c);
   if(c&&a==='swap'&&planOpen()?.list.some(q=>q.ex===b))return swapPage(b,planOpen(),c);
   if(c&&a==='place'&&D?.id!==c.id)D=draft(c);
   if(D&&(r==='new/kit'||c&&r==='place/kit')){D.kit||=newKit();return equipment()}
@@ -583,7 +593,7 @@ function render(){
   if(leaving)return;autoEnd();
   keepDraft();dirty=false;shownDay=dayId();const strip=document.querySelector('.parts')?.scrollLeft,f=document.activeElement?.id;
   $('app').innerHTML=view();const h=route(),tabs=['','history','progress','settings'].includes(h)&&!!(h||here()||days().length);
-  document.body.className=h||!here()?(tabs?'':/^(next|swap)/.test(h)?'page bare':'page'):'log';document.querySelector('.tabs').hidden=!tabs;
+  document.body.className=h||!here()?(tabs?'':/^(next|swap|add)/.test(h)?'page bare':'page'):'log';document.querySelector('.tabs').hidden=!tabs;
   for(const t of['home','history','progress','settings'])$('t-'+t).toggleAttribute('aria-current',t===(h||'home'));
   const parts=document.querySelector('.parts');if(parts&&strip!=null)parts.scrollLeft=strip;
   if(S.moving)animate();
@@ -671,6 +681,8 @@ const A={
  startplan(){const p=planOpen();if(cur()||leaving||!p?.list.length)return;begin(here(),{areas:p.areas,limit:p.limit,...(p.bench?{bench:p.bench}:{}),list:p.list,start:p.list,swaps:p.swaps,log:[]});S.plan=null;S.then=p.list.length>1?'next':'';leave()},
  choosenext(b){const w=cur(),g=going();if(leaving||!g)return;const left=id=>g.left.some(q=>q.ex===id),l=w.plan.list;
   setPlan(w.id,{...w.plan,list:[...l.filter(q=>!left(q.ex)),...l.filter(q=>q.ex===b.id&&left(b.id)),...l.filter(q=>q.ex!==b.id&&left(q.ex))]});S.part='plan';S.pick=null;scrolls[depth()-1]=0;leave(1)},
+ addto({id}){const w=cur(),g=going(),old=w?.plan;if(leaving||!g||old.list.some(q=>q.ex===id))return;const n=planItem(id,3),mv=moveTo(id,old.bench,here()),min=extraMins(g.list,id,n.sets);
+  setPlan(w.id,{...old,list:[...old.list,{...n,from:{w:n.w,u:n.u,aim:n.aim}}]});S.part='plan';S.pick=null;scrolls[depth()-1]=0;leave(1);toast('Added '+nameOf(id),()=>setPlan(w.id,old),'Undo',mv?'Move the bench to '+benchName(mv):`About ${min} min more`)},
  swapex(b){S.pick=null;go('swap/'+b.id)},
  swapto({from,id:to}){
   const w=cur(),old=planOpen();if(leaving||!old)return;const now=swapped(old,from,to);if(!now)return leave(1);

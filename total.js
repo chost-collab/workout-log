@@ -44,8 +44,8 @@ function comparedTo(kg, picked) {
   const ok = THINGS.filter(q => kg >= q[3] && kg / q[3] <= MOST).slice(-4), opts = ok.length ? ok : [THINGS.findLast(q => kg >= q[3]) || THINGS[0]];
   if (opts[0] !== THINGS[0]) opts.unshift(THINGS[0]);
   const it = opts.find(q => q[0] === picked) || opts.at(-1), n = kg / it[3], next = THINGS.find(q => q[3] > kg) || null, each = eachFor(n);
-  // Rounded down, so it never claims more than was lifted
-  const shown = n >= 10 ? Math.floor(n + 1e-9) : Math.floor(n * 10 + 1e-9) / 10;
+  // Whole things, to match the pictures, and rounded down so it never claims more than was lifted
+  const shown = Math.floor(n + 1e-9);
   const words = n < 0.1 ? 'A tiny bit of a ' + it[1] : n < 1 ? `${Math.floor(n * 100)}% of a ${it[1]}` : `${shown.toLocaleString()} ${shown === 1 ? it[1] : it[2]}`;
   return { it, n, each, words, opts, next: next && { it: next, left: next[3] - kg, share: kg / next[3] } };
 }

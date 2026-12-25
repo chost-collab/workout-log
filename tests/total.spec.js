@@ -45,6 +45,16 @@ test('each period adds up its own days, and changing it goes back to the heavies
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(412);
 });
 
+test('there are as many pictures as the heading says, and only less than one is part filled', async ({ page }) => {
+  const full = page.locator('.things > span'), part = page.locator('.things .hot'), words = page.locator('#liftwords');
+  await seed(page, [[0, C, 118, 20]]); await page.tap('#t-progress'); await page.tap('#see-lion'); // 12.4 lions
+  await expect(words).toHaveText('About 12 lions'); await expect(full).toHaveCount(12); await expect(part).toHaveCount(0);
+  await page.tap('#see-piano'); await expect(words).toHaveText('About 4 grand pianos'); await expect(full).toHaveCount(4);
+  await page.tap('#see-car'); await expect(words).toHaveText('About 2 small cars'); await expect(full).toHaveCount(2); await expect(part).toHaveCount(0);
+  await page.tap('#see-duck'); await expect(words).toHaveText('About 1,966 mallard ducks'); await expect(page.locator('.each')).toHaveText('Each picture is 50 mallard ducks'); await expect(full).toHaveCount(39); await expect(part).toHaveCount(0);
+  await seed(page, [[0, C, 1, 1]]); await expect(words).toHaveText('About 83% of a mallard duck'); await expect(full).toHaveCount(1); await expect(part).toHaveCount(1);
+});
+
 test('a week with nothing lifted says so, and lb shows lb', async ({ page }) => {
   await seed(page, [[20, C, 100, 10]], { prefs: { main: { unit: 'lb', place: 'g' } } }); await page.tap('#t-progress');
   await expect(page.locator('#nolift')).toHaveText('Nothing with a weight this week yet. Your next workout starts the count.');

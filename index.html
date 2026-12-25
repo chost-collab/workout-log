@@ -17,6 +17,8 @@
 <main id="app"></main>
 <div class="tabs"><button data-a="nav" data-v="" id="t-home">Log</button><button data-a="nav" data-v="history" id="t-history">History</button><button data-a="nav" data-v="settings" id="t-settings">Settings</button></div>
 <div id="toast" role="status" hidden></div>
+<!-- Outside #app, so a redraw while the file picker is open cannot remove it. -->
+<input type="file" id="file" accept=".json,application/json" hidden>
 <dialog id="dlg" aria-label="Edit"></dialog>
 <script src="exercises.js"></script>
 <script src="app.js"></script>

@@ -9,7 +9,8 @@ A web app for logging sets at the gym or at home. It installs from Chrome, works
 Plain HTML, CSS and JavaScript, with no build step.
 
 - `index.html`, `style.css`, `app.js`: the app
-- `exercises.js`: built-in exercises, the equipment they need, and their drawings
+- `exercises.js`: built-in exercises: body part, the equipment and bench positions they need, how-to steps and drawings
+- `#add=` links: open the app at `#add=` plus a backup file as base64url to offer a place to add. What follows `#` never reaches a server
 - `sw.js`: the offline copy and updates
 - `tools/stamp.js`: run `node tools/stamp.js` after any change, so phones notice the new release
 - `npm ci && npm test`: browser tests, also run by GitHub Actions on every push

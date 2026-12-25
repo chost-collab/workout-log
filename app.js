@@ -5,8 +5,15 @@ const p2=n=>String(n).padStart(2,'0'),dayId=(d=new Date())=>d.getFullYear()+'-'+
 const dayName=(id,o={weekday:'short',day:'numeric',month:'short'})=>{const[y,m,d]=id.split('-').map(Number);return new Date(y,m-1,d).toLocaleDateString(undefined,o)};
 const clock=s=>Math.floor(s/60)+':'+p2(Math.floor(s%60)),plural=(n,w)=>n+' '+w+(n===1?'':'s');
 
+const LIBID=Object.fromEntries(LIB.map(x=>[x.id,x]));
 const needOf=x=>x.kit||NEED[x.id]||(x.g===0?'machine':'');
-const canDo=(x,kit)=>needOf(x).split('+').every(p=>!p||p.split('|').some(k=>kit.w[k]?.length||kit.has.includes(k)));
+// Bench positions only narrow things down once some are picked. Until then a bench counts as doing them all.
+const angles=kit=>kit?.has.includes('bench')?Object.keys(ANGLES).filter(a=>kit.has.includes(a)):[];
+const hasIt=(kit,k)=>ANGLES[k]?kit.has.includes('bench')&&(!angles(kit).length||kit.has.includes(k)):!!kit.w[k]?.length||kit.has.includes(k);
+const canDo=(x,kit)=>needOf(x).split('+').every(p=>!p||p.split('|').some(k=>hasIt(kit,k)));
+const anyAngle=kit=>({...kit,has:kit.has.filter(h=>!ANGLES[h])});
+// False when the bench here can't be set to a position the exercise needs. Those boxes are hidden, not removed.
+const fits=(x,kit)=>!angles(kit).length||canDo(x,kit)||!canDo(x,anyAngle(kit));
 
 /* ---------- storage ----------
    Everything lives in this phone's localStorage. The web address is shared with another app,
@@ -26,13 +33,16 @@ function putSet(d,id,set){const o={...setsOf(d)};if(set)o[id]=set;else delete o[
 load();
 
 /* ---------- state ---------- */
-let S={pick:null,sheet:null};let undo=null,toastT,dirty=false,down=false,fresh=null,reg=null,version='';
+let S={pick:null,sheet:null,part:null};let undo=null,toastT,dirty=false,down=false,reg=null,version='';
 const unit=()=>all('prefs').main?.unit||'kg';
 const conv=(w,u)=>u===unit()||!u?w:Math.round((unit()==='lb'?w*2.20462:w/2.20462)*2)/2;
-const ex=id=>{const x=all('exercises')[id]||LIB.find(x=>x.id===id);return x&&{...x,id}};
+const libOf=id=>LIBID[id];
+// A built-in exercise with any changes made to it, or one of the user's own.
+const ex=id=>{const l=libOf(id),x=all('exercises')[id];return(l||x)&&{...l,...x,id}};
 const places=()=>Object.entries(all('collections')).map(([id,c])=>({id,...c})).sort((a,b)=>a.at-b.at);
 const here=()=>{const l=places(),id=all('prefs').main?.place;return l.find(c=>c.id===id)||l[0]};
 const setPref=o=>put('prefs','main',{...all('prefs').main,...o});
+const boxes=c=>c.items.map(ex).filter(x=>x&&fits(x,c.kit));
 const listDay=d=>Object.entries(setsOf(d)).map(([id,s])=>({id,...s})).sort((a,b)=>a.t-b.t);
 const days=()=>Object.keys(db.days).sort().reverse();
 // The latest set of an exercise, preferring one logged at the current place. Rebuilt after each change.
@@ -48,42 +58,143 @@ const three=(v,step,min)=>{const lo=Math.max(min,v-step);return(lo<v?[lo,v,v+ste
 const kitList=(kit,k)=>(kit.w[k]||[]).map(x=>Array.isArray(x)?x:[x,kit.u]);
 // The weights owned at this place for an exercise, or null when no list applies.
 function owned(id,at=here()){
-  const k=at?.kit,x=ex(id);if(!k||!x)return null;const l=LIB.find(y=>y.id===id),n=needOf({...l,...x,g:l?.g}),kinds=n.split(/[+|]/).filter(q=>WK[q]),free=x.body&&!kinds.length;
+  const k=at?.kit,x=ex(id);if(!k||!x)return null;const n=needOf(x),kinds=n.split(/[+|]/).filter(q=>WK[q]),free=x.body&&!kinds.length;
   const w=(free?['dumbbell']:kinds).flatMap(q=>kitList(k,q)).map(([v,u])=>conv(v,u));if(free)w.push(0);
   return w.length?[...new Set(w)].sort((a,b)=>a-b):null}
 const near=(l,v)=>l.reduce((a,b)=>Math.abs(b-v)<Math.abs(a-v)?b:a);
 function weights(id,{w:v,none}){const l=owned(id);if(!l)return{o:three(v,incOf(id),0),cur:v};const cur=none&&v?l[Math.min(1,l.length-1)]:near(l,v),i=Math.max(0,Math.min(l.indexOf(cur)-1,l.length-3));return{o:l.slice(i,i+3),cur}}
 const incOf=id=>ex(id)?.inc||2.5;
 
-const picKey=x=>Object.hasOwn(P,x?.pic||'')?x.pic:(P[x?.id?.slice(2)]?x.id.slice(2):'chest-press-machine');
-function pic(k){const[h,b,far,q]=P[k],[x,y]=pts(h),ln=(t,c)=>t?t.split(';').map(l=>`<polyline class="b ${c}" points="${l}"/>`).join(''):'';
+/* ---------- pictures ---------- */
+const slug=id=>id?.slice(2)||'';
+// A picture's name: the one chosen for the exercise, or its own. A stand-in from before it had its own is ignored.
+const picKey=x=>{const own=slug(x?.id);return Object.hasOwn(P,x?.pic||'')&&!(HOW[own]&&libOf(x.id)&&HOW[own].borrowed===x.pic)?x.pic:Object.hasOwn(P,own)?own:'chest-press-machine'};
+function draw([h,b,far,q]){const[x,y]=pts(h),ln=(t,c)=>t?t.split(';').map(l=>`<polyline class="b ${c}" points="${l}"/>`).join(''):'';
  return `<svg class="pic" viewBox="0 0 100 100" aria-hidden="true">${q?q.split(',').map(e=>EQ[e[0]](/[LT]/.test(e[0])?e.slice(1):pts(e.slice(1)))).join(''):''}${ln(far,'far')}${ln(b,'')}<circle cx="${x}" cy="${y}" r="7.5" fill="currentColor"/></svg>`}
+const pic=k=>draw(P[k]);
+// A drawing part of the way (0 to 1) from pose a to pose b.
+const between=(a,b,t)=>a.map((s,i)=>{const to=b[i].match(/-?[\d.]+/g)||[];let n=0;return s.replace(/-?[\d.]+/g,v=>+(+v+(to[n++]-v)*t).toFixed(2))});
+// The moving picture: hold the start, move, hold the finish, return more slowly.
+function phase(ms){const s=ms/1000%4,ease=t=>t*t*(3-2*t);return s<.5?0:s<1.7?ease((s-.5)/1.2):s<2.2?1:1-ease((s-2.2)/1.8)}
+let moveT;
+function animate(){clearInterval(moveT);const h=HOW[slug(S.moving)];if(!h)return;const t0=Date.now(),step=()=>{const m=$('mv');if(!m)return clearInterval(moveT);if(!document.hidden)m.innerHTML=draw(between(h.start,h.finish,phase(Date.now()-t0)))};step();moveT=setInterval(step,40)}
+
+/* ---------- pages ----------
+   The address after # names the page, so Android's back button closes it. Each step into the app is one deeper. */
+let leaving=false;const scrolls=[];
+const route=()=>location.hash.slice(1),depth=()=>history.state?.d||0;
+function show(y=0){render();scrollTo(0,y);if(S.focus&&$('op1')){S.focus=0;$('op1').scrollIntoView({block:'center'});$('op1').focus({preventScroll:true})}}
+function go(v){scrolls[depth()]=scrollY;S.moving=null;history.pushState({d:depth()+1},'','#'+v);show()}
+function swap(v){S.moving=null;history.replaceState(history.state,'','#'+v);show()}
+// Steps back n pages, or to the main screen when n is left out. Falls back to a plain change if this page was opened directly.
+function leave(n=depth()){
+  if(leaving)return;const to=route().startsWith('place/')&&n===1?'place':'';
+  if(!depth())return swap(to);
+  leaving=true;history.go(-n);setTimeout(()=>{if(leaving){leaving=false;swap('')}},1000)}
+function arrived(){leaving=false;S.moving=null;if(readLink())return;
+  if(!route().startsWith('new')&&!route().startsWith('place/')&&D){const d=D;D=null;if(d.id&&changed(d))toast('Changes not saved',()=>store(d),'Save them')}
+  show(scrolls[depth()]||0)}
 
 /* ---------- views ---------- */
 const notice=()=>saveFailed?'<p class="note">Your last change could not be saved. Your phone may be out of storage. Make a backup in Settings.</p>':'';
 const chips=(l,d)=>`<div class="chips">${l.map((s,i)=>`<button data-a="editset" data-d="${esc(d)}" data-id="${esc(s.id)}" aria-label="Edit set ${i+1}, ${esc(fmt(s))}">${esc(fmt(s))}</button>`).join('')}</div>`;
-const steppers=(v,scope)=>[['w','weight',unit()],['r','reps','reps']].map(([k,n,l])=>`<div class="step"><button data-a="step" data-k="${k}" data-n="-1" data-s="${esc(scope)}" id="m${k}-${esc(scope)}" aria-label="Less ${n}">−</button><label>
-  <input id="v${k}-${esc(scope)}" data-k="${k}" data-s="${esc(scope)}" inputmode="${k==='w'?'decimal':'numeric'}" autocomplete="off" value="${esc(v[k])}">${l}</label><button data-a="step" data-k="${k}" data-n="1" data-s="${esc(scope)}" id="p${k}-${esc(scope)}" aria-label="More ${n}">+</button></div>`).join('');
+const steppers=v=>[['w','weight',unit()],['r','reps','reps']].map(([k,n,l])=>`<div class="step"><button data-a="step" data-k="${k}" data-n="-1" id="m${k}" aria-label="Less ${n}">−</button><label>
+  <input id="v${k}" data-k="${k}" inputmode="${k==='w'?'decimal':'numeric'}" autocomplete="off" value="${esc(v[k])}">${l}</label><button data-a="step" data-k="${k}" data-n="1" id="p${k}" aria-label="More ${n}">+</button></div>`).join('');
+const backBar=(right='')=>`<header class="back"><button data-a="back" id="back"><span aria-hidden="true">‹ </span>Back</button>${right}</header>`;
+const nameOf=id=>ex(id)?.name||last(id)?.n||'Exercise';
+const partsOf=l=>PARTS.filter(p=>l.some(x=>x.part===p));
+const uniq=l=>[...new Set(l)];
+const plates=mine=>{const load=s=>(conv(s.w,s.u)||1)*(s.r||1),max={},order=uniq(mine.map(s=>s.ex));mine.forEach(s=>max[s.ex]=Math.max(max[s.ex]||0,load(s)));
+  return `<div class="bar" aria-hidden="true">${mine.map(s=>`<i class="${order.indexOf(s.ex)%2?'alt':''}" style="height:${Math.round(38+44*load(s)/max[s.ex])}px"></i>`).join('')}</div>`};
+
+// Built-in exercises worth offering at a place: new in an update, or possible since its equipment changed.
+const offers=c=>c?.kit?LIB.filter(x=>(x.since>(c.seen||1)||c.offer?.includes(x.id))&&!c.items.includes(x.id)&&canDo(x,c.kit)).map(x=>x.id):[];
+// Mixes body parts, so the boxes don't start with ten arm exercises in a row.
+function mix(ids){const by=PARTS.map(p=>ids.filter(i=>ex(i)?.part===p)),out=[];while(out.length<ids.length){const n=out.length;for(const l of by)if(l.length)out.push(l.shift());if(n===out.length)break}return[...out,...ids.filter(i=>!out.includes(i))]}
 
 function home(){
   const c=here();
-  if(!c)return `<div class="top"><h1>Where do you train?</h1></div>${notice()}`+`<p class="pad">Pick a place, then tick what you can do there. You can add more places later.</p><div class="first"><button data-a="newplace" data-n="Gym" id="fg">Gym${pic('lat-pulldown')}</button><button data-a="newplace" data-n="Home" id="fh">Home${pic('push-up')}</button><button class="pl" data-a="newplace" data-n="" id="fo">Somewhere else</button></div>`;
-  const D=dayId(),t=listDay(D),mine=t.filter(s=>s.p===c.id),load=s=>(s.w||1)*(s.r||1),max={};mine.forEach(s=>max[s.ex]=Math.max(max[s.ex]||0,load(s)));
-  const order=[...new Set(mine.map(s=>s.ex))];
-  return `<header class="head"><nav><div class="places">${places().map(x=>`<button data-a="place" data-id="${esc(x.id)}" id="pl-${esc(x.id)}" ${x.id===c.id?'aria-current="true"':''}>${esc(x.name)}</button>`).join('')}</div><button data-a="editplace" id="editplace">Edit</button></nav>
-  <div class="info"><span>${mine.length?plural(mine.length,'set')+' here today':'No sets here yet today'}</span><span id="rest"></span></div>
-  <div class="bar" ${mine.length?'':'hidden'} aria-hidden="true">${mine.map(s=>`<i class="${order.indexOf(s.ex)%2?'alt':''} ${s.id===fresh?'new':''}" style="height:${Math.round(38+44*load(s)/max[s.ex])}px"></i>`).join('')}</div></header>${notice()}
-  <div class="grid">${c.items.map(e=>{const x=ex(e);if(!x)return'';const n=esc(x.name),v=base(e),done=mine.filter(s=>s.ex===e);
+  if(!c)return `<div class="top"><h1>Where do you train?</h1><p class="soft">Start with one. You can add the others later.</p></div>${notice()}<div class="first"><button data-a="newplace" data-n="Gym" id="fg">Gym${pic('lat-pulldown')}</button><button data-a="newplace" data-n="Home" id="fh">Home${pic('push-up')}</button><button class="pl" data-a="go" data-v="new" id="fo">Somewhere else</button><button data-a="choose" id="choose" class="rs">Restore from a backup</button></div>`;
+  const mine=listDay(dayId()).filter(s=>s.p===c.id),xs=boxes(c),parts=partsOf(xs);if(!parts.includes(S.part))S.part=null;const n=offers(c).length;
+  return `<header class="head"><nav><div class="places">${places().map(x=>`<button data-a="place" data-id="${esc(x.id)}" id="pl-${esc(x.id)}" ${x.id===c.id?'aria-current="true"':''}>${esc(x.name)}</button>`).join('')}<button data-a="go" data-v="new" id="newplace" aria-label="Add a place">+</button></div><button data-a="go" data-v="place" id="editplace">Edit</button></nav>
+  ${parts.length>1?`<div class="parts" role="group" aria-label="Show">${[null,...parts].map(p=>`<button data-a="part" data-p="${p||''}" id="pt-${p?p.replace(' ','-'):'all'}" aria-pressed="${S.part===p}">${p||'All'}</button>`).join('')}</div>`:''}</header>${notice()}
+  ${n?`<section class="offer" id="offer"><p>${plural(n,'more exercise')} you can do with your equipment</p><div><button class="go" data-a="addoffer" id="addoffer">Add ${n===1?'it':'all '+n}</button><button class="fill" data-a="nooffer" id="nooffer">Not now</button></div></section>`:''}
+  ${xs.length?'':'<p class="pad" style="padding-top:20px">No exercises here yet. Tap Edit, then Exercises, to choose some.</p>'}
+  <div class="grid">${xs.filter(x=>!S.part||x.part===S.part).map(x=>{const e=x.id,n=esc(x.name),v=base(e),done=mine.filter(s=>s.ex===e);
     if(S.pick?.id===e){const w=S.pick.r!=null,{o,cur}=w?weights(e,v):{o:three(v.r,2,1),cur:v.r};
-      return `<div class="box ask" role="group" aria-label="${n}, choose ${w?'weight':'reps'}"><header><button data-a="${w?'pick':'unpick'}" data-id="${esc(e)}" id="bk">Back</button><b>${w?'Weight':'Reps'}</b><button data-a="other" data-id="${esc(e)}" id="ot">Other</button></header>${o.map((k,i)=>`<button class="o ${k===cur&&!v.none?'same':''}" data-a="${w?'log':'reps'}" data-id="${esc(e)}" data-n="${k}" id="op${i}">${w?(k?k+' '+unit():'No weight'):plural(k,'rep')}</button>`).join('')}</div>`}
-    return `<button class="box" data-a="pick" data-id="${esc(e)}" id="b-${esc(e)}">${pic(picKey(x))}<span class="cap"><span class="nm">${n}</span><small>${done.length?plural(done.length,'set')+', '+esc(fmt(done.at(-1))):v.none?'Not logged yet':'Last '+esc(fmt({...v,u:unit()}))}</small></span></button>`}).join('')}</div>
-  ${order.length?`<section class="pad" style="padding-top:8px"><h2 style="font-size:26px">Today</h2><p class="small soft">Tap a set to change or delete it.</p>${order.map(e=>`<h3 style="font-size:19px;margin-top:12px">${esc(ex(e)?.name)}</h3>${chips(mine.filter(s=>s.ex===e),D)}`).join('')}</section>`:''}
-  <div class="pad" style="padding-top:14px;display:flex;gap:8px"><button class="fill" style="flex:1" data-a="editplace" id="addex">Exercises and equipment</button><button class="fill" style="flex:1" data-a="newplace" data-n="" id="newplace">Add a place</button></div>`}
+      return `<div class="box ask" role="group" aria-label="${n}, choose ${w?'weight':'reps'}"><b class="nm">${n}</b>${o.map((k,i)=>`<button class="o ${k===cur&&!v.none?'same':''}" data-a="${w?'log':'reps'}" data-id="${esc(e)}" data-n="${k}" id="op${i}">${w?(k?k+' '+unit():'No weight'):plural(k,'rep')}</button>`).join('')}<footer><button data-a="${w?'pick':'unpick'}" data-id="${esc(e)}" id="bk"><span aria-hidden="true">‹ </span>${w?plural(S.pick.r,'rep'):'Back'}</button><button data-a="other" data-id="${esc(e)}" id="ot">Other</button></footer></div>`}
+    return `<div class="box"><button class="hit" data-a="pick" data-id="${esc(e)}" id="b-${esc(e)}"><span class="art">${pic(picKey(x))}<span class="pips">${'<i></i>'.repeat(Math.min(done.length,8))}</span></span><span class="cap"><span class="nm">${n}</span><small>${done.length?plural(done.length,'set')+', '+esc(fmt(done.at(-1))):v.none?'Not logged yet':'Last '+esc(fmt({...v,u:unit()}))}</small></span></button><button class="how" data-a="go" data-v="ex/${esc(e)}" id="h-${esc(e)}" aria-label="How to do ${n}"><span>?</span></button></div>`}).join('')}</div>
+  <button class="today" data-a="go" data-v="today" id="today"><span><b>Today</b> ${mine.length?plural(mine.length,'set'):'No sets yet'}</span><span><span id="rest"></span><span aria-hidden="true"> ›</span></span></button>`}
 
-function history(){
-  const ds=days(),wk=new Date();wk.setDate(wk.getDate()-(wk.getDay()+6)%7);const w=ds.filter(d=>d>=dayId(wk)&&d<=dayId()),n=w.reduce((a,d)=>a+listDay(d).length,0);
-  return `<div class="top"><h1>History</h1></div>${notice()}`+(ds.length?`<p class="pad">This week: ${plural(w.length,'day')}, ${plural(n,'set')}</p>`+ds.slice(0,S.more||30).map(d=>{const l=listDay(d),g=[...new Set(l.map(s=>s.ex))];
-    return `<section class="day"><h2>${d===dayId()?'Today':esc(dayName(d,{weekday:'long',day:'numeric',month:'long'}))}</h2><p class="soft small">${plural(l.length,'set')}, ${plural(g.length,'exercise')}</p>${g.map(e=>{const s=l.filter(x=>x.ex===e);return `<h3>${esc(ex(e)?.name||s[0].n)}</h3>${chips(s,d)}`}).join('')}</section>`}).join('')+(ds.length>(S.more||30)?'<div class="pad" style="padding-top:14px"><button class="fill" data-a="more" id="more">Show older days</button></div>':''):`<p class="pad soft">Sets you log will show up here by day. Tap any set to correct it.</p>`)}
+// One day's sets. The main screen's Today page keeps to the current place.
+function day(d,place){
+  const l=listDay(d).filter(s=>!place||s.p===place.id),at=uniq(l.map(s=>all('collections')[s.p]?.name).filter(Boolean)).join(' and ');
+  return `<div class="head2">${backBar()}<div class="top"><h1>${dayTitle(d)}</h1><p class="soft">${l.length?plural(l.length,'set')+(at?' at '+esc(at):''):'No sets yet'}</p></div>${l.length?plates(l):''}</div>${notice()}
+  <div class="pad">${l.length?`<p class="small soft" style="padding:14px 0 2px">Tap a set to change or delete it.</p>`+uniq(l.map(s=>s.ex)).map(e=>`<h3 class="exn">${esc(ex(e)?.name||l.find(s=>s.ex===e).n)}</h3>${chips(l.filter(s=>s.ex===e),d)}`).join(''):'<p style="padding-top:18px">Sets you log will show up here.</p>'}</div>`}
+const dayTitle=d=>d===dayId()?'Today':esc(dayName(d));
+
+function setsByDay(id){return days().map(d=>[d,listDay(d).filter(s=>s.ex===id)]).filter(([,l])=>l.length)}
+const kilos=s=>s.u==='lb'?s.w/2.20462:s.w;
+const best=l=>l.reduce((a,b)=>kilos(b)>kilos(a)||kilos(b)===kilos(a)&&b.r>a.r?b:a);
+function exercise(id){
+  const x=ex(id)||{id},h=libOf(id)&&HOW[slug(id)],n=nameOf(id),log=setsByDay(id),[a,b]=h?.labels||['Start','Finish'];
+  const has=c=>boxes(c).some(x=>x.id===id),at=here()&&has(here())?here():places().find(has),kit=(at||here())?.kit,can=needOf(x).split(/[+|]/).filter(k=>ANGLES[k]),set=can.filter(k=>angles(kit).includes(k)),blocked=!at&&here()&&!fits(x,here().kit);
+  return `${backBar(ex(id)?`<button data-a="editex" data-id="${esc(id)}" id="edx">Edit</button>`:'')}${notice()}<div class="pad ex"><h1>${esc(n)}</h1>${h?`<p class="soft">Works ${/^(the|your) /.test(h.works)?'':'your '}${esc(h.works)}</p>
+   ${S.moving===id?`<div class="mv" id="mv"></div>`:`<div class="two"><figure>${draw(h.start)}<figcaption>${a}</figcaption></figure><figure>${draw(h.finish)}<figcaption>${b}</figcaption></figure></div>`}
+   <button class="fill wide" data-a="move" data-id="${esc(id)}" id="move">${S.moving===id?'Show '+a.toLowerCase()+' and '+b.toLowerCase():'Show it moving'}</button>
+   <ol>${h.steps.map(s=>`<li>${esc(s)}</li>`).join('')}</ol>${can.length?`<p class="angle"><b>Bench position:</b> ${(set.length?set:can).map(k=>ANGLES[k][0].toLowerCase()).join(' or ')}${blocked?`<span class="soft">. Your bench at ${esc(here().name)} doesn’t have this ticked.</span>`:''}</p>`:''}<p class="avoid"><b>Avoid:</b> ${esc(h.avoid)}</p>`:`${x.part?`<p class="soft">${esc(x.part)}</p>`:''}<div class="mv">${pic(picKey(x))}</div>`}
+   <a class="fill yt" id="yt" target="_blank" rel="noopener noreferrer" href="https://www.youtube.com/results?search_query=${encodeURIComponent('how to '+n)}"><b>Find a video on YouTube</b><span class="soft small">Needs internet</span></a>
+   <h2>Your sets</h2>${log.length?`<p class="soft">Best ${esc(fmt(best(log.flatMap(([,l])=>l))))}. Tap a set to change it.</p>${log.slice(0,S.more||30).map(([d,l])=>`<h3 class="exn">${dayTitle(d)}</h3>${chips(l,d)}`).join('')}${log.length>(S.more||30)?'<button class="fill wide" data-a="more" id="more">Show older days</button>':''}`:'<p class="soft">None logged yet.</p>'}</div>
+   ${ex(id)&&(at||here())&&!blocked?`<div class="foot"><button class="go" data-a="logthis" data-id="${esc(id)}" id="logthis">${at?'Log a set':'Add to '+esc(here().name)+' and log a set'}</button></div>`:''}`}
+
+function history_(){
+  const ds=days(),by=S.by==='ex';let h='';
+  if(!ds.length)h='<p class="pad soft" style="padding-top:18px">Sets you log will show up here.</p>';
+  else if(by)h=uniq(ds.flatMap(d=>listDay(d).reverse().map(s=>s.ex))).map(id=>{const l=setsByDay(id).flatMap(([,l])=>l);return `<button class="row" data-a="go" data-v="ex/${esc(id)}" id="r-${esc(id)}"><span class="th">${pic(picKey(ex(id)||{id}))}</span><span class="tx"><b>${esc(nameOf(id))}</b><small>Last ${esc(fmt(setsByDay(id)[0][1].at(-1)))}, best ${esc(fmt(best(l)))}</small></span><span aria-hidden="true">›</span></button>`}).join('');
+  else h=ds.slice(0,S.more||30).map(d=>{const l=listDay(d),at=uniq(l.map(s=>all('collections')[s.p]?.name).filter(Boolean)).join(' and ');
+    return `<button class="day" data-a="go" data-v="day/${d}" id="d-${d}" aria-label="${dayTitle(d)}, ${plural(l.length,'set')}. Open to change sets"><span class="dh"><b>${dayTitle(d)}</b><small>${at?esc(at)+', ':''}${plural(l.length,'set')} ›</small></span>${uniq(l.map(s=>s.ex)).map(e=>{const s=l.filter(x=>x.ex===e);return `<span class="dr"><span>${esc(ex(e)?.name||s[0].n)}</span><span>${esc(s.map(fmt).join(', '))}</span></span>`}).join('')}</button>`}).join('')+(ds.length>(S.more||30)?'<div class="pad" style="padding-top:14px"><button class="fill wide" data-a="more" id="more">Show older days</button></div>':'');
+  return `<div class="head2"><div class="top"><h1>History</h1></div><div class="seg">${[['day','By day'],['ex','By exercise']].map(([k,n])=>`<button data-a="by" data-k="${k}" id="by-${k}" aria-pressed="${by===(k==='ex')}">${n}</button>`).join('')}</div></div>${notice()}${h}`}
+
+/* ---------- places: set up in two steps, and change later ---------- */
+let D=null;// the place being set up or changed; nothing is saved until its button is tapped
+const newKit=()=>({u:unit(),w:{},has:[]});
+const draft=c=>({id:c.id,name:c.name,items:[...c.items],at:c.at,offer:c.offer||[],seen:c.seen,q:'',made:{},typed:{},kit:c.kit?{u:c.kit.u,w:Object.fromEntries(Object.keys(WK).map(k=>[k,kitList(c.kit,k)])),has:[...c.kit.has]}:null});
+const kitText=kit=>{const l=Object.entries(WK).filter(([k])=>kit?.w[k]?.length).map(([k,n])=>n+' '+kitList(kit,k).map(x=>conv(...x)).join(', ')+' '+unit());return[...l,...Object.entries(GEAR).filter(([k])=>kit?.has.includes(k)).map(([k,n])=>n+(k==='bench'&&angles(kit).length?' ('+angles(kit).map(a=>ANGLES[a][0].toLowerCase()).join(', ')+')':''))].join(', ')};
+const place=c=>`${backBar()}${notice()}<div class="pad ex"><h1>${esc(c.name)}</h1></div>
+  <button class="row" data-a="editpart" data-v="place/items" id="e-items"><span class="tx"><b>Exercises</b><small>${plural(boxes(c).length,'box').replace('boxs','boxes')} on your main screen</small></span><span aria-hidden="true">›</span></button>
+  <button class="row" data-a="editpart" data-v="place/kit" id="e-kit"><span class="tx"><b>Equipment</b><small>${esc(kitText(c.kit))||'Not listed, so you are offered any weight'}</small></span><span aria-hidden="true">›</span></button>
+  <button class="row" data-a="rename" id="rename"><span class="tx"><b>Rename</b></span><span aria-hidden="true">›</span></button>
+  <button class="row" data-a="delplace" id="delplace"><span class="tx"><b>Delete</b><small>Deleting a place keeps the sets you logged there.</small></span></button>`;
+const step=n=>D.id?'':`<span class="soft small">Step ${n} of 2</span>`;
+const naming=()=>`${backBar()}<div class="pad ex"><h1>What’s this place called?</h1><p class="soft">For example a second gym, a hotel or a park.</p><label class="small" for="cname">Name</label><input class="txt" id="cname" maxlength="24" autocomplete="off" value="${esc(S.newName)}"></div><div class="foot"><button class="go" data-a="named" id="named">Next: equipment</button></div>`;
+function benchPicker(){
+  const all=LIB.filter(x=>needOf(x).includes('bench-')&&canDo(x,anyAngle(D.kit))),n=all.filter(x=>canDo(x,D.kit)).length,set=angles(D.kit).length;
+  return `<section class="angles"><h3>Which ways does your bench go?</h3><p class="soft">Tap every position it can be set to. ${set?'':'Nothing is hidden until you pick one.'}</p><div class="have">${Object.entries(ANGLES).map(([k,[name,deg,d]])=>`<button data-a="gear" data-k="${k}" id="g-${k}" aria-pressed="${D.kit.has.includes(k)}"><svg class="pic" viewBox="0 0 100 100" aria-hidden="true">${d.split(',').map(l=>EQ.L(l.slice(1))).join('')}</svg><b>${name}</b><span class="soft">${deg}</span></button>`).join('')}</div>${all.length&&set?`<p style="margin-top:12px" id="cando">Your bench can do ${n} of ${all.length} bench exercises.</p>`:''}</section>`}
+const equipment=()=>`${backBar(step(1))}<div class="pad ex"><h1>What do you have at ${esc(D.name)}?</h1><p class="soft">You’ll only be offered weights you own.</p>${D.id||D.home?'':'<button class="fill wide" data-a="skipkit" id="skipkit">It’s a gym, skip this</button>'}
+  ${Object.entries(WK).map(([k,n])=>{const l=D.kit.w[k]||[],open=D.open===k||D.typed[k];return `<div class="kit"><div class="kh"><b>${n}</b>${open?'':`<button class="fill" data-a="openkit" data-k="${k}" id="ko-${k}" aria-label="Add ${n.toLowerCase()}">Add</button>`}</div>${l.length?`<div class="opt">${l.map(x=>conv(...x)).map(w=>`<button class="fill" data-a="unown" data-k="${k}" data-n="${w}" id="kw-${k}-${w}" aria-label="Remove ${w} ${unit()} ${n}">${w} ${unit()}</button>`).join('')}</div>`:''}${open?`<form data-k="${k}"><input class="txt" id="kit-${k}" autocomplete="off" aria-label="${n} weights in ${unit()}" placeholder="${k==='barbell'?'Total weights, e.g. 20 30 40':'e.g. 5 10 15'}" value="${esc(D.typed[k])}"><button class="go" id="kb-${k}">Add</button></form>${D.hint===k?'<p class="small" style="margin-top:6px" role="alert">Type the weights as numbers, such as 5 10 15.</p>':'<p class="small soft" style="margin-top:6px">You can type several at once.</p>'}`:''}</div>`}).join('')}
+  <h2>Anything else?</h2><div class="opt">${Object.entries(GEAR).map(([k,n])=>`<button data-a="gear" data-k="${k}" id="g-${k}" aria-pressed="${D.kit.has.includes(k)}">${n}</button>`).join('')}</div>${D.kit.has.includes('bench')?benchPicker():''}</div>
+  <div class="foot"><button class="go" data-a="kitnext" id="kitnext">${D.id?'Save equipment':'Next: your exercises'}</button></div>`;
+const chooser=()=>`${backBar(D.kit||D.id?step(2):'')}<div class="pad ex"><h1>What do you do at ${esc(D.name)}?</h1><p class="soft">Tap the ones you want as boxes. You can change this any time.</p><input class="txt" id="find" placeholder="Search or type a new one" autocomplete="off" aria-label="Search or type a new exercise" value="${esc(D.q)}"><div id="res">${results()}</div></div><div class="foot"><button class="go" data-a="saveplace" id="saveplace">${saveLabel()}</button></div>`;
+const saveLabel=()=>{const n=D.items.filter(i=>D.made[i]||ex(i)&&fits(ex(i),D.kit)).length;return n?'Show '+(n===1?'this 1':'these '+n):'Pick at least one'};
+function results(){
+  const s=D,q=s.q.trim().toLowerCase(),m={};
+  LIB.forEach(x=>m[x.id]=ex(x.id));Object.entries({...all('exercises'),...s.made}).forEach(([id,x])=>{if(!libOf(id))m[id]={id,...x,own:1}});
+  const l=Object.values(m),exact=l.find(x=>x.name.toLowerCase()===q),hits=l.filter(x=>x.name.toLowerCase().includes(q)),show=hits.filter(x=>fits(x,s.kit)),ok=x=>!s.kit||q||s.items.includes(x.id)||x.own&&!x.kit||canDo(x,s.kit),main=show.filter(ok),rest=show.filter(x=>!ok(x)),todo=main.filter(x=>!s.items.includes(x.id));
+  s.found={exact:exact?.id};
+  const tiles=from=>[...PARTS,''].map(p=>{const a=from.filter(x=>(x.part||'')===p);return a.length?`<h2>${p||'Your own'}</h2><div class="have">${a.map(x=>`<button data-a="tick" data-id="${esc(x.id)}" id="a-${esc(x.id)}" aria-pressed="${s.items.includes(x.id)}">${pic(picKey(x))}${esc(x.name)}</button>`).join('')}</div>`:''}).join('');
+  return (q&&!exact?`<div class="make ${s.warn?'warn':''}" id="make"><p>${s.warn?`Tap a body part to add “${esc(s.q.trim())}”, or tap the button below again to leave it out.`:`Add “${esc(s.q.trim())}” as a new exercise. What does it work?`}</p><div class="opt">${PARTS.map(p=>`<button data-a="make" data-p="${p}" id="mk-${p.replace(' ','-')}">${p}</button>`).join('')}</div></div>`:'')+
+  (s.kit&&!q&&todo.length?`<button class="fill wide" data-a="tickall" data-ids="${esc(todo.map(x=>x.id).join())}" id="tickall">Add all ${main.length}</button>`:'')+tiles(main)+
+  (rest.length&&!q?`<button class="fill wide" style="margin-top:22px" data-a="rest" id="restb">${s.rest?'Hide':'Show'} ${plural(rest.length,'exercise')} that ${rest.length===1?'needs':'need'} other equipment</button>`:'')+(s.rest&&!q?tiles(rest):'')+(hits.length>show.length?`<p class="soft small" style="margin-top:18px">${plural(hits.length-show.length,'exercise')} left out because your bench doesn’t have the right position ticked. You can change that under Equipment.</p>`:'')}
+const packed=d=>({name:d.name.trim(),items:d.items,kit:d.kit?{...d.kit,w:Object.fromEntries(Object.entries(d.kit.w).map(([k,l])=>[k,l.map(x=>x[1]===d.kit.u?x[0]:x)]))}:null,at:d.at||Date.now(),seen:d.seen,offer:d.offer});
+// Whether a draft differs from the saved place.
+function changed(d){const c=all('collections')[d.id];return!!c&&JSON.stringify(packed(d))!==JSON.stringify(packed(draft({id:d.id,...c})))}
+function store(d){
+  const id=d.id||uid(),old=all('collections')[id];
+  for(const i of d.items)if(!all('exercises')[i]){const x=d.made[i]||libOf(i);if(x)put('exercises',i,{name:x.name,body:x.body||0,kit:x.kit||'',inc:2.5,...(d.made[i]?.part?{part:x.part}:{})})}
+  const c=packed(d);if(c.kit&&!old?.kit&&d.id&&!c.kit.has.length&&!Object.values(c.kit.w).some(l=>l.length))c.kit=null;
+  // Exercises the new equipment makes possible are offered on the main screen.
+  if(old&&c.kit)c.offer=uniq([...c.offer,...LIB.filter(x=>old.kit&&canDo(x,c.kit)&&!canDo(x,old.kit)).map(x=>x.id)]);
+  put('collections',id,c);return id}
 
 function settings(){
   const b=all('prefs').main?.backup,n=days().reduce((a,d)=>a+Object.keys(setsOf(d)).length,0);
@@ -100,8 +211,8 @@ function readBackup(text){
   const o=JSON.parse(text);if(!isObj(o)||o.format!==FORMAT||o.v!==1)throw Error('format');
   const str=(v,n)=>String(v??'').slice(0,n),num=(v,m)=>Math.min(m,Math.max(0,Number(v)||0)),u=v=>v==='lb'?'lb':'kg',okId=k=>/^[\w-]{1,80}$/.test(k)&&k!=='__proto__',ents=x=>Object.entries(isObj(x)?x:{}).filter(([k,v])=>okId(k)&&isObj(v));
   const out={exercises:{},collections:{},prefs:{},days:{}};
-  for(const[k,x]of ents(o.exercises))if(str(x.name,60))out.exercises[k]={name:str(x.name,60),body:x.body?1:0,kit:Object.hasOwn(WK,x.kit||'')?x.kit:'',inc:num(x.inc,100)||2.5,...(Object.hasOwn(P,x.pic||'')?{pic:x.pic}:{})};
-  for(const[k,c]of ents(o.collections))if(str(c.name,24))out.collections[k]={name:str(c.name,24),at:num(c.at,1e15),items:(Array.isArray(c.items)?c.items:[]).filter(i=>typeof i==='string'&&okId(i)),kit:isObj(c.kit)?{u:u(c.kit.u),has:(Array.isArray(c.kit.has)?c.kit.has:[]).filter(g=>Object.hasOwn(GEAR,g)),w:Object.fromEntries(Object.keys(WK).map(w=>[w,(Array.isArray(c.kit.w?.[w])?c.kit.w[w]:[]).map(v=>Array.isArray(v)?[num(v[0],999),u(v[1])]:num(v,999)).filter(v=>Array.isArray(v)?v[0]>0:v>0)]))}:null};
+  for(const[k,x]of ents(o.exercises))if(str(x.name,60))out.exercises[k]={name:str(x.name,60),body:x.body?1:0,kit:Object.hasOwn(WK,x.kit||'')?x.kit:'',inc:num(x.inc,100)||2.5,...(Object.hasOwn(P,x.pic||'')?{pic:x.pic}:{}),...(PARTS.includes(x.part)?{part:x.part}:{})};
+  for(const[k,c]of ents(o.collections))if(str(c.name,24))out.collections[k]={name:str(c.name,24),at:num(c.at,1e15),seen:num(c.seen,999)||1,offer:(Array.isArray(c.offer)?c.offer:[]).filter(i=>libOf(String(i))),items:(Array.isArray(c.items)?c.items:[]).filter(i=>typeof i==='string'&&okId(i)),kit:isObj(c.kit)?{u:u(c.kit.u),has:(Array.isArray(c.kit.has)?c.kit.has:[]).filter(g=>Object.hasOwn(GEAR,g)||Object.hasOwn(ANGLES,g)),w:Object.fromEntries(Object.keys(WK).map(w=>[w,(Array.isArray(c.kit.w?.[w])?c.kit.w[w]:[]).map(v=>Array.isArray(v)?[num(v[0],999),u(v[1])]:num(v,999)).filter(v=>Array.isArray(v)?v[0]>0:v>0)]))}:null};
   if(isObj(o.prefs?.main))out.prefs.main={unit:u(o.prefs.main.unit),place:str(o.prefs.main.place,80)};
   for(const[d,l]of Object.entries(isObj(o.days)?o.days:{})){if(!/^\d{4}-\d\d-\d\d$/.test(d))continue;const sets={};for(const[k,s]of ents(l))if(okId(String(s.ex)))sets[k]={p:str(s.p,80),ex:String(s.ex),n:str(s.n,60),w:num(s.w,9999),r:Math.round(num(s.r,9999)),u:u(s.u),t:num(s.t,1e15)};if(Object.keys(sets).length)out.days[d]=sets}
   out.saved=Math.min(Date.now(),Date.parse(o.saved)||0);return out}
@@ -115,117 +226,158 @@ function samePlaces(b){
     for(const d in b.days)for(const s of Object.values(b.days[d]))if(s.p===id)s.p=mine.id;
     if(b.prefs.main?.place===id)b.prefs.main.place=mine.id;
   }}
-function restore(b){samePlaces(b);if(b.saved)(b.prefs.main??={}).backup=Math.max(b.saved,db.prefs.main?.backup||0);for(const l of LISTS)for(const id in b[l])db[l][id]=l==='prefs'?{...db[l][id],...b[l][id]}:b[l][id];for(const d in b.days)db.days[d]={...db.days[d],...b.days[d]};LAST=null;writeAll()}
+function restore(b){samePlaces(b);for(const id in b.collections)b.collections[id].kit||=db.collections[id]?.kit||null;if(b.saved)(b.prefs.main??={}).backup=Math.max(b.saved,db.prefs.main?.backup||0);for(const l of LISTS)for(const id in b[l])db[l][id]=l==='prefs'?{...db[l][id],...b[l][id]}:b[l][id];for(const d in b.days)db.days[d]={...db.days[d],...b.days[d]};LAST=null;writeAll()}
+// Remembers everything as it is now. Calling the result puts it back.
+function snapshot(){const before=structuredClone(db);return()=>{for(const d in db.days)if(!before.days[d])write('day.'+d,null);db=before;LAST=null;writeAll()}}
 function writeAll(){let bad=false;for(const l of LISTS){write(l,db[l]);bad||=saveFailed}for(const d in db.days){write('day.'+d,db.days[d]);bad||=saveFailed}saveFailed=bad}
 
 /* ---------- sheets ---------- */
 function sheet(){
   const d=$('dlg'),s=S.sheet;if(!s){if(d.open)d.close();return}
-  const f=document.activeElement?.id,y=d.scrollTop;let h='';
-  if(s.t==='place')h=`<h2>${s.id?'Edit '+esc(places().find(c=>c.id===s.id)?.name):'New place'}</h2><label class="small" for="cname">Name</label><input class="txt" id="cname" maxlength="24" autocomplete="off" placeholder="Gym, home, hotel" value="${esc(s.name)}">
-   ${s.kit?`<h3>Your equipment</h3><p class="soft">Add the weights you own. You can type several at once.</p>${Object.entries(WK).map(([k,n])=>`<div class="kit"><b>${n}</b>${s.kit.w[k]?.length?`<div class="opt">${s.kit.w[k].map(x=>conv(...x)).map(w=>`<button class="fill" data-a="unown" data-k="${k}" data-n="${w}" id="kw-${k}-${w}" aria-label="Remove ${w} ${unit()} ${n}">${w} ${unit()}</button>`).join('')}</div>`:''}<form data-k="${k}"><input class="txt" id="kit-${k}" inputmode="text" autocomplete="off" aria-label="${n} weights in ${unit()}" placeholder="${k==='barbell'?'Total weights, e.g. 20 30 40':'e.g. 5 10 15'}" value="${esc(s.typed?.[k])}"><button class="go" id="kb-${k}">Add</button></form></div>`).join('')}
-   <h3 style="margin-bottom:8px">Other things you have</h3><div class="opt">${Object.entries(GEAR).map(([k,n])=>`<button data-a="gear" data-k="${k}" id="g-${k}" aria-pressed="${s.kit.has.includes(k)}">${n}</button>`).join('')}</div>`:`<button class="fill" style="width:100%;margin-top:18px" data-a="usekit" id="usekit">List the weights and equipment here</button>`}
-   <h3>What can you do here?</h3><p class="soft" style="margin-bottom:10px">${s.kit?'These work with your equipment. Tap the ones you want to see.':'Tap everything this place has.'}</p><input class="txt" id="find" placeholder="Search or type a new one" autocomplete="off" aria-label="Search or type a new exercise" value="${esc(s.q)}"><div id="res">${results()}</div>
-   <div class="end">${s.id?'<button class="fill" data-a="delplace" id="delplace">Delete</button>':''}<button class="fill" data-a="close" id="x">Cancel</button><button class="go" data-a="saveplace" id="saveplace">${saveLabel()}</button></div>`;
-  if(s.t==='ex')h=`<h2>Edit exercise</h2><label class="small" for="ename">Name</label><input class="txt" id="ename" maxlength="60" autocomplete="off" value="${esc(s.name)}">${s.own?`<h3>Weights it uses</h3><div class="opt">${Object.entries(WK).map(([k,n])=>`<button data-a="uses" data-k="${k}" id="us-${k}" aria-pressed="${s.kit===k}">${n}</button>`).join('')}</div>`:''}<h3>Gap between weight choices</h3><div class="opt">${[.5,1,2,2.5,5,10].map(n=>`<button data-a="inc" data-n="${n}" id="i${n}" aria-pressed="${s.inc===n}">${n} ${unit()}</button>`).join('')}</div><h3>Picture</h3><div class="pics">${Object.keys(P).map(k=>`<button data-a="setpic" data-k="${k}" id="pc-${k}" aria-label="${k.replaceAll('-',' ')}" aria-pressed="${s.pic===k}">${pic(k)}</button>`).join('')}</div><div class="end"><button class="fill" data-a="close" id="x">Cancel</button><button class="go" data-a="saveex" id="saveex">Save</button></div>`;
-  if(s.t==='restore')h=`<h2>Restore this backup?</h2><p>It has ${plural(count(s.b),'set')} over ${plural(Object.keys(s.b.days).length,'day')} and ${plural(Object.keys(s.b.collections).length,'place')}. They will be added to what is already on this phone. Where both have the same set or place, the backup’s version is used.</p><div class="end"><button class="fill" data-a="close" id="x">Cancel</button><button class="go" data-a="restore" id="restore">Restore</button></div>`;
-  if(s.t==='set')h=`<h2>${esc(ex(s.set.ex)?.name||s.set.n)}</h2><p class="soft">${esc(dayName(s.d))}, ${esc(new Date(s.set.t).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}))}</p>${steppers(s.v,'sheet')}<div class="end"><button class="fill" data-a="delset" id="delset">Delete</button><button class="fill" data-a="close" id="x">Cancel</button><button class="go" data-a="saveset" id="saveset">Save</button></div>`;
-  if(s.t==='other')h=`<h2>${esc(ex(s.id).name)}</h2>${owned(s.id)?`<p class="small soft" style="margin-bottom:6px">Weights you have here</p><div class="opt">${owned(s.id).map(w=>`<button data-a="setw" data-n="${w}" id="sw${w}" aria-pressed="${s.v.w===w}">${w?w+' '+unit():'No weight'}</button>`).join('')}</div>`:''}${steppers(s.v,'sheet')}<div style="margin-top:10px"><button class="fill" style="width:100%" data-a="editex" data-id="${esc(s.id)}" id="edx">Change name, picture or weight gap</button></div><div class="end"><button class="fill" data-a="close" id="x">Cancel</button><button class="go" data-a="logother" id="logother">Log set</button></div>`;
+  const f=document.activeElement?.id,y=d.scrollTop,end=(go,id,a=id,extra='')=>`<div class="end">${extra}<button class="fill" data-a="close" id="x">Cancel</button><button class="go" data-a="${a}" id="${id}">${go}</button></div>`;let h='';
+  if(s.t==='rename')h=`<h2>Rename ${esc(here().name)}</h2><label class="small" for="rname">Name</label><input class="txt" id="rname" maxlength="24" autocomplete="off" value="${esc(s.name)}">${end('Save','saverename')}`;
+  if(s.t==='ex')h=`<h2>Edit exercise</h2><label class="small" for="ename">Name</label><input class="txt" id="ename" maxlength="60" autocomplete="off" value="${esc(s.name)}">${s.own?`<h3>Body part</h3><div class="opt">${PARTS.map(p=>`<button data-a="setpart" data-p="${p}" id="sp-${p.replace(' ','-')}" aria-pressed="${s.part===p}">${p}</button>`).join('')}</div><h3>Weights it uses</h3><div class="opt">${Object.entries(WK).map(([k,n])=>`<button data-a="uses" data-k="${k}" id="us-${k}" aria-pressed="${s.kit===k}">${n}</button>`).join('')}</div>`:''}<h3>Gap between weight choices</h3><div class="opt">${[.5,1,2,2.5,5,10].map(n=>`<button data-a="inc" data-n="${n}" id="i${n}" aria-pressed="${s.inc===n}">${n} ${unit()}</button>`).join('')}</div><h3>Picture</h3><div class="pics">${Object.keys(P).map(k=>`<button data-a="setpic" data-k="${k}" id="pc-${k}" aria-label="${k.replaceAll('-',' ')}" aria-pressed="${s.pic===k}">${pic(k)}</button>`).join('')}</div>${end('Save','saveex')}`;
+  if(s.t==='restore')h=`<h2>Restore this backup?</h2><p>It has ${plural(count(s.b),'set')} over ${plural(Object.keys(s.b.days).length,'day')} and ${plural(Object.keys(s.b.collections).length,'place')}. They will be added to what is already on this phone. Where both have the same set or place, the backup’s version is used.</p>${end('Restore','restore')}`;
+  if(s.t==='add'){const[c]=Object.values(s.b.collections),had=places().some(p=>p.name.toLowerCase()===c.name.toLowerCase());h=`<h2>${had?'Update':'Add'} this place?</h2><p><b>${esc(c.name)}</b>, with ${plural(c.items.length,'exercise')}.</p><p class="soft" style="margin-top:8px">${had?'You already have this place, so any exercises it is missing will be added to it.':'It will be added next to your other places.'} Your saved sets stay as they are.</p>${end(had?'Update':'Add','addplace')}`}
+  if(s.t==='set')h=`<h2>${esc(ex(s.set.ex)?.name||s.set.n)}</h2><p class="soft">${esc(dayName(s.d))}, ${esc(new Date(s.set.t).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}))}</p>${steppers(s.v)}${end('Save','saveset','saveset','<button class="fill" data-a="delset" id="delset">Delete</button>')}`;
+  if(s.t==='other')h=`<h2>${esc(ex(s.id).name)}</h2>${owned(s.id)?`<p class="small soft" style="margin-bottom:6px">Weights you have here</p><div class="opt">${owned(s.id).map(w=>`<button data-a="setw" data-n="${w}" id="sw${w}" aria-pressed="${s.v.w===w}">${w?w+' '+unit():'No weight'}</button>`).join('')}</div>`:''}${steppers(s.v)}${end('Log set','logother')}`;
   d.innerHTML='<div class="sh">'+h+'</div>';if(!d.open)d.showModal();d.scrollTop=y;if(f&&$(f)&&d.contains($(f)))$(f).focus({preventScroll:true})}
-const saveLabel=()=>'Save with '+plural(S.sheet.items.length,'exercise');
-function results(){
-  const s=S.sheet,q=s.q.trim().toLowerCase(),m={};
-  Object.entries({...all('exercises'),...s.made}).forEach(([id,x])=>{if(!id.startsWith('x-'))m[id]={id,...x,g:-1}});LIB.forEach(x=>m[x.id]={...x,...all('exercises')[x.id],id:x.id,g:x.g});
-  const l=Object.values(m),exact=l.find(x=>x.name.toLowerCase()===q),show=l.filter(x=>x.name.toLowerCase().includes(q)),ok=x=>!s.kit||q||s.items.includes(x.id)||canDo(x,s.kit),main=show.filter(ok),rest=show.filter(x=>!ok(x));
-  s.found={exact:exact?.id,any:show.length};
-  return (s.warn?`<p class="note" style="margin-top:10px">Tap Create to add “${esc(s.q.trim())}”, or Save again to leave it out.</p>`:'')+(q&&!exact?`<div class="li"><span>${esc(s.q.trim())}<small>New exercise</small></span><button class="go" data-a="make" id="mk">Create</button></div>`:'')+
-  tiles()+(rest.length&&!q?`<button class="fill" style="width:100%;margin-top:18px" data-a="rest" id="restb">${s.rest?'Hide':'Show'} ${plural(rest.length,'exercise')} that ${rest.length===1?'needs':'need'} other equipment</button>`:'')+(s.rest&&!q?tiles(1):'');
-  function tiles(r){const from=r?rest:main,todo=from.filter(x=>x.g>=0&&!s.items.includes(x.id));
-  return (!r&&s.kit&&!q&&todo.length?`<button class="fill" style="width:100%;margin-top:10px" data-a="tickall" data-ids="${esc(todo.map(x=>x.id).join())}" id="tickall">Add all ${from.length}</button>`:'')+(/home/i.test(s.name)?[-1,2,1,0]:[-1,0,1,2]).map(g=>{const a=from.filter(x=>x.g===g);return a.length?`<h3 style="margin-bottom:8px">${g<0?'Your own':GROUPS[g]}</h3><div class="pics have">${a.map(x=>`<button data-a="tick" data-id="${esc(x.id)}" id="a-${esc(x.id)}" aria-pressed="${s.items.includes(x.id)}">${pic(picKey(x))}${esc(x.name)}</button>`).join('')}</div>`:''}).join('')}}
 
 /* ---------- render ---------- */
 let shownDay,shownPlace;
+const view=()=>{
+  const r=route(),c=here(),[a,b]=[r.split('/')[0],r.slice(r.indexOf('/')+1)];
+  if(r==='history')return history_();if(r==='settings')return settings();if(r==='new')return naming();
+  if(a==='day'&&/^\d{4}-\d\d-\d\d$/.test(b))return day(b);
+  if(a==='ex'&&(ex(b)||last(b)))return exercise(b);
+  if(c&&r==='today')return day(dayId(),c);
+  if(c&&r==='place')return place(c);
+  if(c&&a==='place'&&D?.id!==c.id)D=draft(c);
+  if(D&&(r==='new/kit'||c&&r==='place/kit')){D.kit||=newKit();return equipment()}
+  if(D&&(r==='new/items'||c&&r==='place/items'))return chooser();
+  if(r)history.replaceState(history.state,'','#');return home()};
 function render(){
-  dirty=false;shownDay=dayId();const strip=document.querySelector('.places')?.scrollLeft;const h=location.hash.slice(1),f=document.activeElement?.id;
-  $('app').innerHTML=h==='history'?history():h==='settings'?settings():home();fresh=null;
+  if(leaving)return;
+  dirty=false;shownDay=dayId();const strips=['.places','.parts'].map(q=>[q,document.querySelector(q)?.scrollLeft]),f=document.activeElement?.id;
+  $('app').innerHTML=view();const h=route(),tabs=['','history','settings'].includes(h)&&!!(h||here()||days().length);
+  document.body.className=h||!here()?(tabs?'':'page'):'log';document.querySelector('.tabs').hidden=!tabs;
   for(const t of['home','history','settings'])$('t-'+t).toggleAttribute('aria-current',t===(h||'home'));
+  for(const[q,x]of strips){const e=document.querySelector(q);if(e&&x!=null)e.scrollLeft=x}
   const bar=document.querySelector('.places'),cur=bar?.querySelector('[aria-current]');
-  if(cur){bar.scrollLeft=cur.id===shownPlace&&strip!=null?strip:cur.offsetLeft-bar.offsetLeft-(bar.clientWidth-cur.offsetWidth)/2;shownPlace=cur.id}
+  if(cur&&(cur.id!==shownPlace||strips[0][1]==null))bar.scrollLeft=cur.offsetLeft-bar.offsetLeft-(bar.clientWidth-cur.offsetWidth)/2;shownPlace=cur?.id;
+  if(S.moving)animate();
   if(f&&$(f)&&$('app').contains($(f)))$(f).focus({preventScroll:true});tick()}
 const idle=()=>!down&&document.activeElement?.tagName!=='INPUT';
 function soft(){dirty=true;if(idle())render()}
 function tick(){
   if(shownDay!==dayId())dirty=true;
-  if(dirty&&idle())return render();
+  if(dirty&&idle()&&!leaving)return render();
   const r=$('rest');if(r){const s=listDay(dayId()).at(-1),n=s?(Date.now()-s.t)/1000:1e9;r.textContent=n<3600?'Rest '+clock(Math.max(0,n)):''}}
-function toast(m,u){undo=u;$('toast').innerHTML=`<span>${esc(m)}</span>${u?'<button data-a="undo">Undo</button>':'<span style="min-height:44px"></span>'}`;$('toast').hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>$('toast').hidden=true,6000)}
+function toast(m,u,label='Undo'){undo=u;$('toast').innerHTML=`<span>${esc(m)}</span>${u?`<button data-a="undo">${label}</button>`:'<span style="min-height:44px"></span>'}`;$('toast').hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>$('toast').hidden=true,6000)}
 const vals=()=>S.sheet.v;
 const parse=(k,t)=>{const n=parseFloat(t.replace(',','.'));return isFinite(n)&&n>=0?Math.min(9999,k==='w'?Math.round(n*100)/100:Math.round(n)):null};
-const saveX=id=>{if(!all('exercises')[id]){const x=S.sheet?.made?.[id]||LIB.find(y=>y.id===id);if(x)put('exercises',id,{name:x.name,body:x.body||0,kit:x.kit||'',inc:2.5})}};
 
-function addSet(e,r,w){const x=ex(e),D=dayId(),id=uid();putSet(D,id,{p:here().id,ex:e,n:x.name,w,r,u:unit(),t:Date.now()});S.pick=null;fresh=id;render();$('b-'+e)?.focus({preventScroll:true});toast(x.name+' '+fmt({w,r,u:unit()}),()=>putSet(D,id,null))}
-const newKit=()=>({u:unit(),w:{},has:[]});
+function addSet(e,r,w){const x=ex(e),d=dayId(),id=uid();putSet(d,id,{p:here().id,ex:e,n:x.name,w,r,u:unit(),t:Date.now()});S.pick=null;render();$('b-'+e)?.focus({preventScroll:true});toast(x.name+', '+fmt({w,r,u:unit()}),()=>putSet(d,id,null))}
 // Reads weights as people type them: "1, 4.5 10 and 15kg", "2x10kg" (a pair of tens), "4,5" (four and a half).
 const readWeights=t=>t.replace(/\d+\s*[x×]\s*(?=\d)/gi,'').replace(/(kg|lbs?)\s*[x×]\s*\d+/gi,'$1').split(/\s+/).map(w=>w.replace(/^(\d+),5(?=\D*$)/,'$1.5')).join(' ').split(/[^\d.]+/).map(Number).filter(v=>v>0&&v<=999);
-function addKit(k){const s=S.sheet,l=s.kit.w[k]||[];for(const n of readWeights(s.typed?.[k]||''))if(!l.some(x=>conv(...x)===n))l.push([n,unit()]);if(l.length)s.kit.w[k]=l.sort((a,b)=>conv(...a)-conv(...b));if(s.typed)s.typed[k]=''}
+// Adds what was typed for one kind of weight. False when none of it could be read.
+function addKit(k){const l=D.kit.w[k]||[],t=(D.typed[k]||'').trim(),found=readWeights(t);D.hint=t&&!found.length?k:'';if(D.hint)return false;for(const n of found)if(!l.some(x=>conv(...x)===n))l.push([n,unit()]);if(l.length)D.kit.w[k]=l.sort((a,b)=>conv(...a)-conv(...b));D.typed[k]='';if(D.open===k&&found.length)D.open='';return true}
+
+/* ---------- a link that adds a place ----------
+   #add= followed by a backup file as base64url. Phones never send what follows # to the server. */
+function readLink(){
+  const r=route();if(!r.startsWith('add='))return false;
+  history.replaceState(history.state,'','#');D=null;S.pick=null;
+  try{
+    const b=readBackup(new TextDecoder().decode(Uint8Array.from(atob(r.slice(4).replaceAll('-','+').replaceAll('_','/')),c=>c.charCodeAt(0)))),[id]=Object.keys(b.collections);if(!id)throw Error('empty');
+    // Only the place and exercises this phone doesn't know. A link never brings sets or settings.
+    const c=b.collections[id],own=Object.fromEntries(Object.entries(b.exercises).filter(([i])=>!libOf(i)&&!all('exercises')[i]&&c.items.includes(i)));
+    c.items=uniq(c.items).filter(i=>libOf(i)||own[i]||all('exercises')[i]);b.exercises=own;b.collections={[id]:c};b.days={};b.prefs={};b.saved=0;S.sheet={t:'add',b}
+  }catch{S.sheet=null;toast('That link doesn’t hold a place for this app')}
+  show();sheet();return true}
+
 const A={
  backup(){
   const url=URL.createObjectURL(new Blob([backupText()],{type:'application/json'})),a=document.createElement('a');a.href=url;a.download='workout-log-backup-'+dayId()+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),60000);
   setPref({backup:Date.now()});render();toast('Backup file sent to your Downloads')},
  choose(){$('file').value='';$('file').click()},
- restore(){const b=S.sheet.b,before=structuredClone(db);restore(b);A.close();toast('Restored '+plural(count(b),'set'),()=>{for(const d in db.days)if(!before.days[d])write('day.'+d,null);db=before;LAST=null;writeAll()})},
+ restore(){const b=S.sheet.b,back=snapshot();restore(b);A.close();toast('Restored '+plural(count(b),'set'),back)},
+ addplace(){
+  const{b}=S.sheet,back=snapshot(),[[id,c]]=Object.entries(b.collections),mine=all('collections')[id]?{id,...all('collections')[id]}:places().find(p=>p.name.toLowerCase()===c.name.toLowerCase()),to=mine?.id||id;
+  Object.assign(db.exercises,b.exercises);db.collections[to]=mine?{...all('collections')[to],items:uniq([...mine.items,...c.items])}:{...c,at:Date.now(),seen:NEWEST};db.prefs.main={...db.prefs.main,place:to};writeAll();
+  S.part=null;A.close();toast((mine?'Updated ':'Added ')+c.name,back)},
 
- usekit(){S.sheet.kit=newKit();sheet()},
- unown(b){const l=S.sheet.kit.w;l[b.k]=l[b.k].filter(x=>conv(...x)!==+b.n);sheet()},
- gear(b){const h=S.sheet.kit.has,i=h.indexOf(b.k);i<0?h.push(b.k):h.splice(i,1);sheet()},
- rest(){S.sheet.rest=!S.sheet.rest;sheet()},
- tickall(b){S.sheet.items.push(...b.ids.split(','));sheet()},
- nav(b){S.pick=null;if(location.hash.slice(1)!==b.v)location.hash=b.v;render();scrollTo(0,0)},
- undo(){undo?.();undo=null;$('toast').hidden=true;render()},
+ go(b){go(b.v)},
+ back(){leave(1)},
+ nav(b){S.pick=null;S.more=0;if(route()===b.v)show();else if(!b.v)leave();else if(route())swap(b.v);else go(b.v)},
+ undo(){const u=undo;undo=null;$('toast').hidden=true;u?.();render()},
  more(){S.more=(S.more||30)+30;render()},
- unit(b){const old=unit();if(old===b.u)return;setPref({unit:b.u});S.pick=null;render()},
- place(b){S.pick=null;setPref({place:b.id});render();scrollTo(0,0)},
+ unit(b){if(unit()===b.u)return;setPref({unit:b.u});S.pick=null;render()},
+ by(b){S.by=b.k;S.more=0;show()},
+ move(b){S.moving=S.moving===b.id?null:b.id;render()},
+
+ place(b){S.pick=S.part=null;setPref({place:b.id});show()},
+ part(b){S.pick=null;S.part=b.p||null;show()},
+ addoffer(){const c=here(),ids=mix(offers(c)),{id,...old}=c;for(const i of ids)if(!all('exercises')[i]){const x=libOf(i);put('exercises',i,{name:x.name,body:x.body,kit:'',inc:2.5})}put('collections',id,{...old,items:[...old.items,...ids],seen:NEWEST,offer:[]});render();toast('Added '+plural(ids.length,'exercise'),()=>put('collections',id,old))},
+ nooffer(){const{id,...old}=here();put('collections',id,{...old,seen:NEWEST,offer:[]});render();toast('You can add them from Edit any time',()=>put('collections',id,old))},
  pick(b){S.pick={id:b.id};render();$('op1')?.focus({preventScroll:true})},
  unpick(b){S.pick=null;render();$('b-'+b.id)?.focus({preventScroll:true})},
  reps(b){const o=weights(b.id,base(b.id)).o;if(o.length===1)return addSet(b.id,+b.n,o[0]);S.pick={id:b.id,r:+b.n};render()},
- other(b){const v=base(b.id);S.sheet={t:'other',id:b.id,v:{r:S.pick?.r??v.r,w:weights(b.id,v).cur}};sheet()},
- logother(){const{id,v}=S.sheet;if(!v.r)return $('vr-sheet').focus();S.sheet=null;sheet();addSet(id,v.r,v.w)},
- setw(b){S.sheet.v.w=+b.n;sheet()},
- uses(b){S.sheet.kit=S.sheet.kit===b.k?'':b.k;sheet()},
- setpic(b){S.sheet.pic=b.k;sheet()},
- step(b){const v=vals(b.s),x=ex(S.sheet.set?.ex||S.sheet.id),n=b.k==='w'?x?.inc||2.5:1;const l=b.k==='w'&&owned(x?.id,S.sheet.set?places().find(c=>c.id===S.sheet.set.p)||null:here()),nx=l&&(b.n>0?l.find(q=>q>v.w):l.findLast(q=>q<v.w));v[b.k]=l?nx??v.w:Math.max(0,Math.round(((v[b.k]||0)+b.n*n)*100)/100);if(S.sheet.t==='other'&&l)return sheet();$('v'+b.k+'-'+b.s).value=v[b.k]},
  log(b){if(S.pick)addSet(b.id,S.pick.r,+b.n)},
+ logthis(b){const has=c=>boxes(c).some(x=>x.id===b.id);let c=here();if(!has(c)){c=places().find(has);if(c)setPref({place:c.id});else{const{id,...o}=here();put('collections',id,{...o,items:[...o.items,b.id]})}}S.part=null;S.pick={id:b.id};S.focus=1;leave()},
+ other(b){const v=base(b.id);S.sheet={t:'other',id:b.id,v:{r:S.pick?.r??v.r,w:weights(b.id,v).cur}};sheet()},
+ logother(){const{id,v}=S.sheet;if(!v.r)return $('vr').focus();S.sheet=null;sheet();addSet(id,v.r,v.w)},
+ setw(b){S.sheet.v.w=+b.n;sheet()},
+ step(b){const v=vals(),x=ex(S.sheet.set?.ex||S.sheet.id),n=b.k==='w'?x?.inc||2.5:1;const l=b.k==='w'&&owned(x?.id,S.sheet.set?places().find(c=>c.id===S.sheet.set.p)||null:here()),nx=l&&(b.n>0?l.find(q=>q>v.w):l.findLast(q=>q<v.w));v[b.k]=l?nx??v.w:Math.max(0,Math.round(((v[b.k]||0)+b.n*n)*100)/100);if(S.sheet.t==='other'&&l)return sheet();$('v'+b.k).value=v[b.k]},
  editset(b){const s=setsOf(b.d)[b.id];if(!s)return;const v={...s,w:conv(s.w,s.u)};S.sheet={t:'set',d:b.d,id:b.id,set:s,v,w0:v.w};sheet()},
- saveset(){const{d,id,set,v,w0}=S.sheet;if(!v.r)return $('vr-sheet').focus();putSet(d,id,{...set,r:v.r,...(v.w===w0?{}:{w:v.w,u:unit()})});A.close()},
+ saveset(){const{d,id,set,v,w0}=S.sheet;if(!v.r)return $('vr').focus();putSet(d,id,{...set,r:v.r,...(v.w===w0?{}:{w:v.w,u:unit()})});A.close()},
  delset(){const{d,id,set}=S.sheet;putSet(d,id,null);A.close();toast('Set deleted',()=>putSet(d,id,set))},
- newplace(b){S.sheet={t:'place',name:b.n,items:[],q:'',made:{},kit:/home/i.test(b.n)?newKit():null};sheet();$('dlg').scrollTop=0;if(!b.n)$('cname').focus()},
- editplace(){const c=here();S.sheet={t:'place',id:c.id,name:c.name,items:[...c.items],at:c.at,q:'',made:{},kit:c.kit?{u:c.kit.u,w:Object.fromEntries(Object.keys(WK).map(k=>[k,kitList(c.kit,k)])),has:[...c.kit.has]}:/home/i.test(c.name)?newKit():null};sheet();$('dlg').scrollTop=0},
- tick(b){S.sheet.ticked=1;const l=S.sheet.items,i=l.indexOf(b.id);i<0?l.push(b.id):l.splice(i,1);$('a-'+b.id).setAttribute('aria-pressed',i<0);$('saveplace').textContent=saveLabel()},
- make(){const id='u-'+uid();S.sheet.made[id]={name:S.sheet.q.trim(),body:0,kit:S.sheet.kit?.w.dumbbell?.length?'dumbbell':''};S.sheet.items.push(id);S.sheet.q='';S.sheet.warn=0;sheet()},
- saveplace(){const s=S.sheet;if(!s.name.trim()){$('cname').placeholder='Give it a name first';return $('cname').focus()}
+
+ newplace(b){const home=b.n==='Home';D={name:b.n,items:[],q:'',made:{},typed:{},offer:[],home,kit:home?newKit():null};go(home?'new/kit':'new/items')},
+ named(){const n=S.newName?.trim();if(!n)return $('cname').focus();D={...(D&&!D.id?D:{items:[],q:'',made:{},typed:{},offer:[],kit:newKit()}),name:n};go('new/kit')},
+ skipkit(){D.kit=null;D.typed={};go('new/items')},
+ openkit(b){D.open=b.k;render();$('kit-'+b.k).focus()},
+ unown(b){const l=D.kit.w;l[b.k]=l[b.k].filter(x=>conv(...x)!==+b.n);render()},
+ gear(b){const h=D.kit.has,i=h.indexOf(b.k);i<0?h.push(b.k):h.splice(i,1);if(b.k==='bench'&&i<0&&!angles(D.kit).length)h.push('bench-flat');render()},
+ kitnext(){if(!D)return;for(const k in WK)if(!addKit(k)){render();return $('kit-'+k).focus()}
+  if(!D.id)return go('new/items');store(D);D=null;leave(1)},
+ rest(){D.rest=!D.rest;render()},
+ tickall(b){D.items.push(...mix(b.ids.split(',')));render()},
+ tick(b){D.ticked=1;const l=D.items,i=l.indexOf(b.id);i<0?l.push(b.id):l.splice(i,1);$('a-'+b.id).setAttribute('aria-pressed',i<0);$('saveplace').textContent=saveLabel()},
+ make(b){const id='u-'+uid();D.made[id]={name:D.q.trim(),body:0,part:b.p,kit:D.kit?.w.dumbbell?.length?'dumbbell':''};D.items.push(id);D.q='';D.warn=0;render()},
+ saveplace(){if(!D||leaving)return;
   // A name left in the search box: add it if it can only mean a new or exact exercise, otherwise ask once.
-  if(s.q.trim()&&!s.ticked&&!s.warn){
-    if(s.found.exact){if(!s.items.includes(s.found.exact))s.items.push(s.found.exact)}
-    else if(!s.found.any)A.make();
-    else{s.warn=1;sheet();return $('find').scrollIntoView({block:'center'})}
+  if(D.q.trim()&&!D.ticked&&!D.warn){
+    if(D.found.exact){if(!D.items.includes(D.found.exact))D.items.push(D.found.exact)}
+    else{D.warn=1;render();return $('make').scrollIntoView({block:'center'})}
   }
-  if(s.kit)for(const k in WK)addKit(k);s.items.forEach(saveX);const id=s.id||uid();put('collections',id,{name:s.name.trim(),items:s.items,kit:s.kit?{...s.kit,w:Object.fromEntries(Object.entries(s.kit.w).map(([k,l])=>[k,l.map(x=>x[1]===s.kit.u?x[0]:x)]))}:null,at:s.at||Date.now()});if(!s.id)setPref({place:id});A.close();if(!s.id)scrollTo(0,0)},
- delplace(){const id=S.sheet.id,c=all('collections')[id];put('collections',id,null);A.close();scrollTo(0,0);toast('Deleted '+c.name+'. Logged sets are kept.',()=>put('collections',id,c))},
- editex(b){const x=ex(b.id);S.sheet={t:'ex',id:b.id,own:b.id.startsWith('u-'),kit:x.kit||'',pic:picKey(x),name:x.name,body:x.body||0,inc:x.inc||2.5};sheet()},
+  if(!D.items.length)return $('find').focus();
+  const fresh=!D.id;if(fresh)D.seen=NEWEST;const id=store(D);D=null;if(!fresh)return leave(1);S.part=null;S.newName='';setPref({place:id});leave()},
+ editpart(b){D=draft(here());go(b.v)},
+ rename(){S.sheet={t:'rename',name:here().name};sheet();$('rname').focus()},
+ saverename(){const n=S.sheet.name.trim();if(!n)return $('rname').focus();const{id,...c}=here();put('collections',id,{...c,name:n});A.close()},
+ delplace(){if(leaving)return;const{id,...c}=here();put('collections',id,null);S.part=null;leave();toast('Deleted '+c.name+'. Logged sets are kept.',()=>put('collections',id,c))},
+ editex(b){const x=ex(b.id);S.sheet={t:'ex',id:b.id,own:!libOf(b.id),part:x.part||'',kit:x.kit||'',pic:picKey(x),name:x.name,body:x.body||0,inc:x.inc||2.5};sheet();$('dlg').scrollTop=0},
+ uses(b){S.sheet.kit=S.sheet.kit===b.k?'':b.k;sheet()},
+ setpart(b){S.sheet.part=b.p;sheet()},
+ setpic(b){S.sheet.pic=b.k;sheet()},
  inc(b){S.sheet.inc=+b.n;sheet()},
- saveex(){const s=S.sheet;if(!s.name.trim())return $('ename').focus();put('exercises',s.id,{name:s.name.trim(),body:s.body,pic:s.pic,kit:s.kit,inc:s.inc});A.close()},
+ saveex(){const s=S.sheet;if(!s.name.trim())return $('ename').focus();put('exercises',s.id,{name:s.name.trim(),body:s.body,kit:s.kit,inc:s.inc,...(s.pic===slug(s.id)?{}:{pic:s.pic}),...(s.own&&s.part?{part:s.part}:{})});A.close()},
  close(){S.sheet=null;sheet();render()}
 };
 addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b)A[b.dataset.a](b.dataset)});
-addEventListener('submit',e=>{e.preventDefault();addKit(e.target.dataset.k);sheet()});
-addEventListener('input',e=>{const t=e.target,d=t.dataset;if(t.id.startsWith('kit-'))return void((S.sheet.typed??={})[t.id.slice(4)]=t.value);
-  if(d.k){const n=parse(d.k,t.value);if(n!=null)vals(d.s)[d.k]=n}
-  else if(t.id==='find'){S.sheet.q=t.value;S.sheet.ticked=S.sheet.warn=0;$('res').innerHTML=results()}
-  else if(t.id==='cname'||t.id==='ename')S.sheet.name=t.value});
+addEventListener('submit',e=>{e.preventDefault();addKit(e.target.dataset.k);render()});
+addEventListener('keydown',e=>{if(e.key!=='Enter')return;const b={cname:'named',rname:'saverename',ename:'saveex'}[e.target.id];if(b)A[b]();else if(e.target.id==='find')e.target.blur()});
+addEventListener('input',e=>{const t=e.target,d=t.dataset;if(t.id.startsWith('kit-'))return void(D.typed[t.id.slice(4)]=t.value);
+  if(d.k){const n=parse(d.k,t.value);if(n!=null)vals()[d.k]=n}
+  else if(t.id==='find'){D.q=t.value;D.ticked=D.warn=0;$('res').innerHTML=results()}
+  else if(t.id==='cname')S.newName=t.value
+  else if(t.id==='rname'||t.id==='ename')S.sheet.name=t.value});
 addEventListener('focusin',e=>{if(e.target.dataset?.k)e.target.select?.()});
-addEventListener('change',e=>{const d=e.target.dataset;if(d.k)e.target.value=vals(d.s)[d.k]});
+addEventListener('change',e=>{const d=e.target.dataset;if(d.k&&S.sheet)e.target.value=vals()[d.k]});
 addEventListener('pointerdown',()=>down=true,true);for(const n of['pointerup','pointercancel'])addEventListener(n,()=>setTimeout(()=>down=false,60),true);
-addEventListener('hashchange',()=>{render();scrollTo(0,0)});// Another tab of this app changed something, or the app came back after a while (perhaps on a new day).
+history.scrollRestoration='manual';addEventListener('popstate',arrived);
+// Another tab of this app changed something, or the app came back after a while (perhaps on a new day).
 addEventListener('storage',e=>{if(!e.key||e.key.startsWith(PRE)){load();soft()}});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){soft();reg?.update().catch(()=>{})}});
 addEventListener('change',async e=>{if(e.target.id!=='file'||!e.target.files[0])return;try{S.sheet={t:'restore',b:readBackup(await e.target.files[0].text())};sheet()}catch{S.sheet=null;toast('That file isn’t a Workout log backup')}});
@@ -245,6 +397,6 @@ async function install(){
     await navigator.serviceWorker.ready;const ch=new MessageChannel();ch.port1.onmessage=e=>{version=e.data;if(location.hash==='#settings')soft()};reg.active.postMessage('version',[ch.port2]);
   }catch{}
 }
-render();install();
+if(!readLink())render();install();
 // Ask Chrome not to clear our data when the phone runs low on space.
 navigator.storage?.persist?.().catch(()=>{});

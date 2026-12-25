@@ -194,15 +194,12 @@ const incOf=id=>ex(id)?.inc||2.5;
 const slug=id=>id?.slice(2)||'';
 // A picture's name: the one chosen for the exercise, or its own. A stand-in from before it had its own is ignored.
 const picKey=x=>{const own=slug(x?.id);return Object.hasOwn(P,x?.pic||'')&&!(HOW[own]&&libOf(x.id)&&HOW[own].borrowed===x.pic)?x.pic:Object.hasOwn(P,own)?own:'chest-press-machine'};
-function draw([h,b,far,q]){const[x,y]=pts(h),ln=(t,c)=>t?t.split(';').map(l=>`<polyline class="b ${c}" points="${l}"/>`).join(''):'';
- return `<svg class="pic" viewBox="0 0 100 100" aria-hidden="true">${q?q.split(',').map(e=>EQ[e[0]](/[LT]/.test(e[0])?e.slice(1):pts(e.slice(1)))).join(''):''}${ln(far,'far')}${ln(b,'')}<circle cx="${x}" cy="${y}" r="7.5" fill="currentColor"/></svg>`}
-const pic=k=>draw(P[k]);
-// A drawing part of the way (0 to 1) from pose a to pose b.
-const between=(a,b,t)=>a.map((s,i)=>{const to=b[i].match(/-?[\d.]+/g)||[];let n=0;return s.replace(/-?[\d.]+/g,v=>+(+v+(to[n++]-v)*t).toFixed(2))});
+const draw=(k,t,arrows)=>`<svg class="pic" viewBox="0 0 100 100" aria-hidden="true">${drawMove(k,t,arrows)}</svg>`,PICS={};
+const pic=k=>PICS[k]??=draw(k,P[k]);// drawn once, as the lists can show nearly a hundred
 // The moving picture: hold the start, move, hold the finish, return more slowly.
 function phase(ms){const s=ms/1000%4,ease=t=>t*t*(3-2*t);return s<.5?0:s<1.7?ease((s-.5)/1.2):s<2.2?1:1-ease((s-2.2)/1.8)}
 let moveT;
-function animate(){clearInterval(moveT);const h=HOW[slug(S.moving)];if(!h)return;const t0=Date.now(),step=()=>{const m=$('mv');if(!m)return clearInterval(moveT);if(!document.hidden)m.innerHTML=draw(between(h.start,h.finish,phase(Date.now()-t0)))};step();moveT=setInterval(step,40)}
+function animate(){clearInterval(moveT);const k=slug(S.moving);if(!HOW[k])return;const t0=Date.now(),step=()=>{const m=$('mv');if(!m)return clearInterval(moveT);if(!document.hidden)m.innerHTML=draw(k,phase(Date.now()-t0))};step();moveT=setInterval(step,40)}
 
 /* ---------- pages ----------
    The address after # names the page, so Android's back button closes it. Each step into the app is one deeper. */
@@ -330,7 +327,7 @@ function exercise(id){
   const x=ex(id)||{id},h=libOf(id)&&HOW[slug(id)],n=nameOf(id),log=setsByDay(id),[a,b]=h?.labels||['Start','Finish'];
   const has=c=>boxes(c).some(x=>x.id===id),at=here()&&has(here())?here():places().find(has),kit=(at||here())?.kit,can=needOf(x).split(/[+|]/).filter(k=>ANGLES[k]),set=can.filter(k=>angles(kit).includes(k)),blocked=!at&&here()&&!fits(x,here().kit);
   return `${backBar(ex(id)?`<button data-a="editex" data-id="${esc(id)}" id="edx">Edit</button>`:'')}${notice()}<div class="pad ex"><h1>${esc(n)}</h1>${h?`<p class="soft">${worksOf(id)}</p>${favButton(id)}
-   ${S.moving===id?`<div class="mv" id="mv"></div>`:`<div class="two"><figure>${draw(h.start)}<figcaption>${a}</figcaption></figure><figure>${draw(h.finish)}<figcaption>${b}</figcaption></figure></div>`}
+   ${S.moving===id?`<div class="mv" id="mv"></div>`:`<div class="two"><figure>${draw(h.id,0,true)}<figcaption>${a}</figcaption></figure><figure>${draw(h.id,1)}<figcaption>${b}</figcaption></figure></div>`}${moveNote(h.id)?`<p class="soft mnote" id="mnote">${esc(moveNote(h.id))}</p>`:''}
    <button class="fill wide" data-a="move" data-id="${esc(id)}" id="move">${S.moving===id?'Show '+a.toLowerCase()+' and '+b.toLowerCase():'Show it moving'}</button>
    <ol>${h.steps.map(s=>`<li>${esc(s)}</li>`).join('')}</ol>${can.length?`<p class="angle"><b>Bench position:</b> ${(set.length?set:can).map(k=>ANGLES[k][0].toLowerCase()).join(' or ')}${blocked?`<span class="soft">. Your bench at ${esc(here().name)} doesn’t have this ticked.</span>`:''}</p>`:''}<p class="avoid"><b>Avoid:</b> ${esc(h.avoid)}</p>`:`${x.part?`<p class="soft">${esc(x.part)}</p>`:''}${ex(id)?favButton(id):''}<div class="mv">${pic(picKey(x))}</div>`}
    ${canGap(id,at)?`<button class="row fill see" data-a="gaps" data-id="${esc(id)}" data-p="${esc(at.id)}" id="gapex"><span class="tx"><b>Weights at ${esc(at.name)}</b><small>${gapText(id,at)}</small></span><span aria-hidden="true">›</span></button>`:''}
@@ -381,9 +378,9 @@ function progress(){
   ${ch.length>3?`<div class="pad"><button class="fill wide" data-a="morech" id="morech" style="margin-top:10px">${S.moreCh?'Show fewer':'Show more changes'}</button></div>`:!ch.length&&!stuck.length?'<p class="pad soft" id="nochange">Nothing yet. When a weight goes up or down, you’ll see it here, and why.</p>':''}
   <h2 class="pad gh">Your exercises</h2>${ids.filter(id=>ser[id].length).slice(0,S.moreEx?999:6).map(id=>row(id,`<span class="th">${pic(picKey(ex(id)||{id}))}</span>`,esc(nameOf(id)),'Best '+esc(setText(bestsOf(ser[id]).lift.top)),'l-'+esc(id),spark(ser[id]))).join('')}
   ${ids.length>6?`<div class="pad"><button class="fill wide" data-a="moreex" id="moreex" style="margin-top:10px">${S.moreEx?'Show fewer':'Show all '+ids.length}</button></div>`:''}`}
-// Every set in kg, by workout. Whether a press or deadlift used a barbell isn't saved, so it goes by the weights owned there, or else by the exercise's picture.
+// Every set in kg, by workout. Whether a press or deadlift used a barbell isn't saved, so it goes by the weights owned there, or else counts as two dumbbells, as in the pictures.
 function liftLog(){
-  const bar=s=>{const k=own(all('collections'),s.p)?.kit,has=t=>k&&kitList(k,t).some(([w,u])=>Math.abs(kilos({w,u})-kilos(s))<.3);return has('barbell')!==has('dumbbell')?has('barbell'):/(^|,)B/.test(HOW[slug(s.ex)]?.start[3]||'')};
+  const bar=s=>{const k=own(all('collections'),s.p)?.kit,has=t=>k&&kitList(k,t).some(([w,u])=>Math.abs(kilos({w,u})-kilos(s))<.3);return has('barbell')&&!has('dumbbell')};
   return groups().map(g=>({t:g.at,sets:g.sets.map(s=>({id:s.ex,w:kilos(s),r:s.r,barbell:OR_BARBELL.includes(bare(s.ex))&&bar(s)}))}))}
 const thing=(k,c,bg)=>{const[a,b,d]=THING_PICS[k];return `<svg viewBox="0 0 100 64" aria-hidden="true"><path fill="${c}" d="${a}"/><path fill="${bg}" d="${b}"/>${d?`<path fill="${c}" d="${d}"/>`:''}</svg>`};
 const THING_NAMES={duck:'Ducks',lion:'Lions',piano:'Pianos',car:'Cars',elephant:'Elephants',bus:'Buses',bell:'Big Ben',plane:'Planes',whale:'Whales',station:'Space',tower:'Eiffel'};

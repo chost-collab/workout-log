@@ -16,10 +16,10 @@ const names = page => page.locator('.box .nm').allTextContents();
 const link = b => './#add=' + Buffer.from(JSON.stringify({ format: 'workout-log-backup', v: 1, ...b })).toString('base64url');
 const visit = async (page, url) => { await page.goto('about:blank'); await page.goto(url); };
 
-test('every exercise has a body part, steps and a start and finish that match', async ({ page }) => {
+test('every exercise has a body part, steps and a picture that moves', async ({ page }) => {
   const bad = await page.evaluate(() => {
-    const count = p => p.map(s => (s.match(/-?[\d.]+/g) || []).length).join(), known = { ...WK, ...GEAR, ...ANGLES, machine: 1 };
-    return EX.filter(e => !PARTS.includes(e.part) || e.steps.length !== 3 || !e.avoid || !e.works || count(e.start) !== count(e.finish) || !P[e.id]
+    const broken = id => !drawn(id) || [0, .3, .7, 1].some(t => /NaN|undefined|Infinity/.test(drawMove(id, t, !t))) || drawMove(id, 0) === drawMove(id, 1), known = { ...WK, ...GEAR, ...ANGLES, machine: 1 };
+    return EX.filter(e => !PARTS.includes(e.part) || e.steps.length !== 3 || !e.avoid || !e.works || broken(e.id) || P[e.id] == null
       || (e.needs || '').split(/[+|]/).some(n => n && !known[n])).map(e => e.id).concat(EX.length === new Set(EX.map(e => e.id)).size ? [] : ['duplicate']);
   });
   expect(bad).toEqual([]);
@@ -31,7 +31,7 @@ test('the how-to page shows steps and a moving picture, and logs from there', as
   await page.tap('#h-x-goblet-squat');
   await expect(page.locator('li')).toHaveCount(3);
   await expect(page.locator('#yt')).toHaveAttribute('href', 'https://www.youtube.com/results?search_query=how%20to%20Goblet%20squat');
-  await page.tap('#move'); const a = await page.innerHTML('#mv');
+  await expect(page.locator('.two svg')).toHaveCount(2); await page.tap('#move'); const a = await page.innerHTML('#mv');
   await expect.poll(() => page.innerHTML('#mv')).not.toBe(a);
   await page.tap('#logthis'); await expect(page.locator('.ask .nm')).toHaveText('Goblet squat');
   await page.tap('#op1'); await page.tap('#op1');

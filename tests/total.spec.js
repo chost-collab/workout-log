@@ -31,7 +31,7 @@ test('an overhead press counts once with a barbell and twice with dumbbells', as
   const at = w => ({ collections: { g: { ...G, kit: kit(w) } } }), log = [[0, O, 20, 10]];
   await seed(page, log, at({ dumbbell: [20], barbell: [40] })); await page.tap('#t-progress'); await expect(kg(page)).toHaveText('400 kg lifted this week');
   await seed(page, log, at({ dumbbell: [10], barbell: [20] })); await expect(kg(page)).toHaveText('200 kg lifted this week');
-  await seed(page, log); await expect(kg(page)).toHaveText('400 kg lifted this week'); // unknown: goes by the picture, which has dumbbells
+  await seed(page, log); await expect(kg(page)).toHaveText('400 kg lifted this week'); // unknown: counts as two dumbbells
 });
 
 test('each period adds up its own days, and changing it goes back to the heaviest thing', async ({ page }) => {

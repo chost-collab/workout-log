@@ -123,6 +123,23 @@ function afterSet(id, done, planned, steps) {
   if (up !== null && r >= hi + (bigStep(w, up) ? 5 : 2)) return { w: up, aim: lo, drop: false, why: 'up' };
   return { w, aim: Math.min(r, hi), drop: false, why: 'same' };
 }
+// Exercises to add to the end of a plan: up to 3 recommended, for the areas picked and with the least trained first, then the rest,
+// and last (move) the ones that would mean moving the bench. sets counts what the plan already has, as { area: sets }.
+function extrasFor(areas, have, inPlan, sets = {}, favs = [], known = [], bench = '') {
+  const open = have.filter(e => !inPlan.includes(e.id)), used = inPlan.map(id => moveOf(id)?.[0]), rec = [];
+  const score = e => { const k = moveOf(e.id); return (k[2] || 0) * 2 + (used.includes(k[0]) ? 0 : 4) + (favs.includes(e.id) ? 3 : 0) + (known.includes(e.id) ? 1 : 0) + (bench && e.bench ? 2.5 : 0); };
+  const best = open.filter(e => areas.includes(e.part) && moveOf(e.id)?.[2] && benchOk(e, bench)).sort((a, b) => score(b) - score(a)), count = Object.fromEntries(areas.map(a => [a, sets[a] || 0]));
+  while (rec.length < 3) {
+    const left = best.filter(e => !rec.includes(e)); if (!left.length) break;
+    const fresh = left.filter(e => !rec.some(r => moveOf(r.id)[0] === moveOf(e.id)[0])), from = fresh.length ? fresh : left, area = [...new Set(from.map(e => e.part))].sort((a, b) => count[a] - count[b])[0], e = from.find(e => e.part === area);
+    rec.push(e); count[area] += 3;
+  }
+  const rest = open.filter(e => !rec.includes(e)), ok = rest.filter(e => benchOk(e, bench));
+  return { rec, same: ok.filter(e => areas.includes(e.part)), other: ok.filter(e => !areas.includes(e.part)), move: rest.filter(e => !benchOk(e, bench)) };
+}
+// How much longer a plan takes with one more exercise, in minutes
+const extraMins = (list, ex, sets) => Math.max(1, Math.round((planTime([...list, { ex, sets }]) - planTime(list)) / 60));
+
 // What to offer next: the plan's own next exercise, then the closest match to it, then the rest in plan order.
 function nextChoices([first, ...more]) {
   const [m, c] = moveOf(first) || ['', 0];

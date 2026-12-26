@@ -18,7 +18,7 @@ for (const area of ['Core', 'Legs']) test(`an hour of ${area.toLowerCase()} fill
 });
 
 test('a plan that runs out of exercises says so, and fills up when more are added', async ({ page }) => {
-  await seed(page, ['x-sit-up', 'x-leg-raise']); await plan(page, 'Core', 60); await expect(page.locator('.prow')).toHaveCount(2); await expect(page.locator('#short')).toContainText('everything for core'); const was = await mins(page);
+  await seed(page, ['x-sit-up', 'x-leg-raise']); await plan(page, 'Core', 60); await expect(page.locator('.prow')).toHaveCount(2); await expect(page.locator('#short')).toContainText('enough for core to fill 60 minutes'); const was = await mins(page);
   await tap(page, '#addmoreex'); await expect(page.locator('#saveplace')).toBeVisible(); await tap(page, '#back'); await expect(page.locator('#short')).toBeVisible();
   await tap(page, '#addmoreex'); await page.fill('#find', 'dead bug'); await page.tap('#a-x-dead-bug'); await page.fill('#find', 'crunch'); await page.tap('#a-x-bicycle-crunch'); await tap(page, '#saveplace');
   await expect(page.locator('#plansum')).toBeVisible(); await expect(page.locator('.prow')).toHaveCount(4); expect(await mins(page)).toBeGreaterThan(was);
@@ -39,4 +39,18 @@ test('every exercise has steps, a drawing, a movement and muscles, and draws all
 test('the new ones are offered once at a place with equipment', async ({ page }) => {
   await seed(page, ['x-biceps-curl']); await page.evaluate(() => { const { id, ...c } = places()[0]; put('collections', id, { ...c, seen: 2 }); render(); }); await tap(page, '#go-h');
   await expect(page.locator('#offer')).toContainText('26 more exercises'); await page.tap('#addoffer'); await page.reload(); await expect(page.locator('#offer')).toHaveCount(0); expect(await page.evaluate(() => here().items.length)).toBe(27);
+});
+
+test('a place with no equipment list is offered new ones that need no equipment, so core can be picked', async ({ page }) => {
+  const gym = ['x-chest-press-machine', 'x-lat-pulldown']; await page.evaluate(items => { localStorage.setItem('workoutlog.collections', JSON.stringify({ h: { name: 'Gym', items, kit: null, at: 1, seen: 2 } })); localStorage.setItem('workoutlog.prefs', JSON.stringify({ main: { unit: 'kg', place: 'h' } })); }, gym); await page.reload();
+  await tap(page, '#go-h'); await expect(page.locator('#offer')).toContainText('that need no equipment'); await page.tap('#addoffer'); await calm(page);
+  const added = await page.evaluate(() => here().items.slice(2).map(id => [ex(id).part, needOf(ex(id))])); expect(added.length).toBeGreaterThan(8); expect(added.every(([, n]) => !n)).toBe(true); expect(added.filter(([p]) => p === 'Core').length).toBeGreaterThan(5);
+  await tap(page, '#finish'); await tap(page, '#pl-h'); await expect(page.locator('#ar-Core')).toBeVisible();
+});
+
+test('plans use the time asked for, and never go over it with supersets on', async ({ page }) => {
+  await seed(page); const out = await page.evaluate(() => { const short = [], over = [], h = places()[0], all = Object.keys(AREAS);
+    for (const rest of [60, 90, 120]) { chosenRest = rest; for (const t of [20, 30, 45, 60]) { for (const a of all) { const m = planMins(makePlan([a], t, haveAt(h)).list); if (m < t * .8) short.push([a, t, rest, m]); }
+      for (let i = 1; i < 64; i++) for (const ssf of [0, 1]) { setPref({ ss: 1, ssf }); const p = planned({ p: 'h', areas: all.filter((_, k) => i >> k & 1), limit: t }); if (minsFor(p) > t && minsFor(p) > planMins(makePlan(p.areas, t, haveAt(h)).list)) over.push([p.areas.join(), t, rest, ssf, minsFor(p)]); } } } return { short, over }; });
+  expect(out.over).toEqual([]); expect(out.short).toEqual([]);
 });

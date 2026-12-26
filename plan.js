@@ -28,10 +28,10 @@ const ONE_SIDE = ['dumbbell-row', 'bulgarian-split-squat', 'reverse-lunge', 'ste
 // What each area needs, most useful first. Each entry lists movements to try in order.
 const AREAS = {
   Legs: [['squat', 'lunge'], ['hinge', 'glute', 'ham'], ['quad', 'lunge'], ['ham', 'glute'], ['calf', 'glute', 'hip'], ['glute', 'hip', 'ham'], ['lunge', 'squat'], ['hip', 'calf', 'glute']],
-  Chest: [['press', 'incline'], ['incline', 'fly'], ['fly', 'press'], ['press', 'pullover'], ['pullover', 'fly']],
-  Back: [['pulldown', 'row'], ['row', 'upperback'], ['upperback', 'reardelt', 'row'], ['lowback', 'hinge', 'reardelt'], ['reardelt', 'row', 'shrug']],
-  Shoulders: [['overhead'], ['side'], ['reardelt', 'front'], ['overhead', 'side', 'front'], ['side', 'front']],
-  Arms: [['biceps', 'forearm'], ['triceps'], ['forearm', 'biceps'], ['triceps'], ['biceps', 'triceps']],
+  Chest: [['press', 'incline'], ['incline', 'fly'], ['fly', 'press'], ['press', 'pullover'], ['pullover', 'fly'], ['press', 'incline'], ['fly', 'incline'], ['press', 'pullover']],
+  Back: [['pulldown', 'row'], ['row', 'upperback'], ['upperback', 'reardelt', 'row'], ['lowback', 'hinge', 'reardelt'], ['reardelt', 'row', 'shrug'], ['pulldown', 'row'], ['row', 'upperback', 'shrug'], ['shrug', 'hinge', 'pulldown']],
+  Shoulders: [['overhead'], ['side'], ['reardelt', 'front'], ['overhead', 'side', 'front'], ['side', 'front'], ['reardelt', 'front'], ['overhead', 'side'], ['front', 'side', 'reardelt']],
+  Arms: [['biceps', 'forearm'], ['triceps'], ['forearm', 'biceps'], ['triceps'], ['biceps', 'triceps'], ['triceps', 'forearm'], ['forearm', 'biceps'], ['triceps', 'biceps']],
   Core: [['crunch', 'brace'], ['legraise', 'brace'], ['twist', 'obliques'], ['brace', 'crunch'], ['obliques', 'twist'], ['legraise', 'crunch'], ['twist', 'brace'], ['brace', 'crunch', 'obliques']],
 };
 // Movements that train much the same muscles.
@@ -69,7 +69,8 @@ function makePlan(areas, limit, all, favs = [], known = [], bench = '') {
   const n = areas.length, used = new Set(), queue = [], most = limit ? (n === 1 ? (limit > 45 ? 8 : 5) : 8) : n === 1 ? 4 : 6;
   const score = id => moveOf(id)[2] * 2 + (favs.includes(id) ? 3 : 0) + (known.includes(id) ? 1 : 0) + (benched.includes(id) ? 2.5 : 0), best = l => l.sort((x, y) => score(y.id) - score(x.id))[0];
   const order = Object.keys(AREAS).filter(a => areas.includes(a));
-  for (let i = 0; i < 8; i++) for (const a of order) {
+  // After its eight places, an area takes whatever is left, so an hour is only short when there is nothing more to do.
+  for (let i = 0; i < (limit ? 16 : 8); i++) for (const a of order) {
     const left = have.filter(e => e.part === a && moveOf(e.id)?.[2] && !used.has(e.id));
     let pick;
     for (const m of AREAS[a][i] || []) {
@@ -77,15 +78,15 @@ function makePlan(areas, limit, all, favs = [], known = [], bench = '') {
       // The first movement wins, unless a later one uses the bench that is out and does clearly better.
       if (now && (!pick || benched.includes(now.id) && !benched.includes(pick.id) && score(now.id) - 2 > score(pick.id))) pick = now;
     }
-    if (!pick && i === 0) pick = best(left);
+    if (!pick && (i === 0 || i > 7)) pick = best(left);
     if (pick) { used.add(pick.id); queue.push({ ex: pick.id, area: a }); }
   }
   const fill = sets => { const l = []; for (const q of queue) if (l.length < most && (!limit || planTime([...l, { ...q, sets }]) <= limit * 60)) l.push({ ...q, sets }); return l; };
   const cover = l => new Set(l.map(e => e.area)).size;
   let list = fill(3);
   if (limit && cover(list) < n) { const two = fill(2); if (cover(two) > cover(list)) list = two; }
-  // Nothing left to add, but time to spare: a fourth set for as many as fit, first ones first.
-  if (limit && list.length === Math.min(most, queue.length)) for (const e of list) if (e.sets === 3 && planTime(list) + setTime(e.ex) <= limit * 60) e.sets = 4;
+  // Nothing more fits, but there is time to spare: a fourth set for as many as fit, first ones first.
+  if (limit) for (const e of list) if (e.sets === 3 && planTime(list) + setTime(e.ex) <= limit * 60) e.sets = 4;
   const missed = order.filter(a => !list.some(e => e.area === a));
   const rank = e => e.area === 'Core' ? 2 : moveOf(e.ex)[1] ? 0 : 1; // big moves first, stomach last
   return { list: list.sort((a, b) => rank(a) - rank(b)).map(({ ex, sets }) => ({ ex, sets })), missed, none: missed.filter(a => !areasFor(have).includes(a)) }; // none: nothing for that area with the bench where it is

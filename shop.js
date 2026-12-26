@@ -63,16 +63,18 @@ function shopPage(c) {
   ${l.length ? '' : '<div class="nofav"><h2>You’re well set up</h2><p class="soft">Nothing would make much difference right now. This changes as you get stronger.</p></div>'}
   <div class="pad" style="padding-top:16px">${dbs > 1 ? '<p class="small soft" id="adjtip">Thinking of getting more than one pair? An adjustable set covers every weight here and takes up less room.</p>' : ''}${c.skip?.length ? '<button class="fill wide" style="margin-top:14px" data-a="buyall" id="buyall">Show the ones you hid</button>' : ''}</div>`}
 const shopPlaces = () => { const l = places().filter(c => c.kit && shopFor(c).length); return l.length ? `<section class="panel" style="margin-top:22px"><h2>What to buy next</h2>${l.map(c => `<button class="row chg" data-a="shop" data-id="${esc(c.id)}" id="shop-${esc(c.id)}"><span class="tx"><b>For ${esc(c.name)}</b><small>${esc(shopLine(c))}</small></span><span aria-hidden="true">›</span></button>`).join('')}</section>` : '' };
+// The place the page is about, which isn't always the one a workout is going on at.
+const shopAt = () => places().find(c => route() === 'shop/' + c.id) || here();
 const SHOP_ACTS = {
-  shop(b) { S.buy = undefined; if (b.id && !cur()) setPref({ place: b.id }); go('shop') },
-  buyopen(b) { const l = shopFor(here()), now = S.buy === undefined ? l[0]?.key : S.buy; S.buy = now === b.k ? null : b.k; render() },
-  notbuy(b) { const { id, ...c } = here(); S.buy = undefined; put('collections', id, { ...c, skip: [...(c.skip || []), b.k] }); render(); toast('Hidden', () => put('collections', id, c)) },
-  buyall() { const { id, skip, ...c } = here(); put('collections', id, c); render() },
+  shop(b) { S.buy = undefined; go('shop/' + (b.id || here().id)) },
+  buyopen(b) { const l = shopFor(shopAt()), now = S.buy === undefined ? l[0]?.key : S.buy; S.buy = now === b.k ? null : b.k; render() },
+  notbuy(b) { const { id, ...c } = shopAt(); S.buy = undefined; put('collections', id, { ...c, skip: [...(c.skip || []), b.k] }); render(); toast('Hidden', () => put('collections', id, c)) },
+  buyall() { const { id, skip, ...c } = shopAt(); put('collections', id, c); render() },
   // Adds it to the equipment, and offers the exercises it opens up the next time the place is open.
-  bought(b) { const { id, ...c } = here(), g = shopFor(here()).find(g => g.key === b.k); if (!g) return;
-    if (g.kind && g.kind !== 'dumbbell') { D = draft(here()); D.open = g.kind; return go('place/kit') } // asks which weights
+  bought(b) { const { id, ...c } = shopAt(), g = shopFor(shopAt()).find(g => g.key === b.k); if (!g) return;
+    if (g.kind && g.kind !== 'dumbbell') { if (cur() && here().id !== id) return toast('Finish this workout first, then add it'); setPref({ place: id }); D = draft(here()); D.open = g.kind; return go('place/kit') } // asks which weights
     const w = g.kind && [g.w, unit()], kit = withGood(c.kit, g, w), add = g.opens.filter(i => !c.items.includes(i));
-    if (g.kind) kit.w[g.kind] = kit.w[g.kind].sort((x, y) => conv(...[x].flat().concat(c.kit.u).slice(0, 2)) - conv(...[y].flat().concat(c.kit.u).slice(0, 2)));
+    if (g.kind) kit.w[g.kind] = kit.w[g.kind].sort((x, y) => conv(...[x].flat().concat(kit.u).slice(0, 2)) - conv(...[y].flat().concat(kit.u).slice(0, 2)));
     S.buy = undefined; put('collections', id, { ...c, kit, items: [...c.items, ...add] }); for (const i of add) if (!all('exercises')[i]) { const x = libOf(i); put('exercises', i, { name: x.name, body: x.body, kit: '', inc: 2.5 }) }
-    render(); scrollTo(0, 0); toast(add.length ? `Added to ${here().name}, with ${plural(add.length, 'new exercise')}` : `Added to ${here().name}`, () => put('collections', id, c)) },
+    render(); scrollTo(0, 0); toast(add.length ? `Added to ${c.name}, with ${plural(add.length, 'new exercise')}` : `Added to ${c.name}`, () => put('collections', id, c)) },
 };

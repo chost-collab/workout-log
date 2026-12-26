@@ -305,7 +305,7 @@ function home(){
   <div class="grid">${shown.map(x=>{const e=x.id,n=esc(x.name),v=base(e),p=last(e),done=mine.filter(s=>s.ex===e),q=pv&&pl.list.find(q=>q.ex===e),full=q&&q.done>=q.sets,next=q&&pl.left[0]?.ex===e;
     if(S.pick?.id===e){const w=S.pick.r!=null,{o,cur}=w?weights(e,v):holds(e)?{o:three(by5(v.r),v.r>=60?15:5,5),cur:by5(v.r)}:{o:three(v.r,2,1),cur:v.r};
       return `<div class="box ask" role="group" aria-label="${n}, choose ${w?'weight':holds(e)?'time':'reps'}"><b class="nm">${n}</b>${noteOf(e)?`<small class="nt">${esc(noteOf(e))}</small>`:''}${o.map((k,i)=>`<button class="o ${k===cur&&!v.none?'same':''}" data-a="${w?'log':'reps'}" data-id="${esc(e)}" data-n="${k}" id="op${i}">${w?(k?k+' '+unit():'No weight'):amount(e,k)}</button>`).join('')}${!w&&canFind(e)?`<button class="tst" data-a="find" data-id="${esc(e)}" id="tst">Not sure? Test it</button>`:''}<footer><button data-a="${w?'pick':'unpick'}" data-id="${esc(e)}" id="bk"><span aria-hidden="true">‹ </span>${w?amount(e,S.pick.r):'Back'}</button>${w&&canGap(e,c)?`<button data-a="gaps" data-id="${esc(e)}" data-p="${esc(c.id)}" id="gp" aria-label="Gaps between weights">Gaps</button>`:''}<button data-a="other" data-id="${esc(e)}" id="ot">Other</button></footer></div>`}
-    return `<div class="box${next?' next':''}"><button class="hit" data-a="pick" data-id="${esc(e)}" id="b-${esc(e)}"><span class="art">${pic(picKey(x))}<span class="pips">${'<i></i>'.repeat(Math.min(done.length,8))}${q?'<i class="no"></i>'.repeat(Math.max(0,Math.min(q.sets,8)-done.length)):''}</span>${next?`<span class="tag">${pl.left.some(q=>q.ex===mate(pl.pairs,e))?'Superset':'Next'}</span>`:full?'<span class="tag did">✓ Done</span>':''}</span><span class="cap"><span class="nm">${n}</span><small>${q&&!full&&q.w?(done.length?`Set ${q.done+1} of ${q.sets}`:plural(q.sets,'set'))+', try '+weightText(q.w,q.u):q&&!done.length?plansets(q):done.length?(q?`${q.done} of ${plural(q.sets,'set')}`:plural(done.length,'set'))+', '+esc(fmt(done.at(-1))):p?'Last '+esc(fmt(p)):startOfEx(e)?'Start at '+esc(fmt({ex:e,...startOfEx(e)})):'New to you'}</small></span></button>${q?full?'':`<button class="swp once" data-a="swapex" data-id="${esc(e)}" id="sx-${esc(e)}" aria-label="Swap ${n}"><span>Swap</span></button>`:`<button class="fav" data-a="star" data-id="${esc(e)}" id="st-${esc(e)}" aria-pressed="${isFav(e)}" aria-label="Favourite: ${n}">${star(isFav(e))}</button>`}<button class="how" data-a="go" data-v="ex/${esc(e)}" id="h-${esc(e)}" aria-label="How to do ${n}"><span>?</span></button></div>`}).join('')}</div>
+    return `<div class="box${next?' next':''}"><button class="hit" data-a="pick" data-id="${esc(e)}" id="b-${esc(e)}"><span class="art">${pic(picKey(x))}<span class="pips">${'<i></i>'.repeat(Math.min(done.length,8))}${q?'<i class="no"></i>'.repeat(Math.max(0,Math.min(q.sets,8)-done.length)):''}</span>${next?`<span class="tag">${pl.left.some(q=>q.ex===mate(pl.pairs,e))?'Superset':'Next'}</span>`:full?'<span class="tag did">✓ Done</span>':''}</span><span class="cap"><span class="nm">${n}</span><small>${q&&!full&&q.w?(done.length?`Set ${q.done+1} of ${q.sets}`:plural(q.sets,'set'))+', try '+weightText(q.w,q.u):q&&!done.length?plansets(q):done.length?(q?`${q.done} of ${plural(q.sets,'set')}`:plural(done.length,'set'))+', '+esc(fmt(done.at(-1))):p?'Last '+esc(fmt(p)):startOfEx(e)?'Start at '+esc(fmt({ex:e,...startOfEx(e)})):'Not logged yet'}</small></span></button>${q?full?'':`<button class="swp once" data-a="swapex" data-id="${esc(e)}" id="sx-${esc(e)}" aria-label="Swap ${n}"><span>Swap</span></button>`:`<button class="fav" data-a="star" data-id="${esc(e)}" id="st-${esc(e)}" aria-pressed="${isFav(e)}" aria-label="Favourite: ${n}">${star(isFav(e))}</button>`}<button class="how" data-a="go" data-v="ex/${esc(e)}" id="h-${esc(e)}" aria-label="How to do ${n}"><span>?</span></button></div>`}).join('')}</div>
  ${pv&&pl.left.length>1?'<div class="pad"><button class="fill wide" data-a="go" data-v="next" id="different">Do a different one next</button></div>':'<div class="pad"><button class="fill wide" data-a="editpart" data-v="place/items" id="change">Change exercises</button></div>'}
   <button class="today" data-a="go" data-v="workout" id="today"><span>${pl?.total?`<b>${pl.left.length?'Your plan':'Plan done'}</b> ${pl.got} of ${plural(pl.total,'set')}`:`<b>This workout</b> ${mine.length?plural(mine.length,'set'):'No sets yet'}`}</span><span><span aria-hidden="true"> ›</span></span></button>${restBar()}`}
 
@@ -421,11 +421,13 @@ function planList(c){
   ${none.length?`<p class="pad small" style="padding-top:14px" id="nobench">You have nothing for ${listOf(none)} with the bench at ${benchName(p.bench)}.</p>`:''}${missed.length?`<p class="pad small" style="padding-top:14px" id="missed">${p.limit?p.limit+' minutes isn’t long enough to fit in':'There wasn’t room for'} ${listOf(missed)} too.</p>`:''}
   ${S.pairing?pairTools(p):ssSwitch(p)}${p.list.map((q,i)=>{const n=esc(nameOf(q.ex)),m=mate(pairsIn(p),q.ex),a=m&&p.list[i+1]?.ex===m,z=m&&!a;if(S.pairing)return m?'':`<button class="row pk" data-a="pickpair" data-id="${esc(q.ex)}" id="pp-${esc(q.ex)}" aria-pressed="${S.pairing.includes(q.ex)}"><span class="th">${pic(picKey(ex(q.ex)))}</span><span class="tx"><b>${n}</b><small>${worksOf(q.ex)}</small></span><i>${S.pairing.includes(q.ex)?'✓':''}</i></button>`;return `${a?`<div class="ssh"><b>Superset</b><button data-a="unpair" data-id="${esc(q.ex)}" id="up-${esc(q.ex)}">Unpair</button></div>`:''}<div class="prow${a?' ssa':z?' ssz':''}"><button class="row" data-a="go" data-v="ex/${esc(q.ex)}" id="p-${esc(q.ex)}" aria-label="How to do ${n}"><span class="th">${pic(picKey(ex(q.ex)))}</span><span class="tx"><b>${n}</b><span>${plansets(q)}${q.w?', '+weightText(q.w,q.u):''}</span><small${/^(up|set)$/.test(q.why)?' class="better"':''}>${moveTo(q.ex,p.bench,c)?`Move the bench to ${benchName(moveTo(q.ex,p.bench,c))}. `:''}${whyText(q)}</small></span></button><button class="fill once" data-a="swapex" data-id="${esc(q.ex)}" id="sx-${esc(q.ex)}" aria-label="Swap ${n}">Swap</button></div>`}).join('')}
   ${S.pairing?'':`<div class="ptools">${pairTools(p)}${p.list.length?savedTools(p):''}</div>`}${p.list.length&&!S.pairing?restPick()+'<div class="foot"><button class="go once" data-a="startplan" id="startplan">Start workout</button></div>':''}`}
+// A place with an equipment list is your own, so nothing there is ever taken by someone else.
+const canBeBusy=c=>!hasKit(c?.kit);
 // After an exercise is done, or any time: which one to do next. It only changes the order.
 function nextPage(g){
   const c=nextChoices(g.left.map(q=>q.ex)),l=doneNow().at(-1),was=l&&g.list.find(q=>q.ex===l.ex&&q.done>=q.sets);
   const row=(id,tag,first)=>{const q=g.left.find(q=>q.ex===id);return `<button class="row once ${first?'rec':'alt'}" data-a="choosenext" data-id="${esc(id)}" id="nx-${esc(id)}"><span class="th">${pic(picKey(ex(id)))}</span><span class="tx">${tag?`<span class="tag${first?'':' did'}">${tag}</span>`:''}<b>${esc(nameOf(id))}</b><small>${q.w?`${plural(q.sets-q.done,'set')}${q.done?' left':''} at ${weightText(q.w,q.u)}`:q.done?plural(q.sets-q.done,'set')+' left':plansets(q)}</small></span></button>`};
-  return `${backBar()}${notice()}<div class="pad ex"><h1>${l?'What’s next?':'Where do you want to start?'}</h1><p class="soft">${was?esc(nameOf(was.ex))+' done.':'If it’s busy, pick another. Nothing drops out of your plan.'}</p><div class="recs">${row(c.first,'Next in your plan',1)}</div>
+  return `${backBar()}${notice()}<div class="pad ex"><h1>${l?'What’s next?':'Where do you want to start?'}</h1><p class="soft">${was?esc(nameOf(was.ex))+' done.':(canBeBusy(here())?'If it’s busy, pick another. ':'')+'Nothing drops out of your plan.'}</p><div class="recs">${row(c.first,'Next in your plan',1)}</div>
   ${c.more.length?`<h2>Or do one of these first</h2><div class="recs">${c.more.map(q=>row(q.id,q.best?'Best alternative':'')).join('')}</div>`:''}</div>${restBar()}`}
 // Adding to the end of the plan going on. Offered on its last exercise and after it, however many have been added.
 function addPage(g,c){
@@ -710,8 +712,8 @@ function earnedPage(id){
 /* ---------- places: set up in two steps, and change later ---------- */
 let D=null;// the place being set up or changed; nothing is saved until its button is tapped
 // Android may reload an app left in the background, so a half-finished setup is kept until this window closes.
-function keepDraft(){try{if(D||S.newName||S.plan||S.rest)sessionStorage.setItem(PRE+'draft',JSON.stringify({D,name:S.newName,plan:S.plan,rest:S.rest}));else sessionStorage.removeItem(PRE+'draft')}catch{}}
-function findDraft(){try{const o=JSON.parse(sessionStorage.getItem(PRE+'draft'));if(isObj(o?.rest))S.rest=o.rest;if(o&&route())S.plan=o.plan;if(o&&/^(new|place\/)/.test(route())){D=o.D;S.newName=o.name}}catch{}}
+function keepDraft(){try{if(D||S.newName||S.plan||S.rest||S.find)sessionStorage.setItem(PRE+'draft',JSON.stringify({D,name:S.newName,plan:S.plan,rest:S.rest,find:S.find}));else sessionStorage.removeItem(PRE+'draft')}catch{}}
+function findDraft(){try{const o=JSON.parse(sessionStorage.getItem(PRE+'draft'));if(isObj(o?.rest))S.rest=o.rest;if(o&&route())S.plan=o.plan;if(isObj(o?.find)&&route()==='find/'+o.find.id)S.find=o.find;if(o&&/^(new|place\/)/.test(route())){D=o.D;S.newName=o.name}}catch{}}
 const newKit=()=>({u:unit(),w:{},has:[],mid:1});
 const draft=c=>({id:c.id,name:c.name,items:[...c.items],at:c.at,offer:c.offer||[],seen:c.seen,q:'',made:{},typed:{},kit:c.kit?{u:c.kit.u,w:Object.fromEntries(Object.keys(WK).map(k=>[k,kitList(c.kit,k)])),has:[...c.kit.has],mid:1}:null});
 const kitText=kit=>{const l=Object.entries(WK).filter(([k])=>kit?.w[k]?.length).map(([k,n])=>n+' '+kitList(kit,k).map(x=>conv(...x)).join(', ')+' '+unit());return[...l,...Object.entries(GEAR).filter(([k])=>kit?.has.includes(k)).map(([k,n])=>n+(k==='bench'&&angles(kit).length?' ('+angles(kit).map(a=>ANGLES[a][0].toLowerCase()).join(', ')+')':''))].join(', ')};
@@ -785,7 +787,7 @@ function eraseAll(){
 
 /* ---------- backup ---------- */
 const FORMAT='workout-log-backup';
-const backupText=()=>JSON.stringify({format:FORMAT,v:1,saved:new Date().toISOString(),exercises:db.exercises,collections:db.collections,prefs:db.prefs,workouts:db.workouts,favourites:db.favourites,me:db.me,weights:db.weights,plans:db.plans,notes:db.notes,days:db.days});
+const backupText=()=>JSON.stringify({format:FORMAT,v:1,saved:new Date().toISOString(),exercises:db.exercises,collections:db.collections,prefs:db.prefs,workouts:db.workouts,favourites:db.favourites,me:db.me,weights:db.weights,plans:db.plans,notes:db.notes,starts:db.starts,days:db.days});
 // Reads a backup file into clean data, or throws. Nothing from the file is trusted as is.
 function readBackup(text){
   const o=JSON.parse(text);if(!isObj(o)||o.format!==FORMAT||o.v!==1)throw Error('format');
@@ -875,7 +877,7 @@ const view=()=>{
   if(a==='w'&&(group(b)||own(all('workouts'),b)||/^\d{4}-\d\d-\d\d~[\w-]*$/.test(b)))return workout(group(b)||{id:b,p:b.split('~')[1],d:b.includes('~')?b.split('~')[0]:dayId(new Date(all('workouts')[b].at)),mins:null,sets:[]});
   if(a==='ex'&&(ex(b)||last(b)))return exercise(b);
   if(r==='workout'&&cur())return workout(group(cur().id)||{...cur(),live:true,sets:[]});
-  if(c&&r==='place')return place(c);if(c&&a==='find'&&ex(b)&&(isNew(b)||S.find?.id===b))return findPage(b);if(c?.kit&&r==='shop')return shopPage(c);
+  if(c&&r==='place')return place(c);if(c&&a==='find'&&ex(b)&&(isNew(b)&&boxes(c).some(x=>x.id===b)||S.find?.id===b))return findPage(b);if(a==='shop'){const at=places().find(c=>c.id===b);if(at?.kit)return shopPage(at)}
   if(c&&!cur()&&S.plan?.p===c.id){if(r==='plan')return planAsk(c);if(r==='plan/list'&&S.plan.list)return planList(c)}
   if(r==='next'&&going()?.left.length)return nextPage(going());
   if(c&&r==='add'&&going()?.list.length&&going().left.length<2)return addPage(going(),c);
@@ -891,7 +893,7 @@ function render(){
   document.body.className=h||!here()?(tabs?'':/^(next|swap|add)/.test(h)?'page bare':'page'):'log';document.querySelector('.tabs').hidden=!tabs;
   for(const t of['home','history','awards','progress','settings'])$('t-'+t).toggleAttribute('aria-current',t===(h||'home'));
   const parts=document.querySelector('.parts');if(parts&&strip!=null)parts.scrollLeft=strip;
-  animate();fillPics();
+  animate();fillPics();if($('fclock'))findTick();
   if(f&&$(f)&&$('app').contains($(f)))$(f).focus({preventScroll:true});tick()}
 const idle=()=>!down&&document.activeElement?.tagName!=='INPUT';
 function soft(){dirty=true;if(idle())render()}
@@ -907,7 +909,7 @@ const parse=(k,t)=>{const n=parseFloat(t.replace(',','.'));return isFinite(n)&&n
 
 function addSet(e,r,w,wu){const now=cur();if(!now){S.pick=null;render();return toast('That workout had already finished, so this set was not logged. Start a new one first.')}const x=ex(e),d=dayId(),id=uid();putSet(d,id,{p:now.p,s:now.id,ex:e,n:x.name,w,r,u:unit(),t:Date.now(),...(wu?{wu:1}:{})});S.pick=null;
   if(wu){render();return toast('Warm-up, '+fmt({ex:e,w,r,u:unit()}),()=>putSet(d,id,null))}
-  const n=adjust(id,e);if(n?.done)go('next');else{render();$('b-'+e)?.focus({preventScroll:true})}
+  const n=adjust(id,e);if(n?.done&&canBeBusy(here()))go('next');else{render();if(n?.done)scrollTo(0,0);else $('b-'+e)?.focus({preventScroll:true})}
   toast(x.name+', '+fmt({ex:e,w,r,u:unit()}),()=>{if(now.plan)setPlan(now.id,now.plan);changeSet(d,id,null);if(route()==='next')leave(1)},'Undo',n?.told);if(!H)celebrate(d,id);return{d,id}}
 // Reads weights as people type them: "1, 4.5 10 and 15kg", "2x10kg" (a pair of tens), "4,5" (four and a half).
 const readWeights=t=>t.replace(/\d+\s*[x×]\s*(?=\d)/gi,'').replace(/(kg|lbs?)\s*[x×]\s*\d+/gi,'$1').split(/\s+/).map(w=>w.replace(/^(\d+),5(?=\D*$)/,'$1.5')).join(' ').split(/[^\d.]+/).map(Number).filter(v=>v>0&&v<=999);
@@ -924,7 +926,7 @@ function readLink(){
     const b=readBackup(new TextDecoder().decode(Uint8Array.from(atob(r.slice(4).replaceAll('-','+').replaceAll('_','/')),c=>c.charCodeAt(0)))),[id]=Object.keys(b.collections);if(!id)throw Error('empty');
     // Only the place and exercises this phone doesn't know. A link never brings sets or settings.
     const c=b.collections[id],own=Object.fromEntries(Object.entries(b.exercises).filter(([i])=>!libOf(i)&&!all('exercises')[i]&&c.items.includes(i)));
-    c.items=uniq(c.items).filter(i=>libOf(i)||own[i]||all('exercises')[i]);if(c.gaps)c.gaps=Object.fromEntries(Object.entries(c.gaps).filter(([i])=>c.items.includes(i)));b.exercises=own;b.collections={[id]:c};b.days={};b.workouts={};b.favourites={};b.me={};b.weights={};b.plans={};b.notes={};b.prefs={};b.saved=0;S.sheet={t:'add',b}
+    c.items=uniq(c.items).filter(i=>libOf(i)||own[i]||all('exercises')[i]);if(c.gaps)c.gaps=Object.fromEntries(Object.entries(c.gaps).filter(([i])=>c.items.includes(i)));b.exercises=own;b.collections={[id]:c};b.days={};b.workouts={};b.favourites={};b.me={};b.weights={};b.plans={};b.notes={};b.starts={};b.prefs={};b.saved=0;S.sheet={t:'add',b}
   }catch{S.sheet=null;toast('That link doesn’t hold a place for this app')}
   show();sheet();return true}
 
@@ -942,7 +944,7 @@ function saveBackup(){
    H: {id, r: seconds to hold, w, sides, side, at: when this part began, on: ready, go or done, first: the first side's time, set: where it was logged}. */
 let H=null,holdT,awake=null;
 // Chrome lets the screen lock go when the app is out of sight, so this is asked again on the way back.
-const stayOn=()=>{navigator.wakeLock?.request('screen').then(l=>{if(H){awake?.release().catch(()=>{});awake=l}else l.release()},()=>{})};
+const stayOn=()=>{navigator.wakeLock?.request('screen').then(l=>{if(H||holdTest()){awake?.release().catch(()=>{});awake=l}else l.release()},()=>{})};
 // A hold going on is kept for this tab, so it carries on if Android reloads the app. Once logged there is nothing to keep.
 function keepHold(){try{if(H&&H.on!=='done'){const{key,...o}=H;sessionStorage.setItem(PRE+'hold',JSON.stringify(o))}else sessionStorage.removeItem(PRE+'hold')}catch{}}
 function findHold(){let o=null;try{o=JSON.parse(sessionStorage.getItem(PRE+'hold'))}catch{}
@@ -1071,7 +1073,7 @@ const A={...SHOP_ACTS,...FIND_ACTS,
  keepbench(b){const{id,keep,...c}=here();put('collections',id,{...c,...(b.k?{keep:b.k}:{})});render()},
  limit(b){S.plan.limit=+b.n;render()},
  makeplan(){S.plan=planned(S.plan);go('plan/list')},
- startplan(){const p=planOpen();if(cur()||leaving||!p?.list.length)return;begin(here(),{...(p.title?{title:p.title}:{}),...(pairsIn(p).length?{pairs:pairsIn(p)}:{}),areas:p.areas,limit:p.limit,...(p.bench?{bench:p.bench}:{}),list:p.list,start:p.list,swaps:p.swaps,log:[]});if(p.sid&&all('plans')[p.sid])put('plans',p.sid,{...all('plans')[p.sid],used:Date.now()});S.plan=null;S.then=p.list.length>1&&!p.sid?'next':'';leave()},
+ startplan(){const p=planOpen();if(cur()||leaving||!p?.list.length)return;begin(here(),{...(p.title?{title:p.title}:{}),...(pairsIn(p).length?{pairs:pairsIn(p)}:{}),areas:p.areas,limit:p.limit,...(p.bench?{bench:p.bench}:{}),list:p.list,start:p.list,swaps:p.swaps,log:[]});if(p.sid&&all('plans')[p.sid])put('plans',p.sid,{...all('plans')[p.sid],used:Date.now()});S.plan=null;S.then=p.list.length>1&&!p.sid&&canBeBusy(here())?'next':'';leave()},
  choosenext(b){const w=cur(),g=going();if(leaving||!g)return;const left=id=>g.left.some(q=>q.ex===id),l=w.plan.list;
   setPlan(w.id,{...w.plan,list:[...l.filter(q=>!left(q.ex)),...l.filter(q=>q.ex===b.id&&left(b.id)),...l.filter(q=>q.ex!==b.id&&left(q.ex))]});S.part='plan';S.pick=null;scrolls[depth()-1]=0;leave(1)},
  addto({id}){const w=cur(),g=going(),old=w?.plan;if(leaving||!g||old.list.some(q=>q.ex===id))return;const n=planItem(id,3),mv=moveTo(id,old.bench,here()),min=extraMins(g.list,id,n.sets);
@@ -1178,7 +1180,7 @@ addEventListener('pointerdown',()=>down=true,true);for(const n of['pointerup','p
 history.scrollRestoration='manual';addEventListener('popstate',arrived);
 // Another tab of this app changed something, or the app came back after a while (perhaps on a new day).
 addEventListener('storage',e=>{if(!e.key||e.key.startsWith(PRE)){load();soft()}});
-document.addEventListener('visibilitychange',()=>{if(!document.hidden){if(H)stayOn();soft();reg?.update().catch(()=>{})}});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){if(H||holdTest())stayOn();soft();reg?.update().catch(()=>{})}});
 addEventListener('change',async e=>{if(e.target.id!=='file'||!e.target.files[0])return;try{S.sheet={t:'restore',b:readBackup(await e.target.files[0].text())};sheet()}catch{S.sheet=null;toast('That file isn’t a Workout log backup')}});
 $('dlg').addEventListener('close',()=>{if(S.sheet){S.sheet=null;render()}});
 setInterval(tick,1000);

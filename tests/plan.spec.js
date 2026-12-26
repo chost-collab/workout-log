@@ -171,7 +171,7 @@ test('a plan can keep the bench in one position, and says when a swap moves it',
   await expect(page.locator('#p-x-incline-dumbbell-press')).toBeVisible(); await expect(page.locator('#p-x-bench-fly')).toHaveCount(0);
   await tap(page, '#sx-x-incline-dumbbell-press'); await expect(page.locator('.gh').last()).toHaveText('Means moving the bench'); await expect(page.locator('#to-x-bench-fly')).toContainText('Bench to flat.');
   await tap(page, '#to-x-bench-fly'); await expect(page.locator('#toast')).toContainText('Move the bench to flat'); await expect(page.locator('#p-x-bench-fly')).toContainText('Move the bench to flat.'); await expect(page.locator('#benchline')).toHaveText('Bench at low slope, except where it says');
-  await tap(page, '#startplan'); await expect(page.locator('h1')).toHaveText('Where do you want to start?'); expect((await live(page)).plan.bench).toBe('bench-low');
+  await tap(page, '#startplan'); await expect(page.locator('#finish')).toBeVisible(); expect((await live(page)).plan.bench).toBe('bench-low');
   // Remembered for the place, also after its equipment is saved again.
   expect((await get(page, 'collections')).h.keep).toBe('bench-low');
 });

@@ -101,3 +101,10 @@ test('a first go with no reps, the last day of a month, and an exercise moved to
   expect((await run(page, [], [2026, 4, 31, 12])).month).toMatchObject({ k: 'days', n: 1 });
   await seed(page, 3); expect(await page.evaluate(() => { const before = awardsNow(); put('exercises', 'x-bench-press', { part: 'Arms' }); return before !== awardsNow() && awardsNow() === awardsNow(); })).toBe(true);
 });
+
+test('the page after Finish: Done, Awards, Back and a reload all lead somewhere sensible', async ({ page }) => {
+  const end = async () => { await tap(page, '#go-g'); await page.evaluate(() => { addSet('x-bench-press', 10, 60); noMoment(); }); await tap(page, '#finish'); await tap(page, '#done'); await expect(page.locator('.earn')).toBeVisible(); };
+  await seed(page, 3); await end(); await tap(page, '#edone'); await expect(page.locator('.cards')).toBeVisible(); await expect(page.locator('#reopen')).toBeVisible(); expect(await page.evaluate(() => depth())).toBe(0);
+  await end(); await tap(page, '#toaw'); await expect(page.locator('h1')).toHaveText('Awards'); await page.goBack(); await page.clock.runFor(1200); await expect(page.locator('.cards')).toBeVisible();
+  await end(); await page.reload(); await page.clock.runFor(1200); await expect(page.locator('.cards')).toBeVisible(); await expect(page.locator('.tabs')).toBeVisible();
+});

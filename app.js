@@ -633,7 +633,11 @@ function celebrate(d,id){
   if(b)moment({title:'New personal best',big:nameOf(s.ex)+', '+fmt(s),small:`Before: ${setText(b.set)}, ${b.t===Infinity?'earlier today':dayOf(b.t)}`})}
 /* ---------- awards ---------- */
 let AWARDS=null;// { of: the groups it was made from, day: the day and anything else it depends on, a }
+// A challenge for an exercise that has since been deleted is swapped, and that is saved, so what the new one gives stays once the week is over.
 function awardsNow(){
+  const a=awardsMade(),i=a.week.list.findIndex(c=>c.k==='best'&&!c.t&&!ex(c.id));if(i<0)return a;swapCh(a.week.key,i);return awardsNow()}
+function swapCh(k,i){const o=all('prefs').main?.swaps||{},l=[...(o[k]||[0,0,0])];l[i]++;setPref({swaps:{...o,[k]:l}})}
+function awardsMade(){
   const of=groups(),day=dayId()+unit()+JSON.stringify([all('prefs').main?.swaps,all('exercises'),all('collections')]);if(AWARDS?.of===of&&AWARDS.day===day)return AWARDS.a;
   const log=liftLog();return(AWARDS={of,day,a:awards(of.map((g,i)=>({t:g.at,day:g.d,p:g.p,mins:g.mins||0,sets:log[i].sets})),Date.now(),all('prefs').main?.swaps,unit()==='lb'?2.20462:1)}).a}
 const short=n=>n>=1e6?n/1e6+'m':n>=1000?n/1000+'k':String(n);
@@ -822,7 +826,7 @@ function samePlaces(b){
 function restore(b){samePlaces(b);
   // Your details keep the weight on this phone if it was weighed after the backup's last one.
   const newest=o=>Object.keys(o).sort().at(-1)||'';if(b.me.main&&db.me.main&&newest(db.weights)>newest(b.weights))Object.assign(b.me.main,{w:db.me.main.w,u:db.me.main.u});
-  if(cur())delete b.workouts[cur().id];for(const id in b.workouts)if(db.workouts[id]?.end>=b.workouts[id].end)b.workouts[id]={...b.workouts[id],...db.workouts[id]};for(const id in b.collections){const c=b.collections[id],was=db.collections[id];c.kit||=was?.kit||null;if(was?.gaps)c.gaps={...was.gaps,...c.gaps};if(was?.keep)c.keep||=was.keep}if(b.saved)(b.prefs.main??={}).backup=Math.max(b.saved,db.prefs.main?.backup||0);for(const l of LISTS)for(const id in b[l])db[l][id]=l==='prefs'||l==='notes'?{...db[l][id],...b[l][id]}:b[l][id];for(const d in b.days)db.days[d]={...db.days[d],...b.days[d]};LAST=GROUPS=null;writeAll()}
+  if(cur())delete b.workouts[cur().id];for(const id in b.workouts)if(db.workouts[id]?.end>=b.workouts[id].end)b.workouts[id]={...b.workouts[id],...db.workouts[id]};for(const id in b.collections){const c=b.collections[id],was=db.collections[id];c.kit||=was?.kit||null;if(was?.gaps)c.gaps={...was.gaps,...c.gaps};if(was?.keep)c.keep||=was.keep}const sw=b.prefs.main?.swaps;if(sw)b.prefs.main.swaps={...sw,...db.prefs.main?.swaps};if(b.saved)(b.prefs.main??={}).backup=Math.max(b.saved,db.prefs.main?.backup||0);for(const l of LISTS)for(const id in b[l])db[l][id]=l==='prefs'||l==='notes'?{...db[l][id],...b[l][id]}:b[l][id];for(const d in b.days)db.days[d]={...db.days[d],...b.days[d]};LAST=GROUPS=null;writeAll()}
 // Remembers everything as it is now. Calling the result puts it back.
 function snapshot(){const before=structuredClone(db);return()=>{for(const d in db.days)if(!before.days[d])write('day.'+d,null);db=before;LAST=GROUPS=null;writeAll()}}
 function writeAll(){let bad=false;for(const l of LISTS){write(l,db[l]);bad||=saveFailed}for(const d in db.days){write('day.'+d,db.days[d]);bad||=saveFailed}saveFailed=bad}
@@ -863,7 +867,7 @@ let shownDay;
 const view=()=>{
   if(route()!=='me')S.me=S.meTried=null;// typed details that were not saved
   const r=route(),c=here(),[a,b]=[r.split('/')[0],r.slice(r.indexOf('/')+1)];
-  if(r==='history')return history_();if(a==='awards')return r==='awards'?awardsPage():awardsIn(b);if(r==='progress')return progress();if(a==='lift'&&(ex(b)||last(b)))return lift(b);if(a==='month'&&/^\d{4}-(0[1-9]|1[0-2])$/.test(b))return recap(b);if(r==='settings')return settings();if(r==='me')return details();if(r==='reset')return resetPage();if(!r&&S.earned&&group(S.earned))return earnedPage(S.earned);if(r==='new')return naming();
+  if(r==='history')return history_();if(a==='awards')return r==='awards'?awardsPage():awardsIn(b);if(r==='progress')return progress();if(a==='lift'&&(ex(b)||last(b)))return lift(b);if(a==='month'&&/^\d{4}-(0[1-9]|1[0-2])$/.test(b))return recap(b);if(r==='settings')return settings();if(r==='me')return details();if(r==='reset')return resetPage();if(r==='earned'&&group(S.earned))return earnedPage(S.earned);if(r==='new')return naming();
   if(a==='w'&&(group(b)||own(all('workouts'),b)||/^\d{4}-\d\d-\d\d~[\w-]*$/.test(b)))return workout(group(b)||{id:b,p:b.split('~')[1],d:b.includes('~')?b.split('~')[0]:dayId(new Date(all('workouts')[b].at)),mins:null,sets:[]});
   if(a==='ex'&&(ex(b)||last(b)))return exercise(b);
   if(r==='workout'&&cur())return workout(group(cur().id)||{...cur(),live:true,sets:[]});
@@ -879,7 +883,7 @@ const view=()=>{
 function render(){
   if(leaving)return;autoEnd();chosenRest=restPref();
   keepDraft();dirty=false;shownDay=dayId();const strip=document.querySelector('.parts')?.scrollLeft,f=document.activeElement?.id;
-  $('app').innerHTML=view();const h=route(),tabs=!(!h&&S.earned)&&['','history','awards','progress','settings'].includes(h)&&!!(h||here()||days().length);
+  $('app').innerHTML=view();const h=route(),tabs=['','history','awards','progress','settings'].includes(h)&&!!(h||here()||days().length);
   document.body.className=h||!here()?(tabs?'':/^(next|swap|add)/.test(h)?'page bare':'page'):'log';document.querySelector('.tabs').hidden=!tabs;
   for(const t of['home','history','awards','progress','settings'])$('t-'+t).toggleAttribute('aria-current',t===(h||'home'));
   const parts=document.querySelector('.parts');if(parts&&strip!=null)parts.scrollLeft=strip;
@@ -972,11 +976,11 @@ const A={
  seerecap(b){setPref({recap:b.m});go('month/'+b.m)},
  norecap(b){setPref({recap:b.m});render();toast('It’s on Progress whenever you want it')},
  momentok(){noMoment()},
- earneddone(){S.earned=null;render();scrollTo(0,0)},
+ earneddone(){scrolls[0]=0;leave()},
  awtab(b){S.awtab=b.k;render()},
  howpts(){S.howPts=!S.howPts;render()},
  badgepart(b){S.bpart=b.k;render()},
- swapch(b){const k=b.k,i=+b.i,o=all('prefs').main?.swaps||{},l=[...(o[k]||[0,0,0])];l[i]++;setPref({swaps:{...o,[k]:l}});AWARDS=null;render()},
+ swapch(b){swapCh(b.k,+b.i);render()},
  holdgo(){H.at=Date.now()-READY*1000;drawHold()},
  holdlog(){const{id,r,w}=H;closeHold();addSet(id,r,w)},
  // Stopped early: the time held counts, unless it was too short to be a set.
@@ -1019,7 +1023,7 @@ const A={
 
  go(b){go(b.v)},
  back(){leave(1)},
- nav(b){S.pick=S.mus=S.seeAs=S.wadd=S.wday=null;S.week=S.wlist=0;S.more=S.moreCh=S.moreEx=0;S.earned=null;if(route()===b.v)show();else if(!b.v)leave();else if(route())swap(b.v);else go(b.v)},
+ nav(b){S.pick=S.mus=S.seeAs=S.wadd=S.wday=null;S.week=S.wlist=0;S.more=S.moreCh=S.moreEx=0;if(route()===b.v)show();else if(!b.v)leave();else if(route())swap(b.v);else go(b.v)},
  undo(){const u=undo;undo=null;noMoment();$('toast').hidden=true;u?.();render()},
  more(){S.more=(S.more||30)+30;render()},
  week(b){S.week=Math.max(0,(S.week||0)+Number(b.n));S.wday=null;render()},
@@ -1074,7 +1078,7 @@ const A={
   const set=p=>{if(w)setPlan(w.id,p);else S.plan&&=p};
   set(now);leave(1);toast(to?'Swapped to '+nameOf(to):nameOf(from)+' left out',()=>set(old),'Undo',to&&moveTo(to,old.bench,here())?'Move the bench to '+benchName(moveTo(to,old.bench,here())):'')},
  cancel(){const w=cur();if(!w||doneNow().length)return;const{id,...o}=w,wu=warmNow(),back=dropWarm(wu);putWorkout(id,null);S.pick=null;S.part=undefined;if(route())leave();else show();if(o.plan||wu.length)toast('Workout cancelled',()=>{if(!cur()){putWorkout(id,o);back()}})},
- finish(){const w=cur();if(!w||leaving)return;const{id,...o}=w;S.pick=S.part=null;S.saved=id;$('toast').hidden=true;putWorkout(id,closed(o,endOf(w)));S.earned=id;leave()},
+ finish(){const w=cur();if(!w||leaving)return;const{id,...o}=w;S.pick=S.part=null;S.saved=id;$('toast').hidden=true;putWorkout(id,closed(o,endOf(w)));S.earned=id;S.then='earned';leave()},
  effort(b){const w=cur();if(!w)return;const{id,...o}=w;putWorkout(id,{...o,effort:b.k});render()},
  sex(b){S.me.sex=b.k;render()},
  saveme(){if(leaving)return;const m=S.me;if(Object.keys(badMe(m)).length){S.meTried=1;render();return $('me-'+Object.keys(badMe(m))[0])?.focus()}

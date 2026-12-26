@@ -1149,7 +1149,7 @@ const A={
 };
 // Quick extra taps on a button that brings up another page, or makes its box move away, must not press what appears there next.
 let guard=null;const extraTap=e=>guard&&e.timeStamp-guard.t<600&&Math.hypot(e.clientX-guard.x,e.clientY-guard.y)<40;
-addEventListener('click',e=>{if(e.detail&&extraTap(e)){guard.t=e.timeStamp;return}const b=e.target.closest('[data-a]');guard=null;if(b){if(b.matches('#done,.once')||b.matches('.fav')&&S.part==='fav'||b.matches('.o')&&going()&&(b.dataset.a==='log'||weights(b.dataset.id,base(b.dataset.id)).o.length===1))guard={t:e.timeStamp,x:e.clientX,y:e.clientY};A[b.dataset.a](b.dataset);keepDraft()}});
+addEventListener('click',e=>{if(e.detail&&extraTap(e)){guard.t=e.timeStamp;return}const b=e.target.closest('[data-a]');guard=null;if(b){if(b.matches('#done,#edone,.once')||b.matches('.fav')&&S.part==='fav'||b.matches('.o')&&going()&&(b.dataset.a==='log'||weights(b.dataset.id,base(b.dataset.id)).o.length===1))guard={t:e.timeStamp,x:e.clientX,y:e.clientY};A[b.dataset.a](b.dataset);keepDraft()}});
 addEventListener('submit',e=>{e.preventDefault();addKit(e.target.dataset.k);render()});
 addEventListener('keydown',e=>{if(e.key!=='Enter')return;const b={'gx-gap':'savegaps','gx-min':'savegaps',cname:'named',rname:S.sheet?.t==='savew'?'savesaved':'saverename',ename:'saveex',bwin:'savew'}[e.target.id];if(b)A[b]();else if(e.target.id==='find')e.target.blur()});
 addEventListener('input',e=>{const t=e.target,d=t.dataset;if(t.id.startsWith('kit-')){D.typed[t.id.slice(4)]=t.value;return keepDraft()}

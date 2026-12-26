@@ -108,3 +108,8 @@ test('the page after Finish: Done, Awards, Back and a reload all lead somewhere 
   await end(); await tap(page, '#toaw'); await expect(page.locator('h1')).toHaveText('Awards'); await page.goBack(); await page.clock.runFor(1200); await expect(page.locator('.cards')).toBeVisible();
   await end(); await page.reload(); await page.clock.runFor(1200); await expect(page.locator('.cards')).toBeVisible(); await expect(page.locator('.tabs')).toBeVisible();
 });
+
+test('a quick double tap on Done does not open the tab underneath', async ({ page }) => {
+  await seed(page, 3); await tap(page, '#go-g'); await page.evaluate(() => { addSet('x-bench-press', 10, 60); noMoment(); }); await tap(page, '#finish'); await tap(page, '#done');
+  const b = await page.locator('#edone').boundingBox(), x = b.x + b.width / 2, y = b.y + b.height / 2; await page.touchscreen.tap(x, y); await expect(page.locator('.tabs')).toBeVisible(); await page.touchscreen.tap(x, y); await page.clock.runFor(700); await expect(page.locator('.cards')).toBeVisible();
+});

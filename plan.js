@@ -18,9 +18,9 @@ const MOVES = {
   'romanian-deadlift': ['hinge', 1, 3], 'deadlift': ['hinge', 1, 2], 'trap-bar-deadlift': ['hinge', 1, 2], 'kettlebell-swing': ['hinge', 1, 0], 'hip-thrust': ['glute', 1, 2], 'dumbbell-hip-thrust': ['glute', 1, 2], 'glute-bridge': ['glute', 1, 1],
   'leg-extension': ['quad', 0, 3], 'leg-curl': ['ham', 0, 3], 'calf-raise': ['calf', 0, 3], 'single-leg-calf-raise': ['calf', 0, 2], 'hip-abductor-machine': ['hip', 0, 1],
   'sit-up': ['crunch', 0, 3], 'leg-raise': ['legraise', 0, 3], 'russian-twist': ['twist', 0, 3], 'crunch': ['crunch', 0, 2], 'reverse-crunch': ['legraise', 0, 2], 'bench-knee-tuck': ['legraise', 0, 2], 'bicycle-crunch': ['twist', 0, 2], 'dumbbell-woodchop': ['twist', 0, 2],
-  'dead-bug': ['brace', 0, 3], 'plank-shoulder-tap': ['brace', 0, 2], 'mountain-climber': ['brace', 0, 1], 'side-plank-lift': ['obliques', 0, 2], 'dumbbell-side-bend': ['obliques', 0, 2],
+  'dead-bug': ['brace', 0, 2], 'plank-shoulder-tap': ['brace', 0, 2], 'mountain-climber': ['brace', 0, 1], 'side-plank-lift': ['obliques', 0, 2], 'dumbbell-side-bend': ['obliques', 0, 2],
   'dumbbell-split-squat': ['lunge', 1, 2], 'side-lunge': ['lunge', 1, 1], 'sumo-squat': ['squat', 1, 2], 'single-leg-romanian-deadlift': ['hinge', 1, 2], 'single-leg-glute-bridge': ['glute', 1, 1], 'dumbbell-leg-curl': ['ham', 0, 2], 'seated-calf-raise': ['calf', 0, 2], 'donkey-kick': ['glute', 0, 1], 'side-lying-leg-raise': ['hip', 0, 1],
-  'plank': ['brace', 0, 3], 'side-plank': ['obliques', 0, 1], 'hollow-hold': ['brace', 0, 1], 'wall-sit': ['quad', 0, 1], 'glute-bridge-hold': ['glute', 0, 0], 'superman-hold': ['lowback', 0, 1], 'dead-hang': ['grip', 0, 0], 'dumbbell-hold': ['grip', 0, 0],
+  'plank': ['brace', 0, 3], 'side-plank': ['obliques', 0, 1], 'hollow-hold': ['brace', 0, 1], 'wall-sit': ['quad', 0, 0], 'glute-bridge-hold': ['glute', 0, 0], 'superman-hold': ['lowback', 0, 0], 'dead-hang': ['grip', 0, 0], 'dumbbell-hold': ['grip', 0, 0],
   'burpee': ['whole', 1, 0], 'wall-ball': ['whole', 1, 0],
 };
 // Done one side at a time, so each set takes longer.

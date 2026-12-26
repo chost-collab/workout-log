@@ -70,3 +70,9 @@ test('a hold inside a superset hands over to the other exercise', async ({ page 
   await seed(page, ['plank', 'biceps-curl'], { plank: [[0, 30]], 'biceps-curl': [[10, 10]] }); await page.evaluate(() => { put('plans', 's', { n: 'Pair', p: 'h', list: [{ ex: 'x-plank', sets: 2 }, { ex: 'x-biceps-curl', sets: 2 }], areas: [], bench: '', pairs: [['x-plank', 'x-biceps-curl']], at: 1, used: 1 }); render(); });
   await tap(page, '#ss-s'); await tap(page, '.box.next .hit'); await tap(page, '#op1'); await tap(page, '#holdlog'); await expect(page.locator('#resting')).toContainText('Straight on to Biceps curl'); await expect(page.locator('.box.next .hit')).toHaveAttribute('data-id', 'x-biceps-curl');
 });
+
+test('plans keep the weighted moves, and a new core plan can have a plank', async ({ page }) => {
+  await seed(page, ['goblet-squat', 'romanian-deadlift', 'dumbbell-split-squat', 'wall-sit', 'dumbbell-row', 'dumbbell-deadlift', 'superman-hold', 'crunch', 'dead-bug', 'plank', 'glute-bridge-hold']);
+  const made = (a, t) => page.evaluate(([a, t]) => makePlan([a], t, haveAt(places()[0])).list.map(e => e.ex.slice(2)), [a, t]);
+  expect(await made('Legs', 30)).toEqual(['goblet-squat', 'romanian-deadlift', 'dumbbell-split-squat']); expect(await made('Back', 30)).toContain('dumbbell-deadlift'); expect(await made('Back', 30)).not.toContain('superman-hold'); expect(await made('Core', 30)).toContain('plank');
+});

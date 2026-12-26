@@ -367,6 +367,8 @@ const pairAll=p=>{let q={...p,ss:1,loose:p.list};if(p.free)q=freeUp(q);for(let g
 function unpairAll(p){const o=p.loose||[],was=q=>o.find(x=>x.ex===(p.freed?.[q.ex]||q.ex)),n=q=>{const i=o.indexOf(was(q));return i<0?99:i};
   return{...p,ss:0,pairs:[],loose:null,freed:null,list:[...p.list].sort((a,b)=>n(a)-n(b)).map(q=>p.freed?.[q.ex]?was(q)||q:was(q)?{...q,sets:was(q).sets,first:was(q).first}:q)}}
 const withPairs=p=>all('prefs').main?.ss?pairAll({...p,free:!!all('prefs').main.ssf}):p;
+// A plan made from the areas, time and bench picked. Made again if the place's exercises change while it is open and nothing was swapped.
+function planned(p){const have=haveAt(here()),bench=benchOf(here()),{list,missed,none}=makePlan(p.areas,p.limit,have,favIds(),have.map(e=>e.id).filter(last),bench);return withPairs({...p,pairs:[],loose:null,freed:null,ss:0,bench,list:suggest(list,p.limit),missed,none,swaps:[]})}
 const swRow=(id,on,name,text)=>`<button class="ssw" role="switch" aria-checked="${!!on}" data-a="${id}" id="${id}"><span class="tx"><b>${name}</b><small>${text}</small></span><i></i></button>`;
 function ssSwitch(p){if(p.list.length<2)return'';const on=ssOn(p),ids=boxes(here()).map(x=>x.id),stuck=p.list.filter(q=>isMachine(q.ex)).map(q=>nameOf(q.ex)),n=Object.keys(p.freed||{}).filter(k=>p.list.some(q=>q.ex===k)).length;
   return swRow('supersets',on,'Supersets',on?pairsIn(p).length?'A set of each in a pair, then rest':'Nothing here makes a good pair':goodPair(p)?`Pair exercises up and save about ${Math.max(1,minsFor(p)-minsFor(pairAll({...p,free:0})))} min`:'Nothing here makes a good pair')
@@ -401,6 +403,7 @@ function planAsk(c){
 function planList(c){
   const p=S.plan,can=areasFor(haveAt(c)),low=l=>(l||[]).map(a=>a.toLowerCase()),none=low(p.none),missed=low(p.missed).filter(a=>!none.includes(a)),moves=p.list.some(q=>moveTo(q.ex,p.bench,c));
   return `<div class="head2">${backBar(p.title?'':'<button data-a="back" id="changeplan">Change</button>')}<div class="top"><h1>${p.title?esc(p.title):p.areas.length>3&&p.areas.length===can.length?'Full body':listOf(p.areas.map((a,i)=>i?a.toLowerCase():a))}</h1><p class="soft" id="plansum">${p.list.length?`About ${minsFor(p)} min, ${plural(p.list.length,'exercise')}, ${plural(sum(p.list.map(q=>q.sets)),'set')}`:'No exercises to plan'}</p>${p.bench?`<p id="benchline"><b>Bench ${moves?'at '+benchName(p.bench)+', except where it says':'stays at '+benchName(p.bench)}</b></p>`:''}</div></div>${notice()}
+  ${p.limit&&p.list.length&&!p.title&&!p.swaps.length&&planMins(p.list)<p.limit*.75?`<div class="pad" id="short" style="padding-top:14px"><p class="small">That’s everything for ${listOf(low(p.areas))} from your exercises at ${esc(c.name)}. Add more to fill ${p.limit} minutes.</p><button class="fill wide" style="margin-top:10px" data-a="editpart" data-v="place/items" id="addmoreex">Add exercises</button></div>`:''}
   ${none.length?`<p class="pad small" style="padding-top:14px" id="nobench">You have nothing for ${listOf(none)} with the bench at ${benchName(p.bench)}.</p>`:''}${missed.length?`<p class="pad small" style="padding-top:14px" id="missed">${p.limit?p.limit+' minutes isn’t long enough to fit in':'There wasn’t room for'} ${listOf(missed)} too.</p>`:''}
   ${S.pairing?pairTools(p):ssSwitch(p)}${p.list.map((q,i)=>{const n=esc(nameOf(q.ex)),m=mate(pairsIn(p),q.ex),a=m&&p.list[i+1]?.ex===m,z=m&&!a;if(S.pairing)return m?'':`<button class="row pk" data-a="pickpair" data-id="${esc(q.ex)}" id="pp-${esc(q.ex)}" aria-pressed="${S.pairing.includes(q.ex)}"><span class="th">${pic(picKey(ex(q.ex)))}</span><span class="tx"><b>${n}</b><small>${worksOf(q.ex)}</small></span><i>${S.pairing.includes(q.ex)?'✓':''}</i></button>`;return `${a?`<div class="ssh"><b>Superset</b><button data-a="unpair" data-id="${esc(q.ex)}" id="up-${esc(q.ex)}">Unpair</button></div>`:''}<div class="prow${a?' ssa':z?' ssz':''}"><button class="row" data-a="go" data-v="ex/${esc(q.ex)}" id="p-${esc(q.ex)}" aria-label="How to do ${n}"><span class="th">${pic(picKey(ex(q.ex)))}</span><span class="tx"><b>${n}</b><span>${plansets(q)}${q.w?', '+weightText(q.w,q.u):''}</span><small${/^(up|set)$/.test(q.why)?' class="better"':''}>${moveTo(q.ex,p.bench,c)?`Move the bench to ${benchName(moveTo(q.ex,p.bench,c))}. `:''}${whyText(q)}</small></span></button><button class="fill once" data-a="swapex" data-id="${esc(q.ex)}" id="sx-${esc(q.ex)}" aria-label="Swap ${n}">Swap</button></div>`}).join('')}
   ${S.pairing?'':`<div class="ptools">${pairTools(p)}${p.list.length?savedTools(p):''}</div>`}${p.list.length&&!S.pairing?restPick()+'<div class="foot"><button class="go once" data-a="startplan" id="startplan">Start workout</button></div>':''}`}
@@ -611,7 +614,7 @@ function store(d){
   const c=packed(d);if(old?.gaps)c.gaps=old.gaps;if(old?.keep)c.keep=old.keep;if(!old?.kit&&d.id&&!hasKit(c.kit))c.kit=null;
   // Exercises the new equipment makes possible are offered on the main screen.
   if(old&&c.kit)c.offer=uniq([...c.offer,...LIB.filter(x=>old.kit&&canDo(x,c.kit)&&!canDo(x,old.kit)).map(x=>x.id)]);
-  put('collections',id,c);return id}
+  put('collections',id,c);const p=S.plan;if(p?.list&&p.p===id&&!p.title&&!p.swaps.length)S.plan=planned(p);return id}
 
 function details(){
   const m=S.me??=(m=>m?{...m,w:conv(m.w,m.u)}:{})(all('me').main),bad=S.meTried?badMe(m):{},had=all('me').main;
@@ -870,7 +873,7 @@ const A={
  fullbody(){const can=areasFor(haveAt(here()));S.plan.areas=S.plan.areas.length===can.length?[]:can;render()},
  keepbench(b){const{id,keep,...c}=here();put('collections',id,{...c,...(b.k?{keep:b.k}:{})});render()},
  limit(b){S.plan.limit=+b.n;render()},
- makeplan(){const p=S.plan,have=haveAt(here()),bench=benchOf(here()),{list,missed,none}=makePlan(p.areas,p.limit,have,favIds(),have.map(e=>e.id).filter(last),bench);S.plan=withPairs({...p,pairs:[],loose:null,freed:null,ss:0,bench,list:suggest(list,p.limit),missed,none,swaps:[]});go('plan/list')},
+ makeplan(){S.plan=planned(S.plan);go('plan/list')},
  startplan(){const p=planOpen();if(cur()||leaving||!p?.list.length)return;begin(here(),{...(p.title?{title:p.title}:{}),...(pairsIn(p).length?{pairs:pairsIn(p)}:{}),areas:p.areas,limit:p.limit,...(p.bench?{bench:p.bench}:{}),list:p.list,start:p.list,swaps:p.swaps,log:[]});if(p.sid&&all('plans')[p.sid])put('plans',p.sid,{...all('plans')[p.sid],used:Date.now()});S.plan=null;S.then=p.list.length>1&&!p.sid?'next':'';leave()},
  choosenext(b){const w=cur(),g=going();if(leaving||!g)return;const left=id=>g.left.some(q=>q.ex===id),l=w.plan.list;
   setPlan(w.id,{...w.plan,list:[...l.filter(q=>!left(q.ex)),...l.filter(q=>q.ex===b.id&&left(b.id)),...l.filter(q=>q.ex!==b.id&&left(q.ex))]});S.part='plan';S.pick=null;scrolls[depth()-1]=0;leave(1)},

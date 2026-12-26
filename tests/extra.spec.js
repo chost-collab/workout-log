@@ -64,5 +64,5 @@ test('an added exercise shows in History and Progress, with why its weight chang
 test('a backup keeps a very long plan whole', async ({ page }) => {
   const list = await page.evaluate(() => LIB.map(x => ({ ex: x.id, sets: 4, first: 4, w: 10, u: 'kg', aim: 8, why: 'same' }))), log = list.flatMap((q, i) => [0, 1, 2, 3].map(n => ({ s: 's' + i + '-' + n, w: 10, u: 'kg', aim: 8, to: 10, next: 8, sets: 4, why: 'same' })));
   await seed(page, { workouts: { long: { p: 'g', n: 'Gym', at: old, end: old + 3e6, plan: { areas: ['Chest'], limit: 0, list, start: list, swaps: [], log } } } });
-  expect(await page.evaluate(() => { const p = readBackup(backupText()).workouts.long.plan; return [p.list.length, p.start.length, p.log.length]; })).toEqual([98, 98, 392]);
+  expect(await page.evaluate(() => { const p = readBackup(backupText()).workouts.long.plan; return [p.list.length, p.start.length, p.log.length]; })).toEqual([117, 117, 468]);
 });

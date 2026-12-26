@@ -7,7 +7,7 @@ const TRAINS = {
   pulldown: { back: 1, biceps: 0.5 }, row: { back: 1, biceps: 0.5 }, upperback: { back: 1, shoulders: 0.5 }, reardelt: { shoulders: 1, back: 0.5 }, shrug: { back: 1 }, lowback: { lowback: 1, glutes: 0.5 },
   overhead: { shoulders: 1, triceps: 0.5 }, side: { shoulders: 1 }, front: { shoulders: 1 }, biceps: { biceps: 1, forearms: 0.5 }, forearm: { biceps: 1, forearms: 1 }, triceps: { triceps: 1 },
   squat: { quads: 1, glutes: 0.5 }, lunge: { quads: 1, glutes: 0.5 }, quad: { quads: 1 }, hinge: { hamstrings: 1, glutes: 1, lowback: 0.5 }, glute: { glutes: 1, hamstrings: 0.5 }, ham: { hamstrings: 1 }, calf: { calves: 1 }, hip: { glutes: 1 },
-  crunch: { core: 1 }, legraise: { core: 1 }, twist: { core: 1 }, whole: { quads: 0.5, shoulders: 0.5, core: 0.5 },
+  crunch: { core: 1 }, legraise: { core: 1 }, twist: { core: 1 }, brace: { core: 1 }, obliques: { core: 1 }, whole: { quads: 0.5, shoulders: 0.5, core: 0.5 },
 };
 // Muscle, name, and the area to plan when it needs work.
 const MUSCLE_LIST = [['chest', 'Chest', 'Chest'], ['back', 'Back', 'Back'], ['lowback', 'Lower back', 'Back'], ['shoulders', 'Shoulders', 'Shoulders'], ['biceps', 'Biceps', 'Arms'], ['triceps', 'Triceps', 'Arms'], ['forearms', 'Forearms', 'Arms'], ['core', 'Core', 'Core'], ['glutes', 'Glutes', 'Legs'], ['quads', 'Front thighs', 'Legs'], ['hamstrings', 'Back thighs', 'Legs'], ['calves', 'Calves', 'Legs']];

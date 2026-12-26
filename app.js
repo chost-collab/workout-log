@@ -178,7 +178,7 @@ const secs=n=>[n>=60&&Math.floor(n/60)+' min',(n%60||n<60)&&n%60+' sec'].filter(
 const amount=(id,n)=>holds(id)?secs(n):plural(n,'rep');
 const fmt=s=>s.w?`${conv(s.w,s.u)} ${unit()} × ${holds(s.ex||s.id)?secs(s.r):s.r}`:amount(s.ex||s.id,s.r);
 // Three rep choices and three weight choices, centred on what the plan suggests, or else on the last set logged.
-function base(id){const x=ex(id),p=last(id),q=going()?.list.find(q=>q.ex===id);if(q?.w!=null)return{r:q.aim,w:conv(q.w,q.u)};if(q&&!p)return{r:q.aim,w:x?.body?0:unit()==='kg'?20:45,none:1};const st=startNow(id);if(st)return{r:st.r,w:conv(st.w,st.u)};return p?{r:p.r,w:conv(p.w,p.u)}:{r:holds(id)?newAim(id):10,w:x?.body?0:unit()==='kg'?20:45,none:1}}
+function base(id){const x=ex(id),p=last(id),q=going()?.list.find(q=>q.ex===id);if(q?.w!=null)return{r:q.aim,w:conv(q.w,q.u)};if(q&&!p)return{r:q.aim,w:x?.body?0:unit()==='kg'?20:45,...(startNow(id)?{}:{none:1})};const st=startNow(id);if(st)return{r:st.r,w:conv(st.w,st.u)};return p?{r:p.r,w:conv(p.w,p.u)}:{r:holds(id)?newAim(id):10,w:x?.body?0:unit()==='kg'?20:45,none:1}}
 // One step lower, the same, one step higher. The lower one stops at min; if v is already there, go up instead.
 const three=(v,step,min)=>{const lo=Math.max(min,v-step);return(lo<v?[lo,v,v+step]:[v,v+step,v+2*step]).map(x=>Math.round(x*100)/100)};
 // A kit's weights as [value, unit]. Plain numbers are in the kit's own unit; ones added in another unit keep theirs.

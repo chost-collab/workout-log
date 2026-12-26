@@ -72,7 +72,8 @@ function newBests(sets, before) {
 // sets: today's others. before: the workouts before today.
 function beaten(set, sets, before) {
   const old = seriesOf(set.id, before); if (!old.length || old[0].weighted && !set.w && !helps(set.id)) return null;
-  const all = seriesOf(set.id, [...before, { t: Infinity, sets }]), top = bestsOf(all).lift;
+  // Reps with no weight are only held against others with none.
+  const like = set.w || helps(set.id) ? sets : sets.filter(s => !s.w), all = seriesOf(set.id, [...before, { t: Infinity, sets: like }]), top = bestsOf(all).lift;
   return beats(set, top.top) && (all[0].weighted || !set.w) ? { set: top.top, t: top.t } : null;
 }
 

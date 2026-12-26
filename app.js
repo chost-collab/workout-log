@@ -384,7 +384,7 @@ const pairTools=p=>S.pairing?'<section class="offer" id="pairbox"><p>Tap two exe
 // The start screen: a card for each place.
 function start(){
   const sv=S.saved&&group(S.saved),fresh=sv&&Date.now()-sv.sets.at(-1).t<LIMIT;
-  return `<div class="top"><h1>Where are you working out?</h1><p class="soft">${goalN()?`${trainedIn(weekDays(0))} of ${plural(goalN(),'day')} done this week.`:'Tap a place to start your workout.'}</p></div>${notice()}${restPick()}${savedCards()}${missedCard()}${savedList().length?'<h2 class="pad gh2">Your places</h2>':''}<div class="cards">${places().map(c=>{const g=groups().find(g=>g.p===c.id),xs=boxes(c);
+  return `<div class="top"><h1>Where are you working out?</h1><p class="soft">${goalN()?`${trainedIn(weekDays(0))} of ${plural(goalN(),'day')} done this week.`:'Tap a place to start your workout.'}</p></div>${notice()}${recapCard()}${restPick()}${savedCards()}${missedCard()}${savedList().length?'<h2 class="pad gh2">Your places</h2>':''}<div class="cards">${places().map(c=>{const g=groups().find(g=>g.p===c.id),xs=boxes(c);
     return `<section class="card"><button class="hit" data-a="start" data-id="${esc(c.id)}" id="go-${esc(c.id)}"><span class="tx"><span class="nm">${esc(c.name)}</span><small>${g?'Last workout '+(g.d===dayId()?'today':esc(dayName(g.d))):'No workouts yet'}<br>${plural(xs.length,'exercise')}</small></span>${pic(/home/i.test(c.name)||!xs.length?'push-up':picKey(xs[0]))}</button><footer><button class="pln once" data-a="plan" data-id="${esc(c.id)}" id="pl-${esc(c.id)}" aria-label="Plan a workout at ${esc(c.name)}">Plan a workout</button><button data-a="editplace" data-id="${esc(c.id)}" id="ed-${esc(c.id)}" aria-label="Edit ${esc(c.name)}">Edit</button></footer></section>`}).join('')}
   <button class="fill wide" data-a="go" data-v="new" id="newplace">Add a place</button></div>
   ${sv?`<div class="today saved" id="saved" role="status"><span>${esc((placeName(sv)+' workout').trim())} saved, ${calOf(sv)?'about '+calOf(sv)+' calories':plural(sv.sets.length,'set')}</span>${fresh?'<button data-a="reopen" id="reopen">Reopen</button>':''}</div>`:''}`}
@@ -494,9 +494,10 @@ const dayOf=t=>{const d=new Date(t);return dayName(dayId(d),{day:'numeric',month
 const setText=s=>fmt({...s,u:unit()}),half=n=>Math.round(n*2)/2+' '+unit();
 // Why a weight changed. On a machine where the weight helps, harder means less of it.
 const REASON={hit:['You hit every rep, so it went up','You hit every rep, so the help went down'],up:['You picked a heavier weight','You picked less help'],heavy:['It was heavy, so it came down','It was hard, so the help went up'],down:['You picked a lighter weight','You picked more help'],easy:['A set was easy, so it went up','A set was easy, so the help went down'],tough:['A set was heavy, so it came down','A set was hard, so the help went up']};
-function bodyMap(n){
+// still: only the picture, with nothing to tap.
+function bodyMap(n,still){
   const at=(m,f)=>{const l=Object.keys(m).filter(f).map(k=>m[k]);return l.length?both(...l):''};
-  return Object.entries(SIDES).map(([k,m])=>`<figure><div class="man"><svg viewBox="0 0 100 182"><path fill="#4b525f" d="${BODY_SKIN}"/>${LEVELS.map(([,c],i)=>`<path fill="${c}" d="${at(m,q=>levelOf(n[q])===i)}"/>`).join('')}${m[S.mus]?`<path fill="none" stroke="#fff" stroke-width="1.3" d="${both(m[S.mus])}"/>`:''}</svg>${TAPS[k].map(([q,x,y,w,h])=>`<button tabindex="-1" data-a="muscle" data-k="${q}" style="left:${x}%;top:${y/1.82}%;width:${w}%;height:${h/1.82}%"></button>`).join('')}</div><figcaption>${k==='front'?'Front':'Back'}</figcaption></figure>`).join('')}
+  return Object.entries(SIDES).map(([k,m])=>`<figure><div class="man"><svg viewBox="0 0 100 182"><path fill="#4b525f" d="${BODY_SKIN}"/>${LEVELS.map(([,c],i)=>`<path fill="${c}" d="${at(m,q=>levelOf(n[q])===i)}"/>`).join('')}${m[S.mus]?`<path fill="none" stroke="#fff" stroke-width="1.3" d="${both(m[S.mus])}"/>`:''}</svg>${still?'':TAPS[k].map(([q,x,y,w,h])=>`<button tabindex="-1" data-a="muscle" data-k="${q}" style="left:${x}%;top:${y/1.82}%;width:${w}%;height:${h/1.82}%"></button>`).join('')}</div><figcaption>${k==='front'?'Front':'Back'}</figcaption></figure>`).join('')}
 function musclePart(k,n,log,span){
   const[,name,area]=MUSCLE_LIST.find(q=>q[0]===k),by={};for(const d of log)if(d.t>Date.now()-span*DAY)for(const s of d.sets)if(trainsOf(s.id)[k])by[s.id]=(by[s.id]||0)+1;
   const at=cur()?[]:places().filter(c=>areasFor(haveAt(c)).includes(area));
@@ -526,7 +527,7 @@ function progress(){
   const ser=Object.fromEntries(ids.map(id=>[id,seriesOf(id,log)])),past=log.filter(d=>!d.live),done=Object.fromEntries(ids.map(id=>[id,seriesOf(id,past)]));
   const stuck=ids.map(id=>[id,stuckSince(done[id],now)]).filter(q=>q[1]),ch=ids.flatMap(id=>changesOf(id,done[id])).sort((a,b)=>b.t-a.t);
   const row=(id,icon,b,small,key,extra='')=>`<button class="row chg" data-a="go" data-v="lift/${esc(id)}" id="${key}">${icon}<span class="tx"><b>${b}</b><small>${small}</small></span>${extra||'<span aria-hidden="true">›</span>'}</button>`;
-  return `<div class="top"><h1>Progress</h1></div>${notice()}${totalLifted()}${milePanel()}${weightPanel()}<section class="panel"><h2>Sets for each muscle</h2><div class="seg">${[[7,'Last 7 days'],[28,'4 week average']].map(([d,t])=>`<button data-a="span" data-n="${d}" id="sp-${d}" aria-pressed="${span===d}">${t}</button>`).join('')}</div>
+  return `<div class="top"><h1>Progress</h1></div>${notice()}${recapRow()}${totalLifted()}${milePanel()}${weightPanel()}<section class="panel"><h2>Sets for each muscle</h2><div class="seg">${[[7,'Last 7 days'],[28,'4 week average']].map(([d,t])=>`<button data-a="span" data-n="${d}" id="sp-${d}" aria-pressed="${span===d}">${t}</button>`).join('')}</div>
   <div class="maps" id="maps" aria-hidden="true">${bodyMap(n)}</div><div class="keys" aria-hidden="true">${LEVELS.map(([t,c])=>`<span><i style="background:${c}"></i>${t}</span>`).join('')}</div>
   ${S.mus?musclePart(S.mus,n,log,span):`<p class="small" id="mushint">${none.length?`Not trained: ${listOf(none)}. Tap a muscle for more.`:'Every muscle trained. Tap one for more.'}</p>`}
   ${mine.length?`<p class="small soft" id="offmap" style="margin-top:8px">Not on the map: ${esc(listOf(mine.map(nameOf)))}. The app doesn’t know which muscles ${mine.length===1?'it works':'they work'}.</p>`:''}
@@ -542,18 +543,51 @@ function liftLog(){
   return groups().map(g=>({t:g.at,sets:g.sets.map(s=>({id:s.ex,w:kilos(s),r:s.r,barbell:OR_BARBELL.includes(bare(s.ex))&&bar(s)}))}))}
 const thing=(k,c,bg)=>{const[a,b,d]=THING_PICS[k];return `<svg viewBox="0 0 100 64" aria-hidden="true"><path fill="${c}" d="${a}"/><path fill="${bg}" d="${b}"/>${d?`<path fill="${c}" d="${d}"/>`:''}</svg>`};
 const THING_NAMES={duck:'Ducks',lion:'Lions',piano:'Pianos',car:'Cars',elephant:'Elephants',bus:'Buses',bell:'Big Ben',plane:'Planes',whale:'Whales',station:'Space',tower:'Eiffel'};
+// The things a weight compares to, drawn: whole ones only, except when it is less than one.
+function thingPics(c){
+  const pics=c.n/c.each,big=Math.max(1,Math.floor(pics+1e-9)),cols=big<=3?big:big<=4?2:big<=9?3:big<=20?5:big<=28?7:10,w=big<=1?190:big<=2?150:big<=3?104:big<=4?118:big<=9?92:Math.floor(330/cols)-5,k=c.it[0],grey=thing(k,'#4b525f','#282c33'),hot=thing(k,'#ff6a13','#282c33');
+  return `<div class="things" role="img" aria-label="${c.words}" style="grid-template-columns:repeat(${Math.min(cols,big)},minmax(0,${w}px))">${Array.from({length:big},(_,i)=>{const f=Math.min(1,pics-i);return f>=1?`<span>${hot}</span>`:`<span>${grey}<span class="hot" style="clip-path:inset(0 ${(100-f*100).toFixed(1)}% 0 0)">${hot}</span></span>`}).join('')}</div>
+    ${c.each>1?`<p class="small soft each">Each picture is ${c.each.toLocaleString()} ${c.it[2]}</p>`:''}`}
 function totalLifted(){
   const per=S.per||'week',{kg,noWeight}=liftedIn(liftLog(),per,Date.now()),c=comparedTo(kg,S.seeAs),wt=n=>Math.round(unit()==='lb'?n*2.20462:n).toLocaleString()+' '+unit(),spell={week:'this week',month:'this month',year:'this year',all:'since you started'}[per];let h='';
   if(!c)h=`<p style="margin-top:14px" id="nolift">Nothing with a weight ${spell} yet. Your next workout starts the count.</p>`;
   else{
-    const pics=c.n/c.each,big=Math.max(1,Math.floor(pics+1e-9)),cols=big<=3?big:big<=4?2:big<=9?3:big<=20?5:big<=28?7:10,w=big<=1?190:big<=2?150:big<=3?104:big<=4?118:big<=9?92:Math.floor(330/cols)-5,k=c.it[0],grey=thing(k,'#4b525f','#282c33'),hot=thing(k,'#ff6a13','#282c33');
-    h=`<p class="lw" role="status"><b id="liftwords">${c.n<.1?c.words:'About '+c.words}</b><span class="soft" id="liftkg">${wt(kg)} lifted ${spell}</span></p><div class="things" role="img" aria-label="${c.words}" style="grid-template-columns:repeat(${Math.min(cols,big)},minmax(0,${w}px))">${Array.from({length:big},(_,i)=>{const f=Math.min(1,pics-i);return f>=1?`<span>${hot}</span>`:`<span>${grey}<span class="hot" style="clip-path:inset(0 ${(100-f*100).toFixed(1)}% 0 0)">${hot}</span></span>`}).join('')}</div>
-    ${c.each>1?`<p class="small soft each">Each picture is ${c.each.toLocaleString()} ${c.it[2]}</p>`:''}${c.opts.length>1?`<div class="seeas">${c.opts.map(q=>`<button data-a="seeas" data-k="${q[0]}" id="see-${q[0]}" aria-label="Show as ${q[2]}" aria-pressed="${q===c.it}">${thing(q[0],'#c3c8d0','#31363f')}${THING_NAMES[q[0]]}</button>`).join('')}</div>`:''}
+    h=`<p class="lw" role="status"><b id="liftwords">${c.n<.1?c.words:'About '+c.words}</b><span class="soft" id="liftkg">${wt(kg)} lifted ${spell}</span></p>${thingPics(c)}${c.opts.length>1?`<div class="seeas">${c.opts.map(q=>`<button data-a="seeas" data-k="${q[0]}" id="see-${q[0]}" aria-label="Show as ${q[2]}" aria-pressed="${q===c.it}">${thing(q[0],'#c3c8d0','#31363f')}${THING_NAMES[q[0]]}</button>`).join('')}</div>`:''}
     ${c.next?`<div class="nextup" id="nextup">${thing(c.next.it[0],'#c3c8d0','#282c33')}<div><p><b>Next: ${/^[aeiou]/i.test(c.next.it[1])?'an':'a'} ${c.next.it[1]}</b><span class="soft">${wt(c.next.left)} to go</span></p><div class="nb"><i style="width:${(c.next.share*100).toFixed(1)}%"></i></div></div></div>`:''}`}
   const one=c&&c.it[3]*(unit()==='lb'?2.20462:1);
   return `<section class="panel" id="lifted"><h2>Total lifted</h2><div class="seg pers">${[['week','Week'],['month','Month'],['year','Year'],['all','All time']].map(([k,n])=>`<button data-a="per" data-k="${k}" id="per-${k}" aria-pressed="${per===k}">${n}</button>`).join('')}</div>${h}
   <button class="wide quiet" data-a="howlift" id="howlift" aria-expanded="${!!S.howLift}">${S.howLift?'Hide how it’s counted':'How it’s counted'}</button>${S.howLift?`<div class="soft hl"><p>Weight times reps, added up over every set.</p><p>With a dumbbell in each hand, both count. When you do each side in turn, both sides count.</p><p>Moves with no added weight aren’t counted${noWeight?` (${plural(noWeight,'rep')} ${spell})`:''}. The assisted pull-up isn’t either, as its weight helps you up, and nor is the sled, as it’s pushed.</p>${c?`<p>One ${c.it[1]} is about ${one<10?Math.round(one*10)/10+' '+unit():wt(c.it[3])}.</p>`:''}</div>`:''}</section>`}
 const range=(q,k)=>[Math.min(...q.map(d=>d[k])),Math.max(...q.map(d=>d[k]))];
+/* ---------- a month to look back on ---------- */
+const monthOf=t=>dayId(new Date(t)).slice(0,7),monthName=(m,y)=>new Date(+m.slice(0,4),+m.slice(5)-1,1).toLocaleDateString(undefined,{month:'long',...(y?{year:'numeric'}:{})});
+const inMonth=m=>groups().filter(g=>g.d.slice(0,7)===m),monthsDone=()=>uniq(groups().map(g=>g.d.slice(0,7))).sort();
+const stepMonth=(m,n)=>monthOf(new Date(+m.slice(0,4),+m.slice(5)-1+n,1,12));
+const spent=n=>n>=60?`${Math.floor(n/60)} h${n%60?` ${n%60} min`:''}`:n+' min';
+// How one month went. upTo leaves out later days, to compare part of a month with the same part of the one before.
+function monthSum(m,upTo=31){
+  const gs=inMonth(m).filter(g=>+g.d.slice(8)<=upTo),ids=new Set(gs.map(g=>g.at)),lift=liftLog().filter(g=>ids.has(g.t));
+  return{gs,workouts:gs.length,days:uniq(gs.map(g=>g.d)).length,sets:sum(gs.map(g=>g.sets.length)),mins:sum(gs.map(g=>g.mins||0)),cal:sum(gs.map(g=>calOf(g)||0)),kg:sum(lift.flatMap(g=>g.sets).map(s=>setKg(s,s.barbell)))}}
+function recap(m){
+  const now=monthOf(Date.now()),live=m===now,today=new Date().getDate(),before=stepMonth(m,-1),z=monthSum(m),q=monthSum(before,live?today:31),had=q.workouts>0,all=monthsDone(),long=new Date(+m.slice(0,4),+m.slice(5),0).getDate(),lead=(new Date(+m.slice(0,4),+m.slice(5)-1,1).getDay()+6)%7,on=new Set(z.gs.map(g=>g.d));
+  const wt=n=>Math.round(unit()==='lb'?n*2.20462:n).toLocaleString()+' '+unit(),than=(a,b,say=String)=>!had?'':`<span class="small${a>b?' better':' soft'}">${a===b?'Same as':say(Math.abs(a-b))+(a>b?' more than':' less than')} ${monthName(before)}</span>`;
+  const log=progressLog(),mine=log.filter(d=>monthOf(d.t)===m),old=log.filter(d=>monthOf(d.t)<m),ids=uniq(mine.flatMap(d=>d.sets.map(s=>s.id))),bests=[],fresh=[];
+  for(const id of ids){const a=seriesOf(id,old),b=seriesOf(id,mine);if(!b.length)continue;if(!a.length){fresh.push(id);continue}const x=bestsOf(a).lift.top,y=bestsOf(b).lift.top;if(a[0].weighted===b[0].weighted&&beats(y,x))bests.push({id,x,y,k:x.w&&!helps(id)&&!holds(id)?strength(y)/strength(x):1})}
+  bests.sort((a,b)=>b.k-a.k);
+  const end=live?Date.now():+new Date(+m.slice(0,4),+m.slice(5),1),span=Math.max(7,live?today:long),n=muscleSets(mine,end,span+1),count=Object.fromEntries(MUSCLE_LIST.map(([k])=>[k,sum(mine.flatMap(d=>d.sets.map(s=>trainsOf(s.id)[k]>=1?1:0)))])),rank=MUSCLE_LIST.filter(([k])=>count[k]).sort((a,b)=>count[b[0]]-count[a[0]]),none=MUSCLE_LIST.filter(([k])=>!n[k]).map(q=>q[1].toLowerCase());
+  const most=ids.map(id=>[id,sum(mine.map(d=>d.sets.filter(s=>s.id===id).length))]).sort((a,b)=>b[1]-a[1])[0],c=comparedTo(z.kg),got=miles().got.filter(g=>monthOf(g.t)===m);
+  return `${backBar()}${notice()}<div class="mh"><button data-a="month" data-m="${all.findLast(k=>k<m)||''}" id="mo-back" aria-label="Month before"${all[0]<m?'':' disabled'}>‹</button><h1>${monthName(m,m.slice(0,4)!==now.slice(0,4))}${live?`<small>so far${had?`, against ${today>1?'1 to ':''}${dayName(before+'-'+p2(Math.min(today,new Date(+m.slice(0,4),+m.slice(5)-1,0).getDate())),{day:'numeric',month:'long'})}`:''}</small>`:''}</h1><button data-a="month" data-m="${all.find(k=>k>m)||''}" id="mo-on" aria-label="Month after"${all.at(-1)>m?'':' disabled'}>›</button></div>
+  ${!z.workouts?`<p class="pad soft" id="nomonth" style="text-align:center">No workouts ${live?'this month yet':'that month'}.</p>`:`<div class="rc">
+  <section class="panel"><p class="lw"><b id="mdays">${plural(z.days,'day')} trained</b>${than(z.days,q.days)}</p><div class="mcal" aria-hidden="true">${['M','T','W','T','F','S','S'].map(d=>`<small>${d}</small>`).join('')}${'<span></span>'.repeat(lead)}${Array.from({length:long},(_,i)=>`<i class="${on.has(`${m}-${p2(i+1)}`)?'on':live&&i+1>today?'later':''}">${i+1}</i>`).join('')}</div></section>
+  <div class="tiles">${[['Workouts',z.workouts,than(z.workouts,q.workouts)],['Sets',z.sets,than(z.sets,q.sets)],...(z.mins?[['Time',spent(z.mins),than(z.mins,q.mins,spent)]]:[]),...(z.cal?[['Calories','About '+z.cal.toLocaleString(),than(z.cal,q.cal,n=>n.toLocaleString())]]:[])].map(([l,v,d])=>`<div><span class="small soft">${l}</span><b>${v}</b>${d}</div>`).join('')}</div>
+  ${c?`<section class="panel" id="mlift"><h2>You lifted</h2><p class="lw"><b>${c.n<.1?c.words:'About '+c.words}</b><span class="soft">${wt(z.kg)}</span>${than(z.kg,q.kg,wt)}</p>${thingPics(c)}</section>`:''}
+  ${bests.length||fresh.length?`<section class="panel" id="mbests"><h2>${bests.length?plural(bests.length,'personal best'):'New to you'}</h2>${bests.slice(0,S.allBests?99:5).map(({id,x,y})=>`<button class="row chg" data-a="go" data-v="lift/${esc(id)}" id="mb-${esc(id)}"><span class="th">${pic(picKey(ex(id)||{id}))}</span><span class="tx"><b>${esc(nameOf(id))}</b><small>${esc(setText(x))} before</small></span><span class="mbv">${esc(setText(y))}</span></button>`).join('')}${bests.length>5?`<button class="wide quiet" data-a="allbests" id="allbests">${S.allBests?'Show fewer':`Show all ${bests.length}`}</button>`:''}${fresh.length?`<p class="small soft" style="margin-top:10px" id="mfresh">${bests.length?'New to you: ':''}${esc(listOf(fresh.slice(0,4).map(nameOf).concat(fresh.length>4?[`${fresh.length-4} more`]:[])))}</p>`:''}</section>`:''}
+  ${rank.length?`<section class="panel" id="mmus"><h2>Most trained</h2><div class="mm"><div class="maps">${bodyMap(n,1)}</div><div>${rank.slice(0,4).map(([k,t],i)=>`<p><b>${t}</b><span class="soft small">${plural(count[k],'set')}</span></p>`).join('')}</div></div>${none.length?`<p class="small soft">Not trained: ${listOf(none)}.</p>`:''}</section>`:''}
+  ${most?`<section class="panel most"><span class="th">${pic(picKey(ex(most[0])||{id:most[0]}))}</span><div><h2>Most done</h2><p><b>${esc(nameOf(most[0]))}</b> <span class="soft">${plural(most[1],'set')}</span></p></div></section>`:''}
+  ${got.length?`<section class="panel" id="mgot"><h2>Milestones</h2><div class="got">${got.map(g=>`<figure>${medal(g)}<figcaption><b>${mileText(g)}</b><span class="soft small">${dayOf(g.t)}</span></figcaption></figure>`).join('')}</div></section>`:''}</div>`}`}
+// The way in from Progress, and on the start screen for the first week of a new month until it has been seen.
+function recapRow(){const m=monthOf(Date.now()),n=inMonth(m).length,k=n?m:monthsDone().at(-1);return k?`<div class="pad"><button class="row fill see" data-a="go" data-v="month/${k}" id="recap"><span class="tx"><b>${monthName(k)}${n?' so far':' recap'}</b><small>${plural(inMonth(k).length,'workout')}, bests and most trained muscles</small></span><span aria-hidden="true">›</span></button></div>`:''}
+function recapCard(){const m=stepMonth(monthOf(Date.now()),-1);return new Date().getDate()<8&&all('prefs').main?.recap!==m&&inMonth(m).length?`<section class="offer" id="recapcard"><p>Your ${monthName(m)} recap is ready</p><small>${plural(inMonth(m).length,'workout')} to look back on</small><div><button class="go" data-a="seerecap" data-m="${m}" id="seerecap">See it</button><button class="fill" data-a="norecap" data-m="${m}" id="norecap">Not now</button></div></section>`:''}
+
 // The small line beside an exercise. Up is always better here.
 function spark(q){
   if(q.length<2)return '<span aria-hidden="true">›</span>';const[lo,hi]=range(q,'v'),a=q[0].t,b=q.at(-1).t,l=q.map(d=>[3+66*(d.t-a)/(b-a||1),hi===lo?16:28-24*(d.v-lo)/(hi-lo)].map(v=>v.toFixed(1)));
@@ -696,7 +730,7 @@ function readBackup(text){
   const out={exercises:{},collections:{},prefs:{},workouts:{},favourites:{},me:{},weights:{},plans:{},notes:{},days:{}};
   for(const[k,x]of ents(o.exercises))if(str(x.name,60))out.exercises[k]={name:str(x.name,60),body:x.body?1:0,kit:Object.hasOwn(WK,x.kit||'')?x.kit:'',inc:num(x.inc,100)||2.5,...(Object.hasOwn(P,x.pic||'')?{pic:x.pic}:{}),...(PARTS.includes(x.part)?{part:x.part}:{})};
   for(const[k,c]of ents(o.collections))if(str(c.name,24))out.collections[k]={name:str(c.name,24),at:num(c.at,1e15),seen:num(c.seen,999)||1,offer:(Array.isArray(c.offer)?c.offer:[]).filter(i=>libOf(String(i))),items:(Array.isArray(c.items)?c.items:[]).filter(i=>typeof i==='string'&&okId(i)),...(typeof c.keep==='string'&&Object.hasOwn(ANGLES,c.keep)?{keep:c.keep}:{}),kit:isObj(c.kit)?withMid({...(c.kit.mid?{mid:1}:{}),u:u(c.kit.u),has:(Array.isArray(c.kit.has)?c.kit.has:[]).filter(g=>Object.hasOwn(GEAR,g)||Object.hasOwn(ANGLES,g)),w:Object.fromEntries(Object.keys(WK).map(w=>[w,(Array.isArray(c.kit.w?.[w])?c.kit.w[w]:[]).map(v=>Array.isArray(v)?[num(v[0],999),u(v[1])]:num(v,999)).filter(v=>Array.isArray(v)?v[0]>0:v>0)]))}):null,...gapsIn(c.gaps)};
-  if(isObj(o.prefs?.main))out.prefs.main={unit:u(o.prefs.main.unit),place:str(o.prefs.main.place,80),...(RESTS.includes(o.prefs.main.rest)?{rest:o.prefs.main.rest}:{}),...([1,2,3,4,5,6,7].includes(o.prefs.main.goal)?{goal:o.prefs.main.goal}:{}),...Object.fromEntries(['ss','ssf'].filter(k=>[0,1].includes(o.prefs.main[k])).map(k=>[k,o.prefs.main[k]]))};
+  if(isObj(o.prefs?.main))out.prefs.main={unit:u(o.prefs.main.unit),place:str(o.prefs.main.place,80),...(RESTS.includes(o.prefs.main.rest)?{rest:o.prefs.main.rest}:{}),...([1,2,3,4,5,6,7].includes(o.prefs.main.goal)?{goal:o.prefs.main.goal}:{}),...(/^\d{4}-\d\d$/.test(o.prefs.main.recap)?{recap:o.prefs.main.recap}:{}),...Object.fromEntries(['ss','ssf'].filter(k=>[0,1].includes(o.prefs.main[k])).map(k=>[k,o.prefs.main[k]]))};
   for(const[d,x]of ents(o.weights))if(/^\d{4}-\d\d-\d\d$/.test(d)&&dayId(new Date(noon(d)))===d&&okWeight(num(x.w,999),u(x.u)))out.weights[d]={w:num(x.w,999),u:u(x.u)};
   const m=o.me?.main;if(isObj(m)&&num(m.h,999)&&num(m.w,9999)&&num(m.y,9999)&&Object.hasOwn(SEX,String(m.sex)))out.me.main={h:num(m.h,250),w:num(m.w,999),u:u(m.u),y:num(m.y,9999),sex:m.sex};
   for(const[k,x]of ents(o.plans)){const q=plan(x);if(q&&str(x.n,60)&&okId(str(x.p,80)))out.plans[k]={n:str(x.n,60),p:str(x.p,80),list:q.list.map(({ex,sets})=>({ex,sets})),areas:q.areas,bench:q.bench||'',pairs:q.pairs||[],at:num(x.at,1e15),used:num(x.used,1e15)}}
@@ -764,7 +798,7 @@ let shownDay;
 const view=()=>{
   if(route()!=='me')S.me=S.meTried=null;// typed details that were not saved
   const r=route(),c=here(),[a,b]=[r.split('/')[0],r.slice(r.indexOf('/')+1)];
-  if(r==='history')return history_();if(r==='progress')return progress();if(a==='lift'&&(ex(b)||last(b)))return lift(b);if(r==='settings')return settings();if(r==='me')return details();if(r==='reset')return resetPage();if(r==='new')return naming();
+  if(r==='history')return history_();if(r==='progress')return progress();if(a==='lift'&&(ex(b)||last(b)))return lift(b);if(a==='month'&&/^\d{4}-(0[1-9]|1[0-2])$/.test(b))return recap(b);if(r==='settings')return settings();if(r==='me')return details();if(r==='reset')return resetPage();if(r==='new')return naming();
   if(a==='w'&&(group(b)||own(all('workouts'),b)||/^\d{4}-\d\d-\d\d~[\w-]*$/.test(b)))return workout(group(b)||{id:b,p:b.split('~')[1],d:b.includes('~')?b.split('~')[0]:dayId(new Date(all('workouts')[b].at)),mins:null,sets:[]});
   if(a==='ex'&&(ex(b)||last(b)))return exercise(b);
   if(r==='workout'&&cur())return workout(group(cur().id)||{...cur(),live:true,sets:[]});
@@ -868,6 +902,10 @@ function drawHold(){
   if(extra)text('holdmore',`I kept going, log ${secs(H.got+n)}`)}
 
 const A={
+ month(b){if(!b.m)return;S.allBests=0;swap('month/'+b.m)},
+ allbests(){S.allBests=!S.allBests;render()},
+ seerecap(b){setPref({recap:b.m});go('month/'+b.m)},
+ norecap(b){setPref({recap:b.m});render();toast('It’s on Progress whenever you want it')},
  momentok(){noMoment()},
  allmiles(){S.allMiles=!S.allMiles;render()},
  holdgo(){H.at=Date.now()-READY*1000;drawHold()},
@@ -970,7 +1008,7 @@ const A={
  saveme(){if(leaving)return;const m=S.me;if(Object.keys(badMe(m)).length){S.meTried=1;render();return $('me-'+Object.keys(badMe(m))[0])?.focus()}
   const old=all('me').main,same=old&&conv(old.w,old.u)===m.w;keepCalories();put('me','main',{h:m.h,w:same?old.w:m.w,u:same?old.u:unit(),y:m.y,sex:m.sex});keepCalories();S.me=S.meTried=null;leave(1)},
  dropme(){if(leaving)return;const old=all('me').main;put('me','main',null);S.me=S.meTried=null;leave(1);toast('Details removed',()=>put('me','main',old))},
- reopen(){const w=own(all('workouts'),S.saved||'');if(!w||cur())return;const{cal,...o}=w;putWorkout(S.saved,{...o,end:0});S.saved=null;S.part=o.plan?'plan':null;catchUp();show()},
+ reopen(){const w=own(all('workouts'),S.saved||'');if(!w||cur())return;noMoment();const{cal,...o}=w;putWorkout(S.saved,{...o,end:0});S.saved=null;S.part=o.plan?'plan':null;catchUp();show()},
  editplace(b){S.saved=null;setPref({place:b.id});go('place')},
  part(b){S.pick=null;S.part=b.p||null;show()},
  // One list for every place. Taking one off while looking at Favourites removes its box, so that can be undone.

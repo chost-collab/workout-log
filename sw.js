@@ -1,7 +1,7 @@
 // Offline support. This address is shared with another app, so this worker
 // only ever touches caches whose name starts with PREFIX.
 // VERSION is set by `node tools/stamp.js`; run it after changing any file in FILES.
-const VERSION = 'a1c4e415a4';
+const VERSION = '9f7c009b6b';
 const PREFIX = 'workoutlog-cache-';
 const CACHE = PREFIX + VERSION;
 const FILES = ['./', 'style.css', 'themes.js', 'exercises.js', 'figures.js', 'plan.js', 'progress.js', 'total.js', 'awards.js', 'app.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png', 'fonts/barlow-latin-400-normal.woff2', 'fonts/barlow-latin-500-normal.woff2', 'fonts/barlow-latin-600-normal.woff2', 'fonts/barlow-condensed-latin-700-normal.woff2'];

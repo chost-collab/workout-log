@@ -27,6 +27,18 @@ const THEMES = {
     level1: '#6a3f9c', level2: '#c04fd6', level3: '#ffa3d4',
     face: '#ff86c3', grip: '#b32a78', hub: '#8c1f60', trail: '#dcb8ff',
   },
+  pink: {
+    name: 'Pink and purple',
+    main: '#ff5cad',
+    'on-main': '#1c0a13',
+    hot: '#b06cff',
+    bar: 'linear-gradient(90deg,#ff5cad,#a55bff)',
+    bright: '#cfa3ff',
+    pale: '#ffd1e8',
+    warn: '#6b1f49',
+    level1: '#94356b', level2: '#e052a8', level3: '#cfa8ff',
+    face: '#c792ff', grip: '#7434bd', hub: '#592593', trail: '#ffb8dc',
+  },
 };
 const themeOf = k => Object.hasOwn(THEMES, k || '') ? k : Object.keys(THEMES)[0];
 let themeOn = '';

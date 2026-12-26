@@ -32,6 +32,7 @@ test('no colour that belongs to a theme is written anywhere else', () => {
 test('picking a theme changes buttons and pictures at once, and it is kept', async ({ page }) => {
   await page.tap('#t-settings'); await expect(page.locator('#th-orange')).toHaveAttribute('aria-pressed', 'true'); expect(await colour(page, '#backup', 'backgroundColor')).toBe('rgb(255, 106, 19)');
   await page.tap('#th-purple'); await expect(page.locator('#th-purple')).toHaveAttribute('aria-pressed', 'true'); await expect(page.locator('#th-orange')).toHaveAttribute('aria-pressed', 'false'); expect(await colour(page, '#backup', 'backgroundColor')).toBe('rgb(176, 108, 255)');
+  await page.tap('#th-pink'); expect(await colour(page, '#backup', 'backgroundColor')).toBe('rgb(255, 92, 173)'); expect(await colour(page, '#t-settings', 'color')).toBe('rgb(176, 108, 255)'); await page.tap('#th-purple');
   await page.reload(); await page.tap('#t-home'); await page.tap('#go-g'); await page.tap('#pt-all'); await expect(page.locator('.box .pic path').first()).toBeAttached();
   const fills = await page.locator('.box .pic *').evaluateAll(l => l.map(e => getComputedStyle(e).fill)); expect(fills).toContain('rgb(255, 134, 195)'); expect(fills).not.toContain('rgb(255, 141, 71)');
 });

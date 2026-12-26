@@ -68,6 +68,28 @@ function newBests(sets, before) {
   }).filter(Boolean);
 }
 
+// The best to beat for one set, if it is a new one: the best of every other set. Null when it isn't, or on a first go at an exercise.
+// sets: today's others. before: the workouts before today.
+function beaten(set, sets, before) {
+  const old = seriesOf(set.id, before); if (!old.length || old[0].weighted && !set.w && !helps(set.id)) return null;
+  const all = seriesOf(set.id, [...before, { t: Infinity, sets }]), top = bestsOf(all).lift;
+  return beats(set, top.top) && (all[0].weighted || !set.w) ? { set: top.top, t: top.t } : null;
+}
+
+// Milestones, worked out from the history each time, so nothing extra is saved and deleting a workout puts them right.
+const MILES = { workouts: [10, 25, 50, 75, 100, 150, 200, 250, 300, 400, 500, 750, 1000], lifted: [1000, 5000, 10000, 25000, 50000, 100000, 250000, 500000, 1000000, 2500000, 5000000], weeks: [4, 8, 12, 26, 39, 52, 78, 104, 156, 208, 260] };
+const mondayOf = t => { const d = new Date(t); return +new Date(d.getFullYear(), d.getMonth(), d.getDate() - (d.getDay() + 6) % 7, 12); };
+// workouts: [{ t, lifted }]. got: every one reached as { kind, n, t }, newest first. next: for each kind { kind, n, at: how far now, from: the one before }.
+function milestones(workouts, now) {
+  const l = [...workouts].sort((a, b) => a.t - b.t), at = { workouts: 0, lifted: 0, weeks: 0 }, got = [], i = { workouts: 0, lifted: 0, weeks: 0 }; let week = 0;
+  for (const d of l) {
+    const w = mondayOf(d.t); at.workouts++; at.lifted += d.lifted; if (w !== week) at.weeks = Math.round((w - week) / DAY) === 7 ? at.weeks + 1 : 1; week = w;
+    for (const k of Object.keys(MILES).reverse()) while (at[k] >= MILES[k][i[k]]) got.push({ kind: k, n: MILES[k][i[k]++], t: d.t });
+  }
+  if (Math.round((mondayOf(now) - week) / DAY) > 7) at.weeks = 0; // a whole week missed ends the run
+  return { got: got.reverse(), next: Object.keys(MILES).filter(k => i[k] < MILES[k].length).map(k => ({ kind: k, n: MILES[k][i[k]], at: at[k], from: MILES[k][i[k] - 1] || 0 })) };
+}
+
 // Body map: the torso and legs joined, front and back, on a 100 x 182 grid.
 const lower = d => { let i = 0; return d.replace(/-?[\d.]+/g, n => i++ % 2 ? Math.round((+n + 82) * 100) / 100 : n); };
 const GLUTE = 'M49 7 C42 5.5 36 8 35 15 C34.3 21 38 25.5 43 25.5 C47 25.5 49 23 49.2 20 Z', HAMS = 'M34 28 C32.8 34 33.8 42 36 48 C38 42 39.3 34 39 28 Z M41 28 C41.5 35 41 42 40 48.5 C43 47 45.4 40 46.6 28.5 Z', CALF = 'M36 53 C33.8 60 35.2 68 38.8 74 C40 67 40 59 39.4 53 Z M41 53 C41 60 41 67 42 74 C44.8 68 46 60 44.6 53 Z';

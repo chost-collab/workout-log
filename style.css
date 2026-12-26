@@ -286,3 +286,4 @@ dialog::backdrop{background:#0009}
 .fgot{display:flex;align-items:center;gap:16px;margin-top:14px;padding:16px;border-radius:14px;background:var(--fill);box-shadow:inset 0 0 0 2px var(--main)}.fgot .th{width:84px;height:84px}.fgot b{display:block;font:700 52px/1 var(--head);color:var(--hot)}.fgot p span{font-size:18px}
 .offer.warm .go{flex:1}.box .tst{background:none;color:var(--bright);text-decoration:underline;font-size:14px;min-height:36px}.box:has(.tst){height:auto;min-height:240px}
 .frow{margin:12px 0 16px;box-shadow:inset 0 0 0 2px var(--main)}
+.inplan .box{height:262px}.inplan .box:has(.nt),.inplan .box:has(.tst){height:auto;min-height:262px}.aim{font-size:17px;font-weight:600;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.inplan .cap small{margin-top:auto}

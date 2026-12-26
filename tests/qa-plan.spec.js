@@ -31,15 +31,15 @@ const order = async page => (await live(page)).plan.list.map(q => q.ex.slice(2))
 /* ---------- found and fixed ---------- */
 
 test('correcting a mistyped set corrects the weight suggested next', async ({ page }) => {
-  await start(page); await typed(page, chest, 10, 100); await expect(box(page, chest)).toContainText('Set 2 of 3, try 100 kg');
+  await start(page); await typed(page, chest, 10, 100); await expect(box(page, chest)).toContainText('Set 2 of 3Try 100 kg');
   await openSet(page); await page.fill('#vw', '40'); await page.tap('#saveset'); await tap(page, '#back');
-  await expect(box(page, chest)).toContainText('Set 2 of 3, try 40 kg', { timeout: 1000 });
+  await expect(box(page, chest)).toContainText('Set 2 of 3Try 40 kg', { timeout: 1000 });
 });
 
 test('deleting a mistyped set brings back the weight the plan had', async ({ page }) => {
   await start(page); await typed(page, chest, 10, 100);
   await openSet(page); await page.tap('#delset'); await tap(page, '#back');
-  await expect(box(page, chest)).toContainText('3 sets, try 42.5 kg', { timeout: 1000 });
+  await expect(box(page, chest)).toContainText('3 setsTry 42.5 kg', { timeout: 1000 });
 });
 
 test('the plan does not promise one more set when there are already four', async ({ page }) => {
@@ -96,5 +96,5 @@ test('deleting a set that made the plan drop one, then undo, puts the plan back 
 test('a set corrected in History counts when the workout is reopened', async ({ page }) => {
   await start(page); await typed(page, chest, 10, 100); await page.tap('#finish'); await tap(page, '#done'); await page.press('#edone', 'Enter');
   await page.tap('#t-history'); await page.tap('.day >> nth=0'); await page.tap('.chips button'); await page.fill('#vw', '40'); await page.tap('#saveset'); await page.tap('#back'); await page.tap('#t-home'); await page.tap('#reopen');
-  await expect(box(page, chest)).toContainText('Set 2 of 3'); await expect(box(page, chest)).toContainText('try 40 kg', { timeout: 1000 });
+  await expect(box(page, chest)).toContainText('Set 2 of 3'); await expect(box(page, chest)).toContainText('Try 40 kg', { timeout: 1000 });
 });

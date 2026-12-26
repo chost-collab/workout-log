@@ -45,7 +45,7 @@ test('plan suggestions follow the machine, also when it is set midway', async ({
   await page.tap('#pl-g'); await page.waitForTimeout(650); await page.tap('#ar-Back'); await page.tap('#makeplan'); await page.waitForTimeout(650); await expect(page.locator('#p-x-lat-pulldown')).toContainText('52.5 kg');
   expect(await page.evaluate(() => planItem('x-assisted-pull-up', 3).w)).toBe(30); // 24 is a big jump from 30, so more reps first
   await page.tap('#startplan'); await page.waitForTimeout(650); await page.tap('.rec'); await page.waitForTimeout(650); await weigh(page, 'lat-pulldown'); await page.tap('#gp'); await page.tap('#gc-10'); await page.tap('#savegaps');
-  expect(await choices(page)).toEqual(['40 kg', '50 kg', '60 kg']); await page.tap('#bk'); await page.tap('#bk'); await expect(page.locator('#b-x-lat-pulldown')).toContainText('try 50 kg');
+  expect(await choices(page)).toEqual(['40 kg', '50 kg', '60 kg']); await page.tap('#bk'); await page.tap('#bk'); await expect(page.locator('#b-x-lat-pulldown')).toContainText('Try 50 kg');
 });
 
 test('gaps convert between kg and lb', async ({ page }) => {

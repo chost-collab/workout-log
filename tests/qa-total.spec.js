@@ -16,7 +16,7 @@ const seed = async (page, log) => {
 const saved = page => page.evaluate(() => JSON.stringify(localStorage));
 
 test('tapping Factory reset many times quickly does not erase anything', async ({ page }) => {
-  await seed(page, [[chest, 40, 10]]); const before = await saved(page); await page.tap('#t-settings'); await page.locator('#reset').scrollIntoViewIfNeeded(); const b = await page.locator('#reset').boundingBox();
+  await seed(page, [[chest, 40, 10]]); const before = await saved(page); await page.tap('#t-settings'); await page.evaluate(() => scrollTo(0, 9999)); const b = await page.locator('#reset').boundingBox();
   for (let i = 0; i < 6; i++) await page.touchscreen.tap(b.x + b.width / 2, b.y + b.height / 2);
   await expect(page.locator('h1')).toHaveText('Erase everything?'); expect(await saved(page)).toBe(before);
 });

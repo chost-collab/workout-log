@@ -4,7 +4,8 @@ const { drawMove, moveViews, moveNote, drawn } = (() => {
 // Space: x is the way the figure faces, y is down, z is out to the figure's right. Same units as the old 100 x 100 grid; the floor is y = 95.
 // A view is [yaw, pitch] in degrees: yaw 0 looks at the figure's right side, 90 at its front, 180 at its left side; pitch above 0 looks down from higher up.
 const LEN = { back: 26, neck: 10.5, upper: 14.5, fore: 13.5, thigh: 20, shin: 20, foot: 7, shoulder: 11, hip: 5.2 };
-const C = { skin: '#f1f2f4', palm: '#c3c9d2', vest: '#8f99a9', shorts: '#5f6a7a', shoe: '#c6ccd5', edge: '#31363f', frame: '#5d6776', pad: '#a3abb8', padTop: '#b9c0cb', padSide: '#808997', hot: '#ff6a13', face: '#ff8d47', hotSide: '#ff6a13', grip: '#c24c08', hub: '#a8430a', trail: '#ffc49a', floor: '#3a404a' };
+// The ones in var() come from the theme.
+const C = { skin: '#f1f2f4', palm: '#c3c9d2', vest: '#8f99a9', shorts: '#5f6a7a', shoe: '#c6ccd5', edge: '#31363f', frame: '#5d6776', pad: '#a3abb8', padTop: '#b9c0cb', padSide: '#808997', hot: 'var(--hot)', face: 'var(--face)', hotSide: 'var(--hot)', grip: 'var(--grip)', hub: 'var(--hub)', trail: 'var(--trail)', floor: '#3a404a' };
 const f2 = (n) => Math.round(n * 100) / 100, rad = (a) => a * Math.PI / 180;
 const add = (a, b, k = 1) => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k], sub = (a, b) => add(a, b, -1), dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], size = (a) => Math.hypot(...a), unit = (a) => { const l = size(a) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], lerp = (a, b, t) => (typeof a === 'number' ? a + (b - a) * t : a.map((q, i) => lerp(q, b[i], t)));

@@ -9,7 +9,7 @@ const OR_BARBELL = ['overhead-press', 'romanian-deadlift'];
 const NOT_LIFTED = ['assisted-pull-up', 'sled-push'];
 // barbell: true when this set was done with a barbell
 function setKg(s, barbell) {
-  if (!s.w || NOT_LIFTED.includes(bare(s.id))) return 0;
+  if (!s.w || holds(s.id) || NOT_LIFTED.includes(bare(s.id))) return 0;
   return s.w * s.r * (oneSide(s.id) || (TWO_DUMBBELLS.includes(bare(s.id)) && !(barbell && OR_BARBELL.includes(bare(s.id)))) ? 2 : 1);
 }
 // First moment of this week (Monday), month or year, in the phone's own time. null for all time.
@@ -20,7 +20,7 @@ function periodStart(span, now) {
 // workouts: [{ t, sets }]. noWeight counts reps that had no added weight, so the page can say they are left out.
 function liftedIn(workouts, span, now) {
   const from = periodStart(span, now), l = workouts.filter(d => d.t <= now && (from === null || d.t >= from)).flatMap(d => d.sets);
-  return { kg: l.reduce((a, s) => a + setKg(s, s.barbell), 0), noWeight: l.reduce((a, s) => a + (s.w ? 0 : s.r), 0) };
+  return { kg: l.reduce((a, s) => a + setKg(s, s.barbell), 0), noWeight: l.reduce((a, s) => a + (s.w || holds(s.id) ? 0 : s.r), 0) };
 }
 // Lightest first: id, one, several, kg. Sources:
 // mallard (females average 1.13 kg, males 1.27, so 1.2) https://www.bto.org/understanding-birds/birdfacts/mallard

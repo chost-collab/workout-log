@@ -5,7 +5,7 @@
 const TRAINS = {
   press: { chest: 1, triceps: 0.5, shoulders: 0.5 }, incline: { chest: 1, shoulders: 0.5, triceps: 0.5 }, fly: { chest: 1 }, pullover: { chest: 1, back: 0.5 },
   pulldown: { back: 1, biceps: 0.5 }, row: { back: 1, biceps: 0.5 }, upperback: { back: 1, shoulders: 0.5 }, reardelt: { shoulders: 1, back: 0.5 }, shrug: { back: 1 }, lowback: { lowback: 1, glutes: 0.5 },
-  overhead: { shoulders: 1, triceps: 0.5 }, side: { shoulders: 1 }, front: { shoulders: 1 }, biceps: { biceps: 1, forearms: 0.5 }, forearm: { biceps: 1, forearms: 1 }, triceps: { triceps: 1 },
+  overhead: { shoulders: 1, triceps: 0.5 }, side: { shoulders: 1 }, front: { shoulders: 1 }, biceps: { biceps: 1, forearms: 0.5 }, forearm: { biceps: 1, forearms: 1 }, grip: { forearms: 1 }, triceps: { triceps: 1 },
   squat: { quads: 1, glutes: 0.5 }, lunge: { quads: 1, glutes: 0.5 }, quad: { quads: 1 }, hinge: { hamstrings: 1, glutes: 1, lowback: 0.5 }, glute: { glutes: 1, hamstrings: 0.5 }, ham: { hamstrings: 1 }, calf: { calves: 1 }, hip: { glutes: 1 },
   crunch: { core: 1 }, legraise: { core: 1 }, twist: { core: 1 }, brace: { core: 1 }, obliques: { core: 1 }, whole: { quads: 0.5, shoulders: 0.5, core: 0.5 },
 };
@@ -23,7 +23,8 @@ function muscleSets(workouts, now, days = 7) {
 const levelOf = n => n >= 10 ? 3 : n >= 4 ? 2 : n > 0 ? 1 : 0; // 4 a week is a useful minimum, about 10 is the aim for size
 // Estimated best single lift (Epley). With no weight, the reps themselves. Reps past 15 say little about strength, so they stop counting there.
 // Where the weight helps, less is better: it is then minus the weight, plus a little for reps.
-const strength = s => helps(s.id) ? s.r / 100 - s.w : s.w ? s.w * (1 + (s.r === 1 ? 0 : Math.min(s.r, 15)) / 30) : s.r;
+// A hold with a weight goes by the weight, then the time.
+const strength = s => holds(s.id) ? s.w ? s.w + s.r / 1e5 : s.r : helps(s.id) ? s.r / 100 - s.w : s.w ? s.w * (1 + (s.r === 1 ? 0 : Math.min(s.r, 15)) / 30) : s.r;
 // Whether one set is better than another. At the same weight more reps always are, also past 15.
 const beats = (s, a) => strength(s) > strength(a) || s.w === a.w && s.r > a.r;
 const pickOf = (l, better) => l.reduce((a, s) => !a || better(s, a) ? s : a, null);

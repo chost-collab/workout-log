@@ -65,8 +65,8 @@ test('leaving a change unsaved offers to save it', async ({ page }) => {
 
 test('exercises from an update are offered once, and removed ones stay away', async ({ page }) => {
   await atHome(page, ['x-biceps-curl'], kit());
-  await expect(page.locator('#offer')).toContainText('38 more exercises');
-  await page.tap('#addoffer'); await expect(page.locator('.box')).toHaveCount(39);
+  await expect(page.locator('#offer')).toContainText('45 more exercises');
+  await page.tap('#addoffer'); await expect(page.locator('.box')).toHaveCount(46);
   await page.tap('#toast button'); await expect(page.locator('.box')).toHaveCount(1);
   await page.tap('#nooffer'); await page.reload();
   await expect(page.locator('.box')).toHaveCount(1); await expect(page.locator('#offer')).toHaveCount(0);
@@ -126,6 +126,6 @@ test('exercises first shared as custom ones now use the built-in entry', async (
 test('every small picture gets drawn, and an exercise with one view opens large', async ({ page }) => {
   await atHome(page, ['x-biceps-curl', 'x-goblet-squat'], kit(), { seen: 99 }); await expect(page.locator('.box [data-pic]:empty')).toHaveCount(0);
   await page.evaluate(() => { localStorage.setItem('workoutlog.collections', JSON.stringify({ h: { name: 'Home', items: LIB.map(x => x.id), kit: null, at: 1, seen: 99 } })); }); await page.reload(); await page.tap('#pt-all');
-  await expect(page.locator('.box [data-pic]')).toHaveCount(117); await expect(page.locator('.box [data-pic]:empty')).toHaveCount(0, { timeout: 15000 });
+  await expect(page.locator('.box [data-pic]')).toHaveCount(125); await expect(page.locator('.box [data-pic]:empty')).toHaveCount(0, { timeout: 15000 });
   const one = await page.evaluate(() => LIB.find(x => Object.keys(moveViews(x.id.slice(2))).length === 1).id); await page.evaluate(id => go('ex/' + id), one); await expect(page.locator('#fig.one svg')).toHaveCount(1);
 });

@@ -1,6 +1,7 @@
 'use strict';
 // Every built-in exercise. g: 0 machines and cables, 1 free weights, 2 little or no equipment.
 // body: starts at no added weight. needs: a|b either will do, a+b both. "machine" never counts as home equipment.
+// hold: 1 when it is held still and timed, so its sets keep seconds where the others keep reps.
 // since: 2 means added after the first release. pre and borrowed: this was first shared as a custom exercise, with that id and a stand-in picture.
 // box: 0 when the small picture shows the start of the move instead of the finish. The pictures are in figures.js.
 const EX=[
@@ -120,7 +121,15 @@ const EX=[
 {"id":"dumbbell-leg-curl","name":"Dumbbell leg curl","g":1,"needs":"dumbbell+bench-flat","part":"Legs","works":"the back of your thighs","steps":["Lie face down on the bench with your knees just past the end. Grip a light dumbbell between your feet.","Bend your knees until your shins point straight up.","Lower slowly until your legs are nearly straight."],"avoid":"going past upright, where the dumbbell could slip.","since":3,"box":0},
 {"id":"seated-calf-raise","name":"Seated calf raise","g":1,"needs":"dumbbell+bench-flat|bench-mid","part":"Legs","works":"calves","steps":["Sit on the bench with your feet flat and a dumbbell resting on each knee.","Lift your heels as high as you can.","Lower them slowly."],"avoid":"bouncing. Pause at the top.","since":3,"box":0},
 {"id":"donkey-kick","name":"Donkey kick","g":2,"body":1,"part":"Legs","works":"glutes","steps":["Get on your hands and knees with your back flat.","Keep the knee bent and lift one leg until your thigh is level with your back.","Lower it slowly. Swap legs."],"avoid":"arching your lower back to lift higher.","since":3,"box":0},
-{"id":"side-lying-leg-raise","name":"Side-lying leg raise","g":2,"body":1,"part":"Legs","works":"outer hips and glutes","steps":["Lie on your side with your legs straight, one on top of the other.","Lift your top leg slowly, keeping it straight.","Lower it slowly. Swap sides."],"avoid":"rolling your hips backwards.","since":3,"box":0}
+{"id":"side-lying-leg-raise","name":"Side-lying leg raise","g":2,"body":1,"part":"Legs","works":"outer hips and glutes","steps":["Lie on your side with your legs straight, one on top of the other.","Lift your top leg slowly, keeping it straight.","Lower it slowly. Swap sides."],"avoid":"rolling your hips backwards.","since":3,"box":0},
+{"id":"plank","name":"Plank","g":2,"hold":1,"body":1,"part":"Core","works":"stomach and lower back","steps":["Rest on your forearms with your elbows under your shoulders.","Lift your knees so your body is in a straight line from head to heels.","Tighten your stomach and hold, breathing steadily."],"avoid":"letting your hips sag or rise.","since":4},
+{"id":"side-plank","name":"Side plank","g":2,"hold":1,"body":1,"part":"Core","works":"the sides of your stomach","steps":["Lie on your side with your elbow under your shoulder and your feet together.","Lift your hips until your body is in a straight line and hold.","Swap sides when the timer tells you."],"avoid":"letting your hips drop towards the floor.","since":4},
+{"id":"hollow-hold","name":"Hollow hold","g":2,"hold":1,"body":1,"part":"Core","works":"stomach","steps":["Lie on your back with your legs straight and your arms by your sides.","Lift your shoulders and legs a little way off the floor and hold.","If your back lifts off the floor, raise your legs higher or bend your knees."],"avoid":"letting your lower back arch.","since":4},
+{"id":"wall-sit","name":"Wall sit","g":2,"hold":1,"body":1,"part":"Legs","works":"the front of your thighs","steps":["Lean back on a wall with your feet well in front of you.","Slide down until your thighs are level with the floor.","Hold with your back flat on the wall and your weight in your heels."],"avoid":"pushing on your knees with your hands.","since":4},
+{"id":"glute-bridge-hold","name":"Glute bridge hold","g":2,"hold":1,"body":1,"part":"Legs","works":"glutes and the back of your thighs","steps":["Lie on your back with your knees bent and your feet flat.","Lift your hips until your body is in a straight line from shoulders to knees.","Squeeze your glutes and hold."],"avoid":"arching your lower back to get higher.","since":4},
+{"id":"superman-hold","name":"Superman hold","g":2,"hold":1,"body":1,"part":"Back","works":"lower back and glutes","steps":["Lie face down with your arms stretched out in front.","Lift your arms, chest and legs a little way off the floor.","Hold, looking down at the floor."],"avoid":"throwing your head back.","since":4},
+{"id":"dead-hang","name":"Dead hang","g":2,"hold":1,"body":1,"needs":"bar","part":"Back","works":"grip, forearms and shoulders","steps":["Hold the bar with your palms facing away, about as wide as your shoulders.","Lift your feet off the floor and hang with your arms straight.","Hold with your shoulders pulled down slightly. Step down to finish."],"avoid":"dropping off the bar. Put your feet down first.","since":4},
+{"id":"dumbbell-hold","name":"Dumbbell hold","g":1,"hold":1,"needs":"dumbbell","part":"Arms","works":"grip and forearms","steps":["Pick up a heavy dumbbell in each hand with a flat back.","Stand tall with your arms straight by your sides and hold.","Put them down with bent knees before your grip gives out."],"avoid":"letting your shoulders round forwards.","since":4}
 ];
 const WK={dumbbell:'Dumbbells',barbell:'Barbell',kettlebell:'Kettlebells'},GEAR={bench:'Bench',bar:'Pull-up bar',dips:'Dip bars',step:'Step or box',band:'Resistance band'};
 // Bench positions, kept in a place's equipment next to 'bench': [name, angle, drawing].
@@ -131,7 +140,7 @@ const ANGLES={'bench-flat':['Flat','0°','L16 56 84 56,L28 56 28 82,L72 56 72 82
  'bench-upright':['Upright','About 90°','L40 16 44 62 80 62,L50 62 50 82,L70 62 70 82'],
  'bench-decline':['Head down','Below flat','L16 70 84 42,L28 66 28 82,L72 48 72 82']};
 const PARTS=['Chest','Back','Legs','Arms','Shoulders','Core','Full body'];
-const LIB=EX.map(e=>({id:(e.pre||'x-')+e.id,name:e.name,g:e.g,since:e.since||1,part:e.part,body:e.body||0})),NEED=Object.fromEntries(EX.filter(e=>e.needs).map(e=>[(e.pre||'x-')+e.id,e.needs]));
+const LIB=EX.map(e=>({id:(e.pre||'x-')+e.id,name:e.name,g:e.g,since:e.since||1,part:e.part,body:e.body||0,hold:e.hold||0})),NEED=Object.fromEntries(EX.filter(e=>e.needs).map(e=>[(e.pre||'x-')+e.id,e.needs]));
 const NEWEST=Math.max(...LIB.map(x=>x.since)),HOW=Object.fromEntries(EX.map(e=>[e.id,e])),P=Object.fromEntries(EX.map(e=>[e.id,e.box??1]));
 
 // Lines for the bench position icons.

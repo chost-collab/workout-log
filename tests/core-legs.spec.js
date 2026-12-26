@@ -38,5 +38,5 @@ test('every exercise has steps, a drawing, a movement and muscles, and draws all
 
 test('the new ones are offered once at a place with equipment', async ({ page }) => {
   await seed(page, ['x-biceps-curl']); await page.evaluate(() => { const { id, ...c } = places()[0]; put('collections', id, { ...c, seen: 2 }); render(); }); await tap(page, '#go-h');
-  await expect(page.locator('#offer')).toContainText('19 more exercises'); await page.tap('#addoffer'); await page.reload(); await expect(page.locator('#offer')).toHaveCount(0); expect(await page.evaluate(() => here().items.length)).toBe(20);
+  await expect(page.locator('#offer')).toContainText('26 more exercises'); await page.tap('#addoffer'); await page.reload(); await expect(page.locator('#offer')).toHaveCount(0); expect(await page.evaluate(() => here().items.length)).toBe(27);
 });

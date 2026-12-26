@@ -20,10 +20,11 @@ const MOVES = {
   'sit-up': ['crunch', 0, 3], 'leg-raise': ['legraise', 0, 3], 'russian-twist': ['twist', 0, 3], 'crunch': ['crunch', 0, 2], 'reverse-crunch': ['legraise', 0, 2], 'bench-knee-tuck': ['legraise', 0, 2], 'bicycle-crunch': ['twist', 0, 2], 'dumbbell-woodchop': ['twist', 0, 2],
   'dead-bug': ['brace', 0, 3], 'plank-shoulder-tap': ['brace', 0, 2], 'mountain-climber': ['brace', 0, 1], 'side-plank-lift': ['obliques', 0, 2], 'dumbbell-side-bend': ['obliques', 0, 2],
   'dumbbell-split-squat': ['lunge', 1, 2], 'side-lunge': ['lunge', 1, 1], 'sumo-squat': ['squat', 1, 2], 'single-leg-romanian-deadlift': ['hinge', 1, 2], 'single-leg-glute-bridge': ['glute', 1, 1], 'dumbbell-leg-curl': ['ham', 0, 2], 'seated-calf-raise': ['calf', 0, 2], 'donkey-kick': ['glute', 0, 1], 'side-lying-leg-raise': ['hip', 0, 1],
+  'plank': ['brace', 0, 3], 'side-plank': ['obliques', 0, 1], 'hollow-hold': ['brace', 0, 1], 'wall-sit': ['quad', 0, 1], 'glute-bridge-hold': ['glute', 0, 0], 'superman-hold': ['lowback', 0, 1], 'dead-hang': ['grip', 0, 0], 'dumbbell-hold': ['grip', 0, 0],
   'burpee': ['whole', 1, 0], 'wall-ball': ['whole', 1, 0],
 };
 // Done one side at a time, so each set takes longer.
-const ONE_SIDE = ['dumbbell-row', 'bulgarian-split-squat', 'reverse-lunge', 'step-up', 'single-leg-calf-raise', 'cross-body-curl', 'concentration-curl', 'renegade-row', 'half-kneeling-press', 'single-arm-floor-press', 'dumbbell-split-squat', 'side-lunge', 'single-leg-romanian-deadlift', 'single-leg-glute-bridge', 'donkey-kick', 'side-lying-leg-raise', 'side-plank-lift', 'dumbbell-side-bend', 'dumbbell-woodchop'];
+const ONE_SIDE = ['dumbbell-row', 'bulgarian-split-squat', 'reverse-lunge', 'step-up', 'single-leg-calf-raise', 'cross-body-curl', 'concentration-curl', 'renegade-row', 'half-kneeling-press', 'single-arm-floor-press', 'dumbbell-split-squat', 'side-lunge', 'single-leg-romanian-deadlift', 'single-leg-glute-bridge', 'donkey-kick', 'side-lying-leg-raise', 'side-plank-lift', 'dumbbell-side-bend', 'dumbbell-woodchop', 'side-plank'];
 // What each area needs, most useful first. Each entry lists movements to try in order.
 const AREAS = {
   Legs: [['squat', 'lunge'], ['hinge', 'glute', 'ham'], ['quad', 'lunge'], ['ham', 'glute'], ['calf', 'glute', 'hip'], ['glute', 'hip', 'ham'], ['lunge', 'squat'], ['hip', 'calf', 'glute']],
@@ -34,7 +35,7 @@ const AREAS = {
   Core: [['crunch', 'brace'], ['legraise', 'brace'], ['twist', 'obliques'], ['brace', 'crunch'], ['obliques', 'twist'], ['legraise', 'crunch'], ['twist', 'brace'], ['brace', 'crunch', 'obliques']],
 };
 // Movements that train much the same muscles.
-const LIKE = { press: ['incline', 'fly'], incline: ['press', 'fly'], fly: ['press', 'incline', 'pullover'], pullover: ['fly'], pulldown: ['row'], row: ['pulldown', 'upperback'], upperback: ['reardelt', 'row'], reardelt: ['upperback'], shrug: ['upperback'], lowback: ['hinge'], hinge: ['glute', 'ham', 'lowback'], glute: ['hinge', 'ham'], ham: ['hinge', 'glute'], overhead: ['side', 'front'], side: ['overhead'], front: ['overhead'], biceps: ['forearm'], forearm: ['biceps'], triceps: [], squat: ['lunge', 'quad'], lunge: ['squat', 'quad'], quad: ['squat', 'lunge'], calf: [], hip: ['glute'], crunch: ['legraise', 'twist', 'brace'], legraise: ['crunch', 'twist'], twist: ['crunch', 'legraise'], whole: [], brace: ['crunch', 'legraise'], obliques: ['twist'] };
+const LIKE = { press: ['incline', 'fly'], incline: ['press', 'fly'], fly: ['press', 'incline', 'pullover'], pullover: ['fly'], pulldown: ['row'], row: ['pulldown', 'upperback'], upperback: ['reardelt', 'row'], reardelt: ['upperback'], shrug: ['upperback'], lowback: ['hinge'], hinge: ['glute', 'ham', 'lowback'], glute: ['hinge', 'ham'], ham: ['hinge', 'glute'], overhead: ['side', 'front'], side: ['overhead'], front: ['overhead'], biceps: ['forearm'], forearm: ['biceps', 'grip'], grip: ['forearm'], triceps: [], squat: ['lunge', 'quad'], lunge: ['squat', 'quad'], quad: ['squat', 'lunge'], calf: [], hip: ['glute'], crunch: ['legraise', 'twist', 'brace'], legraise: ['crunch', 'twist'], twist: ['crunch', 'legraise'], whole: [], brace: ['crunch', 'legraise'], obliques: ['twist'] };
 const TIMES = [[0, 'Any'], [20, '20 min'], [30, '30 min'], [45, '45 min'], [60, '60 min']];
 
 // Only built-in exercises have a movement. The user's own have none, so they are never picked or recommended.
@@ -44,8 +45,11 @@ const oneSide = id => ONE_SIDE.includes(bare(id));
 // Seconds of rest: the length picked in the app, or by the exercise when that is 0 (count up).
 let chosenRest = 0;
 const restFor = id => chosenRest || (moveOf(id)?.[1] ? 120 : 90);
-const rangeFor = id => LIB.find(x => x.id === id)?.body ? [8, 15] : !moveOf(id) || moveOf(id)[1] ? [8, 12] : [10, 15];
-const repsFor = id => rangeFor(id).join(' to ');
+// Timed holds. Their sets keep seconds in r, so everything below works in seconds for them.
+const holds = id => !!LIB.find(x => x.id === id)?.hold;
+const newAim = id => holds(id) ? (['plank', 'dead-hang', 'wall-sit', 'glute-bridge-hold', 'dumbbell-hold'].includes(bare(id)) ? 30 : 20) : rangeFor(id)[0] + 2;
+const rangeFor = id => holds(id) ? [20, 60] : LIB.find(x => x.id === id)?.body ? [8, 15] : !moveOf(id) || moveOf(id)[1] ? [8, 12] : [10, 15];
+const repsFor = id => rangeFor(id).join(' to ') + (holds(id) ? ' sec' : '');
 // On these the weight helps, so a harder set has less of it.
 const HELPS = ['assisted-pull-up'], helps = id => HELPS.includes(bare(id));
 // About 4 seconds a rep, on both sides where needed, plus rest.
@@ -110,7 +114,8 @@ const WHYS = ['new', 'up', 'down', 'set', 'fewer', 'more', 'same', 'hard'];
 // Where to start today. past: this exercise's earlier workouts, newest first: [{ sets: [{ w, r }], planned }].
 // why: new, up, down, set (one more), fewer, more (same weight, more reps).
 function startFor(id, past, steps, sets) {
-  const [lo, hi] = rangeFor(id), last = past.find(p => p.sets.length); if (!last) return { w: null, aim: lo + 2, sets, why: 'new' };
+  const [lo, hi] = rangeFor(id), last = past.find(p => p.sets.length); if (!last) return { w: null, aim: newAim(id), sets, why: 'new' };
+  if (holds(id)) return holdStart(last, steps, sets, [lo, hi]);
   const w = usual(last.sets), at = last.sets.filter(s => s.w === w), low = Math.min(...at.map(s => s.r)), { up, down } = steps(w), need = up !== null && bigStep(w, up) ? hi + 3 : hi;
   const short = past.slice(0, 2).filter(p => p.planned && p.sets.length < p.planned).length === 2;
   const more = Math.min(4, Math.max(sets, last.sets.length) + 1), fewer = Math.max(2, sets - 1);
@@ -119,9 +124,17 @@ function startFor(id, past, steps, sets) {
   if (short) return { w, aim: Math.min(need, Math.max(lo, low)), sets: Math.min(sets, fewer), why: fewer < sets ? 'fewer' : 'more', was: w };
   return { w, aim: Math.max(lo, Math.min(need, low + 1)), sets, why: 'more', was: w };
 }
+// Holds go up 5 seconds at a time, then in weight if they use one, or by a set.
+const by5 = n => Math.max(5, Math.round(n / 5) * 5);
+function holdStart(last, steps, sets, [lo, hi]) {
+  const w = usual(last.sets), at = last.sets.filter(s => s.w === w), low = Math.min(...at.map(s => s.r)), { up } = steps(w), more = Math.min(4, Math.max(sets, last.sets.length) + 1);
+  if (at.length > 1 && low >= hi) return up !== null ? { w: up, aim: lo, sets, why: 'up', was: w } : { w, aim: hi, sets: more, why: more > last.sets.length ? 'set' : 'more', was: w };
+  return { w, aim: Math.min(hi, by5(low) + 5), sets, why: 'more', was: w };
+}
 // After each set. done: this exercise's sets today, newest last. Returns the next weight, reps to aim for and whether to drop a set.
 function afterSet(id, done, planned, steps) {
   const [lo, hi] = rangeFor(id), { w, r } = done.at(-1), { up, down } = steps(w), left = planned - done.length;
+  if (holds(id)) return { w, aim: Math.min(hi, by5(r)), drop: false, why: 'same' };
   if (r < lo) {
     const misses = done.slice(-2).filter(s => s.r < lo).length, drop = misses === 2 && left > 0 && planned > 2;
     let to = down !== null && (!farDown(w, down) || r <= lo - 5) ? down : w; if (down !== null && r <= lo - 4 && !bigStep(down, w)) to = steps(down).down ?? down;

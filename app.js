@@ -549,9 +549,10 @@ function progress(){
   <h2 class="pad gh">Your exercises</h2>${ids.filter(id=>ser[id].length).slice(0,S.moreEx?999:6).map(id=>row(id,`<span class="th">${pic(picKey(ex(id)||{id}))}</span>`,esc(nameOf(id)),'Best '+esc(setText(bestsOf(ser[id]).lift.top)),'l-'+esc(id),spark(ser[id]))).join('')}
   ${ids.length>6?`<div class="pad"><button class="fill wide" data-a="moreex" id="moreex" style="margin-top:10px">${S.moreEx?'Show fewer':'Show all '+ids.length}</button></div>`:''}${shopPlaces()}`}
 // Every set in kg, by workout. Whether a press or deadlift used a barbell isn't saved, so it goes by the weights owned there, or else counts as two dumbbells, as in the pictures.
+// A lift that can be done either way counts as a barbell where that weight is only owned as one.
+const onBar=s=>{const k=own(all('collections'),s.p)?.kit,has=t=>k&&kitList(k,t).some(([w,u])=>Math.abs(kilos({w,u})-kilos(s))<.3);return has('barbell')&&!has('dumbbell')};
 function liftLog(){
-  const bar=s=>{const k=own(all('collections'),s.p)?.kit,has=t=>k&&kitList(k,t).some(([w,u])=>Math.abs(kilos({w,u})-kilos(s))<.3);return has('barbell')&&!has('dumbbell')};
-  return groups().map(g=>({t:g.at,sets:g.sets.map(s=>({id:s.ex,w:kilos(s),r:s.r,...(s.f&&s.m>=0?{m:s.m}:{}),barbell:OR_BARBELL.includes(bare(s.ex))&&bar(s)}))}))}
+  return groups().map(g=>({t:g.at,sets:g.sets.map(s=>({id:s.ex,w:kilos(s),r:s.r,...(s.f&&s.m>=0?{m:s.m}:{}),barbell:OR_BARBELL.includes(bare(s.ex))&&onBar(s)}))}))}
 const thing=(k,c,bg)=>{const[a,b,d]=THING_PICS[k];return `<svg viewBox="0 0 100 64" aria-hidden="true"><path fill="${c}" d="${a}"/><path fill="${bg}" d="${b}"/>${d?`<path fill="${c}" d="${d}"/>`:''}</svg>`};
 const THING_NAMES={duck:'Ducks',lion:'Lions',piano:'Pianos',car:'Cars',elephant:'Elephants',bus:'Buses',bell:'Big Ben',plane:'Planes',whale:'Whales',station:'Space',tower:'Eiffel'};
 // The things a weight compares to, drawn: whole ones only, except when it is less than one.

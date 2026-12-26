@@ -224,3 +224,23 @@ test('a body weight exercise done for the first time shows what to aim for after
   const box = page.locator('#b-x-leg-raise'), say = r => page.evaluate(r => { addSet('x-leg-raise', r, 0); noMoment(); }, r); await expect(box).toContainText(/3 sets of \d+ to \d+/);
   await say(10); await expect(box).toContainText('Set 2 of 3'); await expect(box.locator('.aim')).toHaveText(/^Try 1\d reps$/); await say(5); await expect(box.locator('.aim')).toHaveText(/^Try \d+ reps$/);
 });
+
+test('a body weight move with only a few reps builds up from there, instead of asking for the full range', async ({ page }) => {
+  await page.goto('./'); const none = "() => ({ down: null, up: null })", next = l => page.evaluate(([l, none]) => { const q = startFor('x-push-up', [{ sets: l.map(r => ({ w: 0, r })), planned: 3 }], eval(none), 3); return [q.aim, q.sets, q.why]; }, [l, none]), after = l => page.evaluate(([l, none]) => { const q = afterSet('x-push-up', l.map(r => ({ w: 0, r })), 3, eval(none)); return [q.aim, q.drop]; }, [l, none]);
+  expect(await after([4])).toEqual([4, false]); expect(await after([4, 4])).toEqual([4, false]); expect(await after([4, 3])).toEqual([3, false]); expect(await after([6, 3])).toEqual([3, true]);
+  expect(await after([10, 7])).toEqual([8, false]); expect(await after([7, 6])).toEqual([6, false]); // from the range, 8 is still the aim
+  expect(await next([4, 4, 4])).toEqual([5, 3, 'more']); expect(await next([7, 7, 7])).toEqual([8, 3, 'more']); expect(await next([8, 8, 8])).toEqual([9, 3, 'more']); expect(await next([5, 4, 3])).toEqual([4, 3, 'more']);
+});
+
+test('a plan keeps to a test of 4 push-ups, and asks for 5 next time', async ({ page }) => {
+  await page.evaluate(() => { const s = (k, v) => localStorage.setItem('workoutlog.' + k, JSON.stringify(v)); s('collections', { h: { name: 'Home', items: ['x-leg-raise', 'x-push-up'], kit: { u: 'kg', w: {}, has: [] }, at: 1, seen: 99 } }); s('prefs', { main: { unit: 'kg', place: 'h' } }); s('starts', { 'x-push-up': { w: 0, r: 4, u: 'kg', t: 5 } }); }); await page.reload();
+  await page.evaluate(() => { const l = ['x-push-up', 'x-leg-raise'].map(i => planItem(i, 3)); begin(here(), { areas: ['Chest'], limit: 0, list: l, start: l, swaps: [], log: [] }); show(); });
+  for (const n of [1, 2, 3]) { await expect(page.locator('#b-x-push-up')).toContainText(n > 1 ? `Set ${n} of 3` : '3 sets'); await expect(page.locator('#b-x-push-up .aim')).toHaveText('Try 4 reps'); await page.evaluate(() => { addSet('x-push-up', 4, 0); noMoment(); }); }
+  await page.evaluate(() => A.finish()); await expect.poll(() => page.evaluate(() => { const q = planItem('x-push-up', 3); return [q.sets, q.aim]; })).toEqual([3, 5]);
+});
+
+test('a dropped set says heavy for a weight and hard for a body weight move', async ({ page }) => {
+  await page.goto('./'); await page.evaluate(() => { const s = (k, v) => localStorage.setItem('workoutlog.' + k, JSON.stringify(v)); s('collections', { h: { name: 'Home', items: ['x-push-up', 'x-biceps-curl'], kit: { u: 'kg', w: { dumbbell: [5, 10] }, has: [] }, at: 1, seen: 99 } }); s('prefs', { main: { unit: 'kg', place: 'h' } }); }); await page.reload();
+  const told = await page.evaluate(() => { const l = ['x-push-up', 'x-biceps-curl'].map(i => planItem(i, 3)); begin(here(), { areas: ['Chest'], limit: 0, list: l, start: l, swaps: [], log: [] }); const go = (id, r, w) => { const i = uid(); putSet(dayId(), i, { p: 'h', s: cur().id, ex: id, n: '', w, r, u: 'kg', t: Date.now() }); return adjust(i, id).told; }; return [go('x-push-up', 6, 0), go('x-push-up', 3, 0), go('x-biceps-curl', 9, 10), go('x-biceps-curl', 9, 10)]; });
+  expect(told[1]).toContain('That was hard, so there’s one set fewer'); expect(told[3]).toContain('That was heavy, so there’s one set fewer');
+});

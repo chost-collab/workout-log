@@ -129,7 +129,7 @@ function adjust(setId,id){
   const full=o=>g.list.find(q=>q.ex===o.ex)?.done>=o.sets,rest=w.plan.list.filter(o=>o.ex!==id),left=g.left.filter(o=>o.ex!==id);
   setPlan(w.id,{...w.plan,list:[...rest.filter(full),n,...rest.filter(o=>!full(o))],log:[...w.plan.log,{s:setId,w:q.w==null?null:conv(q.w,q.u),u:unit(),aim:q.aim,to:a.w,next:a.aim,sets,why:a.why}]});
   const m=mate(w.plan.pairs,id),mq=left.find(o=>o.ex===m);if(mq){const p=cur().plan,i=p.list.find(o=>o.ex===m);setPlan(w.id,{...p,list:[...p.list.filter(o=>o.ex!==m&&full(o)),i,...p.list.filter(o=>o.ex!==m&&!full(o))]})}
-  return{done:mine.length===sets&&left.length>1&&!mq,told:a.drop?`That was heavy, so there’s one set fewer${more?` and ${weightText(a.w)} next`:''}`:more&&/^(up|down)$/.test(a.why)?`Next set ${weightText(a.w)}, as that one was ${a.why==='up'?'easy':'heavy'}`:''}}
+  return{done:mine.length===sets&&left.length>1&&!mq,told:a.drop?`That was ${mine.at(-1).w?'heavy':'hard'}, so there’s one set fewer${more?` and ${weightText(a.w)} next`:''}`:more&&/^(up|down)$/.test(a.why)?`Next set ${weightText(a.w)}, as that one was ${a.why==='up'?'easy':'heavy'}`:''}}
 // The plan with one exercise swapped, or left out when there is no "to". Only the sets still to do move over.
 function swapped(p,from,to){
   const i=p.list.findIndex(q=>q.ex===from);if(i<0||p.list.some(q=>q.ex===to))return null;const mine=doneNow(),q=p.list[i],done=doneOf(mine,from);
@@ -179,7 +179,7 @@ const secs=n=>[n>=60&&Math.floor(n/60)+' min',(n%60||n<60)&&n%60+' sec'].filter(
 const amount=(id,n)=>holds(id)?secs(n):plural(n,'rep');
 const fmt=s=>s.w?`${conv(s.w,s.u)} ${unit()} × ${holds(s.ex||s.id)?secs(s.r):s.r}`:amount(s.ex||s.id,s.r);
 // Three rep choices and three weight choices, centred on what the plan suggests, or else on the last set logged.
-function base(id){const x=ex(id),p=beforeMax(last(id)),q=going()?.list.find(q=>q.ex===id);if(q?.w!=null)return{r:q.aim,w:conv(q.w,q.u)};if(q&&!p)return{r:q.aim,w:x?.body?0:unit()==='kg'?20:45,none:1};const st=startNow(id);if(st)return{r:st.r,w:conv(st.w,st.u)};return p?{r:p.r,w:conv(p.w,p.u)}:{r:holds(id)?newAim(id):10,w:x?.body?0:unit()==='kg'?20:45,none:1}}
+function base(id){const x=ex(id),p=beforeMax(last(id)),q=going()?.list.find(q=>q.ex===id);if(q?.w!=null)return{r:q.aim,w:conv(q.w,q.u)};if(q&&!p)return{r:q.aim,w:x?.body?0:unit()==='kg'?20:45,...(startNow(id)?{}:{none:1})};const st=startNow(id);if(st)return{r:st.r,w:conv(st.w,st.u)};return p?{r:p.r,w:conv(p.w,p.u)}:{r:holds(id)?newAim(id):10,w:x?.body?0:unit()==='kg'?20:45,none:1}}
 // One step lower, the same, one step higher. The lower one stops at min; if v is already there, go up instead.
 const three=(v,step,min)=>{const lo=Math.max(min,v-step);return(lo<v?[lo,v,v+step]:[v,v+step,v+2*step]).map(x=>Math.round(x*100)/100)};
 // A kit's weights as [value, unit]. Plain numbers are in the kit's own unit; ones added in another unit keep theirs.

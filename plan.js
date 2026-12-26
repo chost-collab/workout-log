@@ -161,6 +161,8 @@ function startFor(id, past, steps, sets) {
   const w = usual(last.sets), at = last.sets.filter(s => s.w === w), low = Math.min(...at.map(s => s.r)), { up, down } = steps(w), need = up !== null && bigStep(w, up) ? hi + 3 : hi;
   const short = past.slice(0, 2).filter(p => p.planned && p.sets.length < p.planned).length === 2;
   const more = Math.min(4, Math.max(sets, last.sets.length) + 1), fewer = Math.max(2, sets - 1);
+  // Too few reps, and nothing easier to go down to, such as a first few push-ups: build up one at a time from what was done.
+  if (at.filter(s => s.r < lo).length * 2 > at.length && down === null) return { w, aim: Math.min(lo, low + 1), sets, why: 'more', was: w };
   if (at.filter(s => s.r < lo).length * 2 > at.length) { const drop = down !== null && (!farDown(w, down) || low <= lo - 5); return { w: drop ? down : w, aim: drop ? lo + 2 : lo, sets, why: drop ? 'down' : 'more', was: w }; }
   if (at.length > 1 && low >= need) return up !== null ? { w: up, aim: lo, sets, why: 'up', was: w } : { w, aim: hi, sets: more, why: more > last.sets.length ? 'set' : 'more', was: w };
   if (short) return { w, aim: Math.min(need, Math.max(lo, low)), sets: Math.min(sets, fewer), why: fewer < sets ? 'fewer' : 'more', was: w };
@@ -177,6 +179,8 @@ function holdStart(last, steps, sets, [lo, hi]) {
 function afterSet(id, done, planned, steps) {
   const [lo, hi] = rangeFor(id), { w, r } = done.at(-1), { up, down } = steps(w), left = planned - done.length;
   if (holds(id)) return { w, aim: Math.min(hi, by5(r)), drop: false, why: 'same' };
+  // Nothing easier to go down to, and fewer than the range from the first set: more of the same is right. A set is dropped only after a big fall.
+  if (r < lo && down === null && done[0].r < lo) return { w, aim: Math.max(1, r), drop: done.length > 1 && left > 0 && planned > 2 && r <= done[0].r - Math.max(2, Math.ceil(done[0].r * 0.3)), why: 'same' };
   if (r < lo) {
     const misses = done.slice(-2).filter(s => s.r < lo).length, drop = misses === 2 && left > 0 && planned > 2;
     let to = down !== null && (!farDown(w, down) || r <= lo - 5) ? down : w; if (down !== null && r <= lo - 4 && !bigStep(down, w)) to = steps(down).down ?? down;

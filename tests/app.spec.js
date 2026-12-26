@@ -9,7 +9,7 @@ const choices = page => page.locator('.ask .o').allTextContents();
 const saved = page => page.evaluate(() => Object.fromEntries(Object.entries(localStorage)));
 const sets = async page => Object.entries(await saved(page)).filter(([k]) => k.startsWith('workoutlog.day.')).flatMap(([, v]) => Object.values(JSON.parse(v)));
 // Starts a workout at a place, or finishes the one going on.
-const go = (page, name) => page.click(`.card .hit:has-text("${name}")`);
+const go = (page, name) => page.click(`.card:has(.nm:text-is("${name}")) [data-a=start]`);
 const finish = async page => { await page.click('#finish'); await page.click('#done'); await page.waitForSelector('.cards'); };
 async function gym(page, ...ids) {
   await page.goto('./'); await page.click('#fg');

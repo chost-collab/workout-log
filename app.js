@@ -437,7 +437,7 @@ const burn=()=>all('me').main?`<section class="burn"><h2 id="cal"></h2><p class=
 // One workout's sets: the one going on, or one from History.
 function workout(g){
   const l=g.sets,live=g.live,wu=warmOf(g),every=[...wu,...l].sort((a,b)=>a.t-b.t),sum=[live?'<span id="mins"></span>':g.mins==null?'':minsOf(g.mins),plural(l.length,'set'),plural(uniq(l.map(s=>s.ex)).length,'exercise')].filter(Boolean).join(', '),n=esc(placeName(g));
-  return `<div class="head2">${backBar()}<div class="top"><h1>${live?(n+' workout').trim():dayTitle(g.d)}</h1><p class="soft">${!live&&n?n+', ':''}${sum}</p>${calOf(g)?`<p class="soft cal">${calText(calOf(g))}</p>`:''}</div>${l.length?plates(l):''}</div>${notice()}${live&&l.length?bestBanner()+burn():''}
+  return `<div class="head2">${backBar()}<div class="top"><h1>${live?(n+' workout').trim():dayTitle(g.d)}</h1><p class="soft">${!live&&n?n+', ':''}${sum}</p>${calOf(g)?`<p class="soft cal">${calText(calOf(g))}</p>`:''}</div>${l.length?plates(l):''}</div>${notice()}${live&&l.length?mileBanner()+bestBanner()+burn():''}
   <div class="pad">${every.length?`<p class="small soft" style="padding:14px 0 2px">${live&&going()?.left.length?`${plural(going().total-going().got,'planned set')} left. You can finish now anyway. `:''}Tap a set to change or delete it.</p>`+uniq(every.map(s=>s.ex)).map(e=>`<h3 class="exn">${esc(ex(e)?.name||every.find(s=>s.ex===e).n)}</h3>${wu.some(s=>s.ex===e)?chips(wu.filter(s=>s.ex===e),0,1):''}${l.some(s=>s.ex===e)?chips(l.filter(s=>s.ex===e)):''}`).join(''):`<p style="padding-top:18px">${live?'Sets you log will show up here.':'No sets left in this workout.'}</p>`}</div>
   ${!live&&l.length&&places().some(c=>c.id===g.p)?`<div class="pad"><button class="fill wide" data-a="keepdone" data-id="${esc(g.id)}" id="keepdone">Save this workout to use again</button></div>`:''}${live?`<div class="foot two2"><button class="fill" data-a="back" id="keep">Keep going</button>${l.length?'<button class="go" data-a="finish" id="done">Finish workout</button>':'<button class="fill" data-a="cancel" id="cancel">Cancel workout</button>'}</div>`:''}`}
 const dayTitle=d=>d===dayId()?'Today':esc(dayName(d));
@@ -523,7 +523,7 @@ function progress(){
   const ser=Object.fromEntries(ids.map(id=>[id,seriesOf(id,log)])),past=log.filter(d=>!d.live),done=Object.fromEntries(ids.map(id=>[id,seriesOf(id,past)]));
   const stuck=ids.map(id=>[id,stuckSince(done[id],now)]).filter(q=>q[1]),ch=ids.flatMap(id=>changesOf(id,done[id])).sort((a,b)=>b.t-a.t);
   const row=(id,icon,b,small,key,extra='')=>`<button class="row chg" data-a="go" data-v="lift/${esc(id)}" id="${key}">${icon}<span class="tx"><b>${b}</b><small>${small}</small></span>${extra||'<span aria-hidden="true">›</span>'}</button>`;
-  return `<div class="top"><h1>Progress</h1></div>${notice()}${totalLifted()}${weightPanel()}<section class="panel"><h2>Sets for each muscle</h2><div class="seg">${[[7,'Last 7 days'],[28,'4 week average']].map(([d,t])=>`<button data-a="span" data-n="${d}" id="sp-${d}" aria-pressed="${span===d}">${t}</button>`).join('')}</div>
+  return `<div class="top"><h1>Progress</h1></div>${notice()}${totalLifted()}${milePanel()}${weightPanel()}<section class="panel"><h2>Sets for each muscle</h2><div class="seg">${[[7,'Last 7 days'],[28,'4 week average']].map(([d,t])=>`<button data-a="span" data-n="${d}" id="sp-${d}" aria-pressed="${span===d}">${t}</button>`).join('')}</div>
   <div class="maps" id="maps" aria-hidden="true">${bodyMap(n)}</div><div class="keys" aria-hidden="true">${LEVELS.map(([t,c])=>`<span><i style="background:${c}"></i>${t}</span>`).join('')}</div>
   ${S.mus?musclePart(S.mus,n,log,span):`<p class="small" id="mushint">${none.length?`Not trained: ${listOf(none)}. Tap a muscle for more.`:'Every muscle trained. Tap one for more.'}</p>`}
   ${mine.length?`<p class="small soft" id="offmap" style="margin-top:8px">Not on the map: ${esc(listOf(mine.map(nameOf)))}. The app doesn’t know which muscles ${mine.length===1?'it works':'they work'}.</p>`:''}
@@ -573,6 +573,32 @@ function lift(id){
 function bestBanner(){
   const log=progressLog(),l=newBests(log.find(d=>d.live)?.sets||[],log.filter(d=>!d.live));
   return l.length?`<section class="newbest" id="newbest"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h10v5a5 5 0 0 1-10 0zM7 6H4c0 3 1 5 3.5 5M17 6h3c0 3-1 5-3.5 5M12 14v4M8 20h8"/></svg><div><b>New personal best${l.length>1?'s':''}</b>${l.map(b=>`<span>${esc(nameOf(b.id))}, ${esc(setText(b.set))}</span>`).join('')}</div></section>`:''}
+
+/* ---------- moments ----------
+   A new personal best or a milestone drops in over the page for a few seconds. It never waits for a tap. */
+const TROPHY='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h10v5a5 5 0 0 1-10 0zM7 6H4c0 3 1 5 3.5 5M17 6h3c0 3-1 5-3.5 5M12 14v4M8 20h8"/></svg>';
+let momentT;
+function moment({title,big,small,icon=TROPHY}){
+  const bits=Array.from({length:26},(_,i)=>`<i style="left:${(i*37+9)%100}%;--d:${(i*53%70)/100}s;--r:${(i*97)%360}deg;--x:${(i*29)%60-30}px" class="c${i%3}"></i>`).join('');
+  const m=$('moment');m.innerHTML=`<div class="conf" aria-hidden="true">${bits}</div><button data-a="momentok" id="momentok">${icon}<span class="tx"><small>${esc(title)}</small><b>${esc(big)}</b><span>${esc(small)}</span></span></button>`;
+  m.hidden=false;clearTimeout(momentT);momentT=setTimeout(noMoment,5000)}
+function noMoment(){clearTimeout(momentT);$('moment').hidden=true;$('moment').innerHTML=''}
+// Shows one if this set, just logged, is a new best.
+function celebrate(d,id){
+  const s=setsOf(d)[id],w=cur();if(!s||!w||s.wu)return;const log=progressLog(),as=s=>({id:s.ex,w:conv(s.w,s.u),r:s.r}),b=beaten(as(s),doneNow().filter(q=>q.id!==id).map(as),log.filter(q=>!q.live));
+  if(b)moment({title:'New personal best',big:nameOf(s.ex)+', '+fmt(s),small:`Before: ${setText(b.set)}, ${b.t===Infinity?'earlier today':dayOf(b.t)}`})}
+const liftedNow=g=>g.sets.reduce((a,s)=>a+setKg(s,s.barbell),0)*(unit()==='lb'?2.20462:1);
+const miles=()=>milestones(liftLog().map(g=>({t:g.t,lifted:liftedNow(g)})),Date.now());
+const mileText=m=>m.kind==='workouts'?`${m.n.toLocaleString()} workouts`:m.kind==='weeks'?`${m.n} weeks in a row`:`${m.n.toLocaleString()} ${unit()} lifted`;
+const mileNum=m=>m.kind==='lifted'?m.n>=1e6?m.n/1e6+'m':m.n/1000+'k':String(m.n);
+const medal=(m,off)=>`<svg class="medal${off?' off':''}" viewBox="0 0 64 72" aria-hidden="true"><path class="rb" d="M18 42l-6 26 11-5 6 8 5-22zM46 42l6 26-11-5-6 8-5-22z"/><circle cx="32" cy="28" r="26"/><circle class="in" cx="32" cy="28" r="20.5"/><text x="32" y="35" text-anchor="middle">${mileNum(m)}</text></svg>`;
+// The ones the workout going on has just reached.
+const milesNow=()=>{const w=cur();return w?miles().got.filter(m=>m.t===w.at):[]};
+const mileBanner=()=>milesNow().map(m=>`<section class="newbest mile">${medal(m)}<div><b>Milestone reached</b><span>${mileText(m)}</span></div></section>`).join('');
+function milePanel(){
+  const{got,next}=miles(),say={workouts:n=>`${n.toLocaleString()} more to go`,lifted:n=>`${Math.ceil(n).toLocaleString()} ${unit()} to go`,weeks:n=>`${plural(n,'more week')} to go`},l=S.allMiles?got:got.slice(0,3);
+  return `<section class="panel" id="miles"><h2>Milestones</h2>${l.length?`<div class="got">${l.map(m=>`<figure>${medal(m)}<figcaption><b>${mileText(m)}</b><span class="soft small">${dayOf(m.t)}</span></figcaption></figure>`).join('')}</div>`:''}${got.length>3?`<button class="wide quiet" data-a="allmiles" id="allmiles" aria-expanded="${!!S.allMiles}">${S.allMiles?'Show fewer':`Show all ${got.length}`}</button>`:''}
+  <h3>Coming up</h3>${next.map(m=>`<div class="nextup">${medal(m,1)}<div><p><b>${mileText(m)}</b><span class="soft">${say[m.kind](m.n-m.at)}</span></p><div class="nb"><i style="width:${Math.min(100,m.at/m.n*100).toFixed(1)}%"></i></div></div></div>`).join('')}</section>`}
 
 /* ---------- places: set up in two steps, and change later ---------- */
 let D=null;// the place being set up or changed; nothing is saved until its button is tapped
@@ -772,7 +798,7 @@ const parse=(k,t)=>{const n=parseFloat(t.replace(',','.'));return isFinite(n)&&n
 function addSet(e,r,w,wu){const now=cur();if(!now){S.pick=null;render();return toast('That workout had already finished, so this set was not logged. Start a new one first.')}const x=ex(e),d=dayId(),id=uid();putSet(d,id,{p:now.p,s:now.id,ex:e,n:x.name,w,r,u:unit(),t:Date.now(),...(wu?{wu:1}:{})});S.pick=null;
   if(wu){render();return toast('Warm-up, '+fmt({ex:e,w,r,u:unit()}),()=>putSet(d,id,null))}
   const n=adjust(id,e);if(n?.done)go('next');else{render();$('b-'+e)?.focus({preventScroll:true})}
-  toast(x.name+', '+fmt({ex:e,w,r,u:unit()}),()=>{if(now.plan)setPlan(now.id,now.plan);changeSet(d,id,null);if(route()==='next')leave(1)},'Undo',n?.told);return{d,id}}
+  toast(x.name+', '+fmt({ex:e,w,r,u:unit()}),()=>{if(now.plan)setPlan(now.id,now.plan);changeSet(d,id,null);if(route()==='next')leave(1)},'Undo',n?.told);if(!H)celebrate(d,id);return{d,id}}
 // Reads weights as people type them: "1, 4.5 10 and 15kg", "2x10kg" (a pair of tens), "4,5" (four and a half).
 const readWeights=t=>t.replace(/\d+\s*[x×]\s*(?=\d)/gi,'').replace(/(kg|lbs?)\s*[x×]\s*\d+/gi,'$1').split(/\s+/).map(w=>w.replace(/^(\d+),5(?=\D*$)/,'$1.5')).join(' ').split(/[^\d.]+/).map(Number).filter(v=>v>0&&v<=999);
 // Adds what was typed for one kind of weight. False when none of it could be read.
@@ -821,7 +847,7 @@ function openHold(o){
   el.innerHTML=`<div class="hs"><header><h2>${esc(nameOf(id))}</h2><button data-a="holdx" id="holdx">Cancel</button></header><div class="hart"><svg viewBox="0 0 100 100" aria-hidden="true">${drawMove(slug(id),1)}</svg></div>
   <div class="ring"><svg viewBox="0 0 200 200" aria-hidden="true"><circle cx="100" cy="100" r="90"/><circle id="hring" cx="100" cy="100" r="90" pathLength="100"/></svg><p><b id="hnum"></b><span id="hsub"></span></p></div><p id="hsay" role="status"></p><div class="hb" id="hb"></div></div>`;
   el.showModal();clearInterval(holdT);holdT=setInterval(drawHold,100);drawHold()}
-function closeHold(){clearInterval(holdT);H=null;keepHold();awake?.release().catch(()=>{});awake=null;$('hold')?.remove();render()}
+function closeHold(){clearInterval(holdT);const set=H?.set;H=null;keepHold();awake?.release().catch(()=>{});awake=null;$('hold')?.remove();render();if(set)celebrate(set.d,set.id)}
 // Moves on when a part is over: ready to holding, holding to the other side or to done.
 function nextPart(got){movePart(got);keepHold()}
 function movePart(got){
@@ -839,6 +865,8 @@ function drawHold(){
   if(extra)text('holdmore',`I kept going, log ${secs(H.got+n)}`)}
 
 const A={
+ momentok(){noMoment()},
+ allmiles(){S.allMiles=!S.allMiles;render()},
  holdgo(){H.at=Date.now()-READY*1000;drawHold()},
  holdlog(){const{id,r,w}=H;closeHold();addSet(id,r,w)},
  // Stopped early: the time held counts, unless it was too short to be a set.
@@ -882,8 +910,8 @@ const A={
 
  go(b){go(b.v)},
  back(){leave(1)},
- nav(b){S.pick=S.mus=S.seeAs=S.wadd=S.wday=null;S.week=S.wlist=0;S.more=S.moreCh=S.moreEx=0;if(route()===b.v)show();else if(!b.v)leave();else if(route())swap(b.v);else go(b.v)},
- undo(){const u=undo;undo=null;$('toast').hidden=true;u?.();render()},
+ nav(b){S.pick=S.mus=S.seeAs=S.wadd=S.wday=null;S.week=S.wlist=0;S.more=S.moreCh=S.moreEx=S.allMiles=0;if(route()===b.v)show();else if(!b.v)leave();else if(route())swap(b.v);else go(b.v)},
+ undo(){const u=undo;undo=null;noMoment();$('toast').hidden=true;u?.();render()},
  more(){S.more=(S.more||30)+30;render()},
  week(b){S.week=Math.max(0,(S.week||0)+Number(b.n));S.wday=null;render()},
  wday(b){S.wday=b.d;render()},
@@ -933,7 +961,7 @@ const A={
   const set=p=>{if(w)setPlan(w.id,p);else S.plan&&=p};
   set(now);leave(1);toast(to?'Swapped to '+nameOf(to):nameOf(from)+' left out',()=>set(old),'Undo',to&&moveTo(to,old.bench,here())?'Move the bench to '+benchName(moveTo(to,old.bench,here())):'')},
  cancel(){const w=cur();if(!w||doneNow().length)return;const{id,...o}=w,wu=warmNow(),back=dropWarm(wu);putWorkout(id,null);S.pick=null;S.part=undefined;if(route())leave();else show();if(o.plan||wu.length)toast('Workout cancelled',()=>{if(!cur()){putWorkout(id,o);back()}})},
- finish(){const w=cur();if(!w||leaving)return;const{id,...o}=w;S.pick=S.part=null;S.saved=id;$('toast').hidden=true;putWorkout(id,closed(o,endOf(w)));leave()},
+ finish(){const w=cur();if(!w||leaving)return;const{id,...o}=w;S.pick=S.part=null;S.saved=id;$('toast').hidden=true;const m=milesNow();putWorkout(id,closed(o,endOf(w)));leave();if(m.length)moment({title:m.length>1?'Milestones reached':'Milestone reached',big:listOf(m.map(mileText)),small:'See them all on Progress',icon:medal(m[0])})},
  effort(b){const w=cur();if(!w)return;const{id,...o}=w;putWorkout(id,{...o,effort:b.k});render()},
  sex(b){S.me.sex=b.k;render()},
  saveme(){if(leaving)return;const m=S.me;if(Object.keys(badMe(m)).length){S.meTried=1;render();return $('me-'+Object.keys(badMe(m))[0])?.focus()}

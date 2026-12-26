@@ -94,3 +94,13 @@ test('once a set is logged after the test, that is what counts', async ({ page }
   await seed(page); await tap(page, '#go-h'); await page.evaluate(() => A.find({ id: 'x-biceps-curl' })); await tap(page, '#findgo'); await tap(page, '#finddid'); await tap(page, '#ff-3'); expect(await page.evaluate(() => !!startNow('x-biceps-curl'))).toBe(true);
   await page.clock.runFor(60000); expect(await page.evaluate(() => { addSet('x-biceps-curl', 9, 10); noMoment(); return startNow('x-biceps-curl'); })).toBe(null);
 });
+
+test('what happens next matches what the plans really do, also at the top of the range', async ({ page }) => {
+  await seed(page); const say = (id, w, r, kind) => page.evaluate(a => whatNext('x-' + a[0], { w: a[1], r: a[2] }, a[3]), [id, w, r, kind]), then = (id, w, r) => page.evaluate(([id, w, r]) => { const q = startFor('x-' + id, [{ sets: [1, 2, 3].map(() => ({ w, r })) }], stepsAt('x-' + id), 3); return [q.w, q.sets, q.aim]; }, [id, w, r]);
+  expect(await say('sit-up', 0, 15, 'body')).toBe('Your workouts start you on 15 reps, the most they ask for. Once you can do that in every set, another set is added if there’s time, up to 4. After that, try a harder exercise.'); expect(await then('sit-up', 0, 15)).toEqual([0, 4, 15]);
+  expect(await say('push-up', 0, 14, 'body')).toBe('Your workouts start you on 14 reps and add one at a time. Once you can do 15 in every set, another set is added if there’s time, up to 4. After that, try a harder exercise.'); expect(await then('push-up', 0, 14)).toEqual([0, 3, 15]);
+  expect(await say('plank', 0, 60, 'hold')).toContain('1 min, the most they ask for. Once you can do that in every set, another set'); expect(await then('plank', 0, 60)).toEqual([0, 4, 60]);
+  expect(await say('dumbbell-hold', 10, 30, 'hold')).toBe('Your workouts start you on 30 sec and add 5 seconds at a time. Once you can hold 1 min in every set, 15 kg is next.'); expect(await then('dumbbell-hold', 10, 60)).toEqual([15, 3, 20]);
+  expect(await say('biceps-curl', 15, 15, 'weight')).toBe('Your workouts start you here. 15 kg is the heaviest you have for this, so once you can do 15 in every set, another set is added if there’s time, up to 4.'); expect(await then('biceps-curl', 15, 15)).toEqual([15, 4, 15]);
+  expect(await say('biceps-curl', 10, 15, 'weight')).toBe('Your workouts start you here. Once you can do 18 in every set, 15 kg is next.'); expect((await then('biceps-curl', 10, 15))[0]).toBe(10); expect((await then('biceps-curl', 10, 18))[0]).toBe(15);
+});

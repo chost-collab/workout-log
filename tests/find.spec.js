@@ -76,3 +76,21 @@ test('deleting the test’s sets from a plan goes back to the start it found', a
   await tap(page, '#findcardgo'); await tap(page, '#findgo'); await tap(page, '#finddid'); await tap(page, '#ff-3'); await tap(page, '#findon');
   expect(await page.evaluate(() => { const was = going().list[0]; for (const s of doneNow()) changeSet(s.d, s.id, null); const q = going().list.find(q => q.ex === was.ex); return [was.w, was.aim].join() === [q.w, q.aim].join() && q.w; })).toBe(5);
 });
+
+test('a test left half way is kept over a reload, and wrapped up when the workout ends or another test begins', async ({ page }) => {
+  await seed(page); const half = async id => { await page.evaluate(id => A.find({ id }), id); await page.clock.runFor(900); await tap(page, '#findgo'); await tap(page, '#finddid'); await tap(page, '#ff-5'); await page.goBack(); await page.clock.runFor(1200); };
+  await tap(page, '#go-h'); await half('x-incline-dumbbell-press'); await page.reload(); await page.clock.runFor(900); expect(await page.evaluate(() => S.find.tries.length)).toBe(1);
+  await half('x-biceps-curl'); expect((await today(page)).map(s => s[0])).toEqual(['incline-dumbbell-press']); await page.evaluate(() => A.finish()); await page.clock.runFor(1200);
+  expect((await today(page)).map(s => s[0])).toEqual(['incline-dumbbell-press', 'biceps-curl']); expect(Object.keys(await starts(page)).length).toBe(2); expect(await page.evaluate(() => S.find)).toBe(null);
+});
+
+test('on the assisted pull-up, an easy set means less help and a hard one more', async ({ page }) => {
+  await seed(page, { prefs: { main: { unit: 'kg', place: 'g' } } }); await page.evaluate(() => A.find({ id: 'x-assisted-pull-up' })); await expect(page.locator('.find')).toContainText('with a bit less help each time');
+  await tap(page, '#findgo'); await expect(page.locator('h1')).toHaveText('8 reps at 40 kg of help'); await tap(page, '#finddid'); await tap(page, '#ff-5'); await expect(page.locator('h1')).toHaveText('That was easy, so use less help');
+  expect(await page.evaluate(() => [[4, 0], [8, 0], [6, 3]].map(([r, spare]) => startFrom('x-assisted-pull-up', [{ w: 40, r, spare }], [20, 30, 40, 50, 60], 5)))).toEqual([{ w: 60, r: 8 }, { w: 40, r: 6 }, { w: 40, r: 7 }]);
+});
+
+test('once a set is logged after the test, that is what counts', async ({ page }) => {
+  await seed(page); await tap(page, '#go-h'); await page.evaluate(() => A.find({ id: 'x-biceps-curl' })); await tap(page, '#findgo'); await tap(page, '#finddid'); await tap(page, '#ff-3'); expect(await page.evaluate(() => !!startNow('x-biceps-curl'))).toBe(true);
+  await page.clock.runFor(60000); expect(await page.evaluate(() => { addSet('x-biceps-curl', 9, 10); noMoment(); return startNow('x-biceps-curl'); })).toBe(null);
+});

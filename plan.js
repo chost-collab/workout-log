@@ -17,21 +17,24 @@ const MOVES = {
   'reverse-lunge': ['lunge', 1, 2], 'bulgarian-split-squat': ['lunge', 1, 2], 'step-up': ['lunge', 1, 2], 'sled-push': ['lunge', 1, 0],
   'romanian-deadlift': ['hinge', 1, 3], 'deadlift': ['hinge', 1, 2], 'trap-bar-deadlift': ['hinge', 1, 2], 'kettlebell-swing': ['hinge', 1, 0], 'hip-thrust': ['glute', 1, 2], 'dumbbell-hip-thrust': ['glute', 1, 2], 'glute-bridge': ['glute', 1, 1],
   'leg-extension': ['quad', 0, 3], 'leg-curl': ['ham', 0, 3], 'calf-raise': ['calf', 0, 3], 'single-leg-calf-raise': ['calf', 0, 2], 'hip-abductor-machine': ['hip', 0, 1],
-  'sit-up': ['crunch', 0, 3], 'leg-raise': ['legraise', 0, 3], 'russian-twist': ['twist', 0, 3], 'burpee': ['whole', 1, 0], 'wall-ball': ['whole', 1, 0],
+  'sit-up': ['crunch', 0, 3], 'leg-raise': ['legraise', 0, 3], 'russian-twist': ['twist', 0, 3], 'crunch': ['crunch', 0, 2], 'reverse-crunch': ['legraise', 0, 2], 'bench-knee-tuck': ['legraise', 0, 2], 'bicycle-crunch': ['twist', 0, 2], 'dumbbell-woodchop': ['twist', 0, 2],
+  'dead-bug': ['brace', 0, 3], 'plank-shoulder-tap': ['brace', 0, 2], 'mountain-climber': ['brace', 0, 1], 'side-plank-lift': ['obliques', 0, 2], 'dumbbell-side-bend': ['obliques', 0, 2],
+  'dumbbell-split-squat': ['lunge', 1, 2], 'side-lunge': ['lunge', 1, 1], 'sumo-squat': ['squat', 1, 2], 'single-leg-romanian-deadlift': ['hinge', 1, 2], 'single-leg-glute-bridge': ['glute', 1, 1], 'dumbbell-leg-curl': ['ham', 0, 2], 'seated-calf-raise': ['calf', 0, 2], 'donkey-kick': ['glute', 0, 1], 'side-lying-leg-raise': ['hip', 0, 1],
+  'burpee': ['whole', 1, 0], 'wall-ball': ['whole', 1, 0],
 };
 // Done one side at a time, so each set takes longer.
-const ONE_SIDE = ['dumbbell-row', 'bulgarian-split-squat', 'reverse-lunge', 'step-up', 'single-leg-calf-raise', 'cross-body-curl', 'concentration-curl', 'renegade-row', 'half-kneeling-press', 'single-arm-floor-press'];
+const ONE_SIDE = ['dumbbell-row', 'bulgarian-split-squat', 'reverse-lunge', 'step-up', 'single-leg-calf-raise', 'cross-body-curl', 'concentration-curl', 'renegade-row', 'half-kneeling-press', 'single-arm-floor-press', 'dumbbell-split-squat', 'side-lunge', 'single-leg-romanian-deadlift', 'single-leg-glute-bridge', 'donkey-kick', 'side-lying-leg-raise', 'side-plank-lift', 'dumbbell-side-bend', 'dumbbell-woodchop'];
 // What each area needs, most useful first. Each entry lists movements to try in order.
 const AREAS = {
-  Legs: [['squat', 'lunge'], ['hinge', 'glute', 'ham'], ['quad', 'lunge'], ['ham', 'glute'], ['calf', 'glute', 'hip']],
+  Legs: [['squat', 'lunge'], ['hinge', 'glute', 'ham'], ['quad', 'lunge'], ['ham', 'glute'], ['calf', 'glute', 'hip'], ['glute', 'hip', 'ham'], ['lunge', 'squat'], ['hip', 'calf', 'glute']],
   Chest: [['press', 'incline'], ['incline', 'fly'], ['fly', 'press'], ['press', 'pullover'], ['pullover', 'fly']],
   Back: [['pulldown', 'row'], ['row', 'upperback'], ['upperback', 'reardelt', 'row'], ['lowback', 'hinge', 'reardelt'], ['reardelt', 'row', 'shrug']],
   Shoulders: [['overhead'], ['side'], ['reardelt', 'front'], ['overhead', 'side', 'front'], ['side', 'front']],
   Arms: [['biceps', 'forearm'], ['triceps'], ['forearm', 'biceps'], ['triceps'], ['biceps', 'triceps']],
-  Core: [['crunch'], ['legraise'], ['twist']],
+  Core: [['crunch', 'brace'], ['legraise', 'brace'], ['twist', 'obliques'], ['brace', 'crunch'], ['obliques', 'twist'], ['legraise', 'crunch'], ['twist', 'brace'], ['brace', 'crunch', 'obliques']],
 };
 // Movements that train much the same muscles.
-const LIKE = { press: ['incline', 'fly'], incline: ['press', 'fly'], fly: ['press', 'incline', 'pullover'], pullover: ['fly'], pulldown: ['row'], row: ['pulldown', 'upperback'], upperback: ['reardelt', 'row'], reardelt: ['upperback'], shrug: ['upperback'], lowback: ['hinge'], hinge: ['glute', 'ham', 'lowback'], glute: ['hinge', 'ham'], ham: ['hinge', 'glute'], overhead: ['side', 'front'], side: ['overhead'], front: ['overhead'], biceps: ['forearm'], forearm: ['biceps'], triceps: [], squat: ['lunge', 'quad'], lunge: ['squat', 'quad'], quad: ['squat', 'lunge'], calf: [], hip: ['glute'], crunch: ['legraise', 'twist'], legraise: ['crunch', 'twist'], twist: ['crunch', 'legraise'], whole: [] };
+const LIKE = { press: ['incline', 'fly'], incline: ['press', 'fly'], fly: ['press', 'incline', 'pullover'], pullover: ['fly'], pulldown: ['row'], row: ['pulldown', 'upperback'], upperback: ['reardelt', 'row'], reardelt: ['upperback'], shrug: ['upperback'], lowback: ['hinge'], hinge: ['glute', 'ham', 'lowback'], glute: ['hinge', 'ham'], ham: ['hinge', 'glute'], overhead: ['side', 'front'], side: ['overhead'], front: ['overhead'], biceps: ['forearm'], forearm: ['biceps'], triceps: [], squat: ['lunge', 'quad'], lunge: ['squat', 'quad'], quad: ['squat', 'lunge'], calf: [], hip: ['glute'], crunch: ['legraise', 'twist', 'brace'], legraise: ['crunch', 'twist'], twist: ['crunch', 'legraise'], whole: [], brace: ['crunch', 'legraise'], obliques: ['twist'] };
 const TIMES = [[0, 'Any'], [20, '20 min'], [30, '30 min'], [45, '45 min'], [60, '60 min']];
 
 // Only built-in exercises have a movement. The user's own have none, so they are never picked or recommended.
@@ -59,10 +62,10 @@ const benchOk = (e, bench) => !bench || !e.bench || e.bench.includes(bench);
 // limit: minutes, or 0 for any length. Favourites and exercises done before (known) are picked more often.
 function makePlan(areas, limit, all, favs = [], known = [], bench = '') {
   const have = all.filter(e => benchOk(e, bench)), benched = have.filter(e => bench && e.bench).map(e => e.id); // the bench is out, so use it
-  const n = areas.length, used = new Set(), queue = [], most = limit ? (n === 1 ? 5 : 8) : n === 1 ? 4 : 6;
+  const n = areas.length, used = new Set(), queue = [], most = limit ? (n === 1 ? (limit > 45 ? 8 : 5) : 8) : n === 1 ? 4 : 6;
   const score = id => moveOf(id)[2] * 2 + (favs.includes(id) ? 3 : 0) + (known.includes(id) ? 1 : 0) + (benched.includes(id) ? 2.5 : 0), best = l => l.sort((x, y) => score(y.id) - score(x.id))[0];
   const order = Object.keys(AREAS).filter(a => areas.includes(a));
-  for (let i = 0; i < 5; i++) for (const a of order) {
+  for (let i = 0; i < 8; i++) for (const a of order) {
     const left = have.filter(e => e.part === a && moveOf(e.id)?.[2] && !used.has(e.id));
     let pick;
     for (const m of AREAS[a][i] || []) {
@@ -77,6 +80,8 @@ function makePlan(areas, limit, all, favs = [], known = [], bench = '') {
   const cover = l => new Set(l.map(e => e.area)).size;
   let list = fill(3);
   if (limit && cover(list) < n) { const two = fill(2); if (cover(two) > cover(list)) list = two; }
+  // Nothing left to add, but time to spare: a fourth set for as many as fit, first ones first.
+  if (limit && list.length === Math.min(most, queue.length)) for (const e of list) if (e.sets === 3 && planTime(list) + setTime(e.ex) <= limit * 60) e.sets = 4;
   const missed = order.filter(a => !list.some(e => e.area === a));
   const rank = e => e.area === 'Core' ? 2 : moveOf(e.ex)[1] ? 0 : 1; // big moves first, stomach last
   return { list: list.sort((a, b) => rank(a) - rank(b)).map(({ ex, sets }) => ({ ex, sets })), missed, none: missed.filter(a => !areasFor(have).includes(a)) }; // none: nothing for that area with the bench where it is

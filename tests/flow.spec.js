@@ -9,7 +9,7 @@ test.afterEach(() => expect(errors).toEqual([]));
 const data = page => page.evaluate(() => Object.fromEntries(Object.entries(localStorage).sort()));
 const put = (page, o) => page.evaluate(o => { for (const k in o) localStorage.setItem('workoutlog.' + k, JSON.stringify(o[k])); }, o);
 const kit = (...has) => ({ u: 'kg', w: { dumbbell: [1, 4.5, 10, 15] }, has });
-const go = (page, name) => page.tap(`.card .hit:has-text("${name}")`);
+const go = (page, name) => page.tap(`.card:has(.nm:text-is("${name}")) [data-a=start]`);
 const atHome = async (...a) => { await homeWith(...a); await go(a[0], 'Home'); };
 const homeWith = async (page, items, k, more) => { await put(page, { collections: { h: { name: 'Home', items, kit: k, at: 1, ...more } }, prefs: { main: { unit: 'kg', place: 'h' } } }); await page.reload(); };
 const names = page => page.locator('.box .nm').allTextContents();

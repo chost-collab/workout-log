@@ -64,7 +64,7 @@ test('quick repeated taps on Finish workout stay on the start screen', async ({ 
 test('updating on a day that already has sets keeps them as their own workout', async ({ page }) => {
   const t = new Date(2026, 5, 3, 9).getTime();
   await seed(page, { 'day.2026-06-03': { a: oldSet('g', t), b: oldSet('g', t + 6e5) } });
-  await expect(page.locator('#go-g')).toContainText('Last workout today');
+  await expect(page.locator('.card:has(#go-g)')).toContainText('Last workout today');
   await page.tap('#go-g'); await expect(page.locator('#today')).toContainText('No sets yet'); await log(page); await finish(page);
   await page.tap('#t-history'); await expect(heads(page)).toHaveText(['Gym, 1 set ›', 'Gym, 2 sets ›']);
 });
@@ -99,7 +99,7 @@ test('renaming or deleting a place keeps its workouts in History', async ({ page
 });
 
 test('a renamed and then deleted place keeps its new name in History', async ({ page }) => {
-  await page.goto('./'); await page.tap('#fg'); await page.tap('#a-x-leg-press'); await page.tap('#saveplace'); await page.tap('.card .hit');
+  await page.goto('./'); await page.tap('#fg'); await page.tap('#a-x-leg-press'); await page.tap('#saveplace'); await page.tap('.card [data-a=start]');
   await page.tap('#b-x-leg-press'); await page.tap('#op1'); await page.tap('#op1'); await page.tap('#finish'); await page.tap('#done');
   await page.tap('[data-a=editplace]'); await page.tap('#rename'); await page.fill('#rname', 'Old gym'); await page.tap('#saverename'); await page.tap('#delplace');
   await page.tap('#t-history'); await expect(page.locator('.dh')).toContainText('Old gym, 1 set');

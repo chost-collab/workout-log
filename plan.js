@@ -94,29 +94,33 @@ function makePlan(areas, limit, all, favs = [], known = [], bench = '') {
 
 /* A workout picked for you. Each area scores by how long its muscles have waited and how short of work they were this week. An area that
    worked hard in the last two days is left to rest. Then the best mix of areas for the time is made into a plan.
-   past: every set, as { t, id }, oldest or newest first. week: days a week trained, or aimed for, 0 when there is nothing to go by.
+   past: every set, as { t, id, part }, oldest or newest first; part is the exercise's own area. week: days a week trained, or aimed for, 0 when there is nothing to go by.
    skip: mixes already shown, so another one can be asked for. Returns { areas, plan, why, days: since the main area, resting } or null. */
 const RESTING = 44 * 36e5, BIG = { Legs: 1.5, Chest: 1.5, Back: 1.5, Shoulders: 0.5, Arms: -0.5, Core: -1 };
 const PAIRS = [['Chest', 'Arms'], ['Back', 'Arms'], ['Chest', 'Shoulders'], ['Chest', 'Back'], ['Legs', 'Core'], ['Shoulders', 'Arms']];
 function areaNeeds(areas, have, past, now) {
-  const last = {}, week = {}, tired = {};
-  for (const s of past) if (s.t <= now) for (const [m, k] of Object.entries(trainsOf(s.id))) {
-    if (k >= 1) last[m] = Math.max(last[m] || 0, s.t);
-    if (now - s.t < 7 * DAY) week[m] = (week[m] || 0) + k;
-    if (now - s.t < RESTING) tired[m] = (tired[m] || 0) + k;
+  const last = {}, week = {}, tired = {}, own = {};
+  for (const s of past) if (s.t <= now) {
+    if (s.part) own[s.part] = Math.max(own[s.part] || 0, s.t);
+    for (const [m, k] of Object.entries(trainsOf(s.id))) {
+      if (k >= 1) last[m] = Math.max(last[m] || 0, s.t);
+      if (now - s.t < 7 * DAY) week[m] = (week[m] || 0) + k;
+      if (now - s.t < RESTING) tired[m] = (tired[m] || 0) + k;
+    }
   }
   // In days on the calendar, so a workout last night was yesterday.
   const mid = t => new Date(t).setHours(12, 0, 0, 0), days = t => Math.round((mid(now) - mid(t)) / DAY);
   return Object.fromEntries(areas.map(a => {
     const mine = MUSCLE_LIST.filter(([m, , of]) => of === a && have.some(e => e.part === a && moveOf(e.id)?.[2] && trainsOf(e.id)[m] >= 1)).map(q => q[0]), avg = f => mine.reduce((t, m) => t + f(m), 0) / (mine.length || 1);
-    const done = mine.filter(m => last[m]), wait = done.length ? days(Math.max(...done.map(m => last[m]))) : null;
-    return [a, { wait, rest: Math.max(0, ...mine.map(m => tired[m] || 0)) >= 3, need: avg(m => last[m] ? Math.min(10, days(last[m])) : 10) + avg(m => Math.max(0, 10 - (week[m] || 0)) / 5) + BIG[a] }];
+    // When it was last trained, for the reason shown: any exercise listed under it, or any of its muscles, even ones with nothing here.
+    const then = Math.max(own[a] || 0, ...MUSCLE_LIST.filter(q => q[2] === a).map(q => last[q[0]] || 0)), load = Math.max(0, ...mine.map(m => tired[m] || 0));
+    return [a, { wait: then ? days(then) : null, load, rest: load >= 3, need: avg(m => last[m] ? Math.min(10, days(last[m])) : 10) + avg(m => Math.max(0, 10 - (week[m] || 0)) / 5) + BIG[a] }];
   }));
 }
 function recommend({ have, limit, past, now, week, skip = [], favs = [], known = [], bench = '' }) {
   const all = areasFor(have); if (!all.length) return null;
-  const needs = areaNeeds(all, have, past, now), fresh = all.filter(a => !needs[a].rest), can = fresh.length ? fresh : all, long = !limit || limit >= 45;
-  // Training once or twice a week, each workout does a bit of everything. More often than that, it is split up.
+  const needs = areaNeeds(all, have, past, now), fresh = all.filter(a => !needs[a].rest), can = fresh.length ? fresh : [...all].sort((a, b) => needs[a].load - needs[b].load).slice(0, 2), long = !limit || limit >= 45;
+  // With everything tired, only the two areas that did least are offered. Training once or twice a week, each workout does a bit of everything. More often than that, it is split up.
   const n = Math.min(can.length, week <= 2 ? (long ? 6 : limit >= 30 ? 3 : 2) : week <= 3 ? (long ? 3 : 2) : limit === 20 ? 1 : 2), mixes = [[]];
   for (const a of can) for (const m of [...mixes]) mixes.push([...m, a]);
   const over = m => Math.max(0, ...skip.map(s => m.filter(a => s.includes(a)).length / Math.max(m.length, s.length)));

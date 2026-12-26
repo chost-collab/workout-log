@@ -376,7 +376,7 @@ function at(c,f){const m=db.prefs.main;db.prefs.main={...m,place:c.id};try{retur
 // Days trained a week: the goal, or else the average since the first workout, up to four weeks back.
 function weekly(){if(goalN())return goalN();const g=groups().at(-1);if(!g)return 0;const span=Math.min(28,Math.floor((Date.now()-g.at)/DAY)+1);return span<7?0:uniq(groups().filter(g=>g.at>Date.now()-span*DAY).map(g=>g.d)).length/span*7}
 function pickFor(c,skip=[]){return at(c,()=>{
-  const have=haveAt(c),bench=benchOf(c),q=recommend({have,limit:minsPref(),past:groups().flatMap(g=>g.sets.map(s=>({t:s.t,id:s.ex}))),now:Date.now(),week:weekly(),skip,favs:favIds(),known:have.map(e=>e.id).filter(last),bench});if(!q)return null;
+  const have=haveAt(c),bench=benchOf(c),q=recommend({have,limit:minsPref(),past:groups().flatMap(g=>g.sets.map(s=>({t:s.t,id:s.ex,part:ex(s.ex)?.part||libOf(s.ex)?.part}))),now:Date.now(),week:weekly(),skip,favs:favIds(),known:have.map(e=>e.id).filter(last),bench});if(!q)return null;
   return withPairs({p:c.id,areas:q.areas,limit:minsPref(),bench,missed:[],none:[],swaps:[],pairs:[],list:suggest(q.plan.list,minsPref()),rec:{why:recWhy(q),shown:[...skip,q.areas]}})})}
 const areaWords=l=>{const t=l.map((a,i)=>i?a.toLowerCase():a);return l.length>4?'Full body':listOf(t)};
 function recWhy(q){
@@ -975,7 +975,7 @@ const A={
  mins(b){setPref({mins:+b.n});if(S.plan?.rec&&route()==='plan/list')S.plan=pickFor(here(),S.plan.rec.shown.slice(0,-1));render()},
  openrec(b){const c=places().find(c=>c.id===b.id);S.saved=null;setPref({place:c.id});S.pairing=null;S.plan=pickFor(c);go('plan/list')},
  startrec(b){if(cur())return;const c=places().find(c=>c.id===b.id);setPref({place:c.id});const p=pickFor(c);begin(c,{...(pairsIn(p).length?{pairs:pairsIn(p)}:{}),areas:p.areas,limit:p.limit,...(p.bench?{bench:p.bench}:{}),list:p.list,start:p.list,swaps:[],log:[]});S.plan=null;show()},
- otherrec(){const c=here();S.plan=pickFor(c,S.plan.rec.shown)||pickFor(c);show()},
+ otherrec(){const c=here(),p=pickFor(c,S.plan.rec.shown)||pickFor(c);if(p.areas.join()===S.plan.areas.join())return toast('That’s the only one for now. Try another time, or plan your own.');S.plan=p;show()},
  restlen(b){setPref({rest:+b.n});chosenRest=restPref();render()},
  restadd(b){const r=resting();if(!r)return;S.rest={t:r.s.t,add:r.all-restPref()+Number(b.n)};drawRest()},
  restskip(){const r=resting();if(!r)return;S.rest={t:r.s.t,add:0,skip:true};drawRest()},

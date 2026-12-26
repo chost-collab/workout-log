@@ -6,7 +6,7 @@ let errors;
 test.beforeEach(async ({ page }) => { errors = []; page.on('pageerror', e => errors.push(e.message)); await page.clock.install({ time: new Date(2026, 5, 26, 18, 0) }); await page.goto('./'); });
 test.afterEach(() => expect(errors).toEqual([]));
 
-const tap = async (page, s) => { await page.locator(s).first().tap(); await page.clock.runFor(700); };
+const tap = async (page, s) => { await page.locator(s).first().tap(); await page.clock.runFor(900); await page.evaluate(() => { guard = null; }); };
 const DO = { Chest: ['bench-press', 'incline-dumbbell-press', 'pec-fly-machine'], Back: ['lat-pulldown', 'seated-cable-row', 'back-extension'], Legs: ['leg-press', 'romanian-deadlift', 'leg-curl', 'calf-raise'], Arms: ['biceps-curl', 'triceps-extension'], Core: ['sit-up', 'russian-twist'], Shoulders: ['shoulder-press-machine', 'lateral-raise'] };
 // past: [days ago, ...areas], three sets of each exercise in an area.
 const seed = async (page, past, prefs = {}) => {

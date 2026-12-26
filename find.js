@@ -39,7 +39,7 @@ function firstTry(id) {
 const listDayAll = () => days().flatMap(d => listDay(d).map(s => s.ex));
 const startOfEx = id => own(all('starts'), id);
 // The start to go by: until a set is logged after the test, at any place.
-const startNow = id => { const s = startOfEx(id); return s && !(last(id) && LAST[id].any.t > s.t) ? s : null };
+const startNow = id => { const s = startOfEx(id); return s && !(last(id) && last(id).t > s.t) ? s : null };
 const isNew = id => !!ex(id) && !last(id), canFind = id => isNew(id) && !startOfEx(id);
 const findMins = id => holds(id) || ex(id)?.body ? 2 : 6;
 

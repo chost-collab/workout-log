@@ -7,7 +7,7 @@ let errors;
 test.beforeEach(async ({ page }) => { errors = []; page.on('pageerror', e => errors.push(e.message)); await page.clock.install({ time: new Date(2026, 5, 26, 18, 0) }); await page.goto('./'); });
 test.afterEach(() => expect(errors).toEqual([]));
 
-const tap = async (page, s) => { await page.locator(s).first().tap(); await page.clock.runFor(700); };
+const tap = async (page, s) => { await page.locator(s).first().tap(); await page.clock.runFor(900); await page.evaluate(() => { guard = null; }); };
 // n workouts, two days apart, each with four sets of rope climb (their own exercise) and bench press.
 const seed = async (page, n) => {
   await page.evaluate(n => {

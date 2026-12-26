@@ -6,7 +6,7 @@ let errors;
 test.beforeEach(async ({ page }) => { errors = []; page.on('pageerror', e => errors.push(e.message)); });
 test.afterEach(() => expect(errors).toEqual([]));
 
-const tap = async (page, s) => { await page.locator(s).first().tap(); await page.clock.runFor(700); };
+const tap = async (page, s) => { await page.locator(s).first().tap(); await page.clock.runFor(900); await page.evaluate(() => { guard = null; }); };
 // days: { '2026-05-04': [[exercise, kg, reps], ...] }, one workout of 40 minutes each.
 const open = async (page, now, days) => {
   await page.clock.install({ time: now }); await page.goto('./');

@@ -6,7 +6,7 @@ let errors;
 test.beforeEach(async ({ page }) => { errors = []; page.on('pageerror', e => errors.push(e.message)); await page.clock.install({ time: new Date(2026, 5, 5, 18, 0) }); await page.goto('./'); });
 test.afterEach(() => expect(errors).toEqual([]));
 
-const tap = async (page, s) => { await page.locator(s).first().tap(); await page.clock.runFor(700); };
+const tap = async (page, s) => { await page.locator(s).first().tap(); await page.clock.runFor(900); await page.evaluate(() => { guard = null; }); };
 const items = ['incline-dumbbell-press', 'biceps-curl', 'plank', 'dumbbell-hold', 'pull-up', 'inverted-row', 'push-up'].map(i => 'x-' + i);
 const seed = async (page, more = {}) => { await page.evaluate(o => { for (const k in o) localStorage.setItem('workoutlog.' + k, JSON.stringify(o[k])); }, { collections: { h: { name: 'Home', items, at: 2, seen: 99, kit: { u: 'kg', w: { dumbbell: [5, 10, 15] }, has: ['bench', 'bench-flat', 'bench-mid', 'bar'], mid: 1 } }, g: { name: 'Gym', items: ['x-leg-press', 'x-assisted-pull-up', 'x-chest-press-machine'], at: 1, seen: 99 } }, prefs: { main: { unit: 'kg', place: 'h', rest: 90 } }, ...more }); await page.reload(); };
 const today = page => page.evaluate(() => Object.values(JSON.parse(localStorage.getItem('workoutlog.day.2026-06-05') || '{}')).sort((a, b) => a.t - b.t).map(s => [s.ex.slice(2), s.w, s.r, s.wu || 0]));

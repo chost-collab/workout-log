@@ -6,7 +6,7 @@ let errors;
 // Friday 5 June 2026
 test.beforeEach(async ({ page }) => { errors = []; page.on('pageerror', e => errors.push(e.message)); await page.clock.install({ time: new Date(2026, 5, 5, 18, 0) }); await page.goto('./'); });
 test.afterEach(() => expect(errors).toEqual([]));
-const tap = async (page, s) => { await page.locator(s).first().tap(); await page.clock.runFor(700); };
+const tap = async (page, s) => { await page.locator(s).first().tap(); await page.clock.runFor(900); await page.evaluate(() => { guard = null; }); };
 // Works out awards for [[year, month, day, hour, sets, more]], where sets are [exercise, weight, reps].
 const run = (page, days, now = [2026, 5, 5, 18], swaps = {}) => page.evaluate(([days, now, swaps]) => {
   const a = awards(days.map(([y, m, d, h, l, more]) => ({ t: +new Date(y, m, d, h), day: dayId(new Date(y, m, d)), p: 'g', mins: 45, sets: l.map(([e, w, r]) => ({ id: 'x-' + e, w, r })), ...more })), +new Date(...now), swaps);

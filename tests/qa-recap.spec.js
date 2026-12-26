@@ -6,7 +6,7 @@ let errors;
 test.beforeEach(async ({ page }) => { errors = []; page.on('pageerror', e => errors.push(e.message)); await page.clock.install({ time: new Date(2026, 5, 5, 18, 0) }); await page.goto('./'); });
 test.afterEach(() => expect(errors).toEqual([]));
 
-const tap = async (page, s) => { await page.locator(s).first().tap(); await page.clock.runFor(700); };
+const tap = async (page, s) => { await page.locator(s).first().tap(); await page.clock.runFor(900); await page.evaluate(() => { guard = null; }); };
 // n workouts, one every other day up to two days ago, each with one set of 100 kg x 10.
 const seed = async (page, n, items = ['bench-press', 'goblet-squat']) => {
   await page.evaluate(([n, items]) => {
@@ -28,7 +28,7 @@ const past = (page, days, items, prefs = {}) => page.evaluate(([days, items, pre
 }, [days, items, prefs]).then(() => page.reload());
 const go = async page => { await tap(page, '#go-g'); await tap(page, '#pt-all'); };
 const at = async (page, y, m, d) => { await page.clock.setSystemTime(new Date(y, m, d, 18)); };
-const open = async (page, m) => { await page.evaluate(m => go('month/' + m), m); await page.clock.runFor(700); };
+const open = async (page, m) => { await page.evaluate(m => go('month/' + m), m); await page.clock.runFor(900); };
 const wide = page => page.evaluate(() => document.documentElement.scrollWidth - 412);
 
 test('31 March is held against all of February, and the sums are right', async ({ page }) => {

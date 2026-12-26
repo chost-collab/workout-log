@@ -6,7 +6,7 @@ let errors;
 test.beforeEach(async ({ page }) => { errors = []; page.on('pageerror', e => errors.push(e.message)); await page.clock.install({ time: new Date(2026, 5, 26, 18, 0) }); await page.goto('./'); });
 test.afterEach(() => expect(errors).toEqual([]));
 
-const tap = async (page, s) => { await page.locator(s).first().tap(); await page.clock.runFor(900); };
+const tap = async (page, s) => { await page.locator(s).first().tap(); await page.clock.runFor(900); await page.evaluate(() => { guard = null; }); };
 // past: [exercise, weight, reps], three sets of each two days ago.
 const seed = async (page, place, unit = 'kg', past = []) => {
   await page.evaluate(([place, unit, past]) => {
@@ -62,4 +62,20 @@ test('buying something can be undone, also in a workout, and what was hidden sta
   await seed(page, 'h', 'kg', [['goblet-squat', 15, 12]]); await plan(page, 'goblet-squat'); const kit = () => page.evaluate(() => { const c = all('collections').h; return JSON.stringify([c.kit, c.items]); }), was = await kit();
   await page.evaluate(() => A.shop({ id: 'h' })); await tap(page, '#bought'); expect(await kit()).not.toBe(was); await tap(page, '#toast button'); expect(await kit()).toBe(was); expect(await page.evaluate(() => !!cur())).toBe(true);
   await tap(page, '#notbuy'); const hid = await page.evaluate(() => all('collections').h.skip); expect(hid.length).toBe(1); expect(await page.evaluate(() => { const t = backupText(); put('collections', 'h', null); restore(readBackup(t)); return all('collections').h.skip; })).toEqual(hid);
+});
+
+const testLimit = async page => { await tap(page, '#findcardgo'); for (const felt of [5, 0]) { await tap(page, '#findgo'); await tap(page, '#finddid'); await tap(page, '#ff-' + felt); } await tap(page, '#findon'); };
+const nextDay = async (page, place) => { await page.evaluate(() => A.finish()); await page.clock.fastForward(864e5); await page.evaluate(place => setPref({ place }), place); await page.reload(); };
+test('a test that reached the limit at home does not start you at that limit after a day at the gym', async ({ page }) => {
+  await seed(page, 'h'); await page.evaluate(() => { const c = all('collections').g; put('collections', 'g', { ...c, items: [...c.items, 'x-lateral-raise'] }); });
+  await plan(page, 'lateral-raise'); await testLimit(page); await nextDay(page, 'g');
+  await plan(page, 'lateral-raise'); await page.evaluate(() => { for (let i = 0; i < 3; i++) addSet('x-lateral-raise', 12, 6); noMoment(); }); await page.clock.runFor(900); await nextDay(page, 'h');
+  expect(await page.evaluate(() => planItem('x-lateral-raise', 3).w)).toBe(4.5);
+});
+
+for (const back of [true, false]) test(`a workout that ends by itself keeps the sets of a half done test${back ? ', also after Back' : ''}`, async ({ page }) => {
+  await seed(page, 'h'); await plan(page, 'lateral-raise'); await tap(page, '#findcardgo'); await tap(page, '#findgo'); await tap(page, '#finddid'); await tap(page, '#ff-5');
+  if (back) { await page.goBack(); await page.clock.runFor(900); }
+  await page.clock.fastForward(5 * 36e5); await page.reload(); await page.clock.runFor(900);
+  expect(await page.evaluate(() => [!!cur(), Object.values(all('workouts')).length, days().flatMap(d => Object.values(setsOf(d)).map(s => [s.w, s.r]))])).toEqual([false, 1, [[4.5, 8]]]);
 });

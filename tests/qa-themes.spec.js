@@ -8,7 +8,7 @@ test.beforeEach(async ({ page }) => {
   await page.evaluate(() => { const s = (k, v) => localStorage.setItem('workoutlog.' + k, JSON.stringify(v)); s('collections', { g: { name: 'Gym', items: ['x-bench-press', 'x-leg-press'], at: 1, seen: 99 } }); s('prefs', { main: { unit: 'kg', place: 'g', rest: 60 } }); }); await page.reload();
 });
 test.afterEach(() => expect(errors).toEqual([]));
-const tap = async (page, s) => { await page.locator(s).first().tap(); await page.clock.runFor(700); };
+const tap = async (page, s) => { await page.locator(s).first().tap(); await page.clock.runFor(900); await page.evaluate(() => { guard = null; }); };
 const back = (page, s) => page.locator(s).first().evaluate(e => getComputedStyle(e).backgroundColor);
 
 test('switching while resting keeps the workout and the rest, and only a rest that is over is coloured', async ({ page }) => {

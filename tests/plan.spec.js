@@ -217,3 +217,10 @@ test('each box in a plan says the weight and reps to try, when there is somethin
   await page.evaluate(() => addSet('x-biceps-curl', 13, 10)); await expect(page.locator('#b-x-biceps-curl')).toContainText('Set 2 of 3'); await expect(aim('biceps-curl')).toHaveText('Try 10 kg × 13');
   expect(await page.locator('.cap').evaluateAll(l => l.filter(e => e.scrollHeight > e.clientHeight + 1).length)).toBe(0);
 });
+
+test('a body weight exercise done for the first time shows what to aim for after each set', async ({ page }) => {
+  await page.evaluate(() => { const s = (k, v) => localStorage.setItem('workoutlog.' + k, JSON.stringify(v)); s('collections', { h: { name: 'Home', items: ['x-leg-raise', 'x-push-up'], kit: { u: 'kg', w: {}, has: [] }, at: 1, seen: 99 } }); s('prefs', { main: { unit: 'kg', place: 'h' } }); }); await page.reload();
+  await page.evaluate(() => { const l = ['x-leg-raise', 'x-push-up'].map(i => planItem(i, 3)); begin(here(), { areas: ['Core'], limit: 0, list: l, start: l, swaps: [], log: [] }); show(); });
+  const box = page.locator('#b-x-leg-raise'), say = r => page.evaluate(r => { addSet('x-leg-raise', r, 0); noMoment(); }, r); await expect(box).toContainText(/3 sets of \d+ to \d+/);
+  await say(10); await expect(box).toContainText('Set 2 of 3'); await expect(box.locator('.aim')).toHaveText(/^Try 1\d reps$/); await say(5); await expect(box.locator('.aim')).toHaveText(/^Try \d+ reps$/);
+});

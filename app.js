@@ -70,7 +70,7 @@ const minsOf=n=>n<1?'Under a minute':n+' min';
 function closed({cal,...w},end,effort=w.effort||'normal'){const n=kcal(Math.floor((end-w.at)/6e4),effort,new Date(w.at).getFullYear());return{...w,end,effort,...(n?{cal:n}:{})}}
 // Finishes a workout left for four hours without a set, counting its time up to the last set. True if it did.
 function autoEnd(){
-  const w=cur();if(!w)return false;const l=doneNow(),wu=warmNow(),t=Math.max(l.at(-1)?.t||w.at,l.length?0:wu.at(-1)?.t||0);if(Date.now()-t<LIMIT&&own(all('collections'),w.p))return false;
+  const w=cur();if(!w)return false;const l=doneNow(),wu=warmNow(),t=Math.max(l.at(-1)?.t||w.at,l.length?0:wu.at(-1)?.t||0);if(Date.now()-t<LIMIT&&own(all('collections'),w.p))return false;if(halfDone()){wrapUp();return autoEnd()}
   const{id,...o}=w;if(l.length){putWorkout(id,closed(o,Math.max(t,o.at+1),'normal'));S.saved=id}else{dropWarm(wu);putWorkout(id,null)}S.pick=null;return true}
 
 /* ---------- planned workouts ----------

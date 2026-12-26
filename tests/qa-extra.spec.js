@@ -16,11 +16,11 @@ const seed = async page => { await page.evaluate(o => { for (const k in o) local
 const workout = page => page.evaluate(() => Object.values(JSON.parse(localStorage.getItem('workoutlog.workouts') || '{}')).at(-1));
 const order = async page => (await workout(page)).plan.list.map(q => q.ex);
 // Buttons that bring up another page ignore quick extra taps, so wait like a person would.
-const tap = async (page, s) => { await page.tap(s); await page.waitForTimeout(650); };
+const tap = async (page, s) => { await page.tap(s); await page.waitForTimeout(900); };
 const onNext = page => page.url().endsWith('#next');
 const start = async (page, place) => { await seed(page); await tap(page, '#pl-' + place); await page.tap('#ar-Chest'); await tap(page, '#makeplan'); await tap(page, '#startplan'); if (onNext(page)) await tap(page, '.recs .rec'); };
 // With one weight to choose from, the reps log the set on their own.
-const log = async (page, id) => { await page.tap('#b-' + id); await page.tap('#op1'); if (await page.locator('.ask').count()) await page.tap('#op1'); await page.waitForTimeout(650); await page.clock.runFor(60000); };
+const log = async (page, id) => { await page.tap('#b-' + id); await page.tap('#op1'); if (await page.locator('.ask').count()) await page.tap('#op1'); await page.waitForTimeout(900); await page.clock.runFor(60000); };
 const until = async (page, stop) => { for (let i = 0; i < 40 && !await stop(); i++) { if (onNext(page)) await tap(page, '.recs .rec'); else await log(page, await page.locator('.box.next .hit').first().getAttribute('data-id')); } };
 const toLast = page => until(page, () => page.locator('#more').count());
 const finishAll = page => until(page, async () => !onNext(page) && !await page.locator('.box.next').count());
@@ -50,7 +50,7 @@ test('with the bench kept in one position, adding says when it means moving it',
 test('adding only works near the end, survives a reload, and adds once', async ({ page }) => {
   await start(page, 'g'); await page.evaluate(() => { location.hash = '#add'; }); await expect(page.locator('h1')).toHaveText('Gym'); await page.goBack();
   await toLast(page); await tap(page, '#addmore'); await page.reload(); await expect(page.locator('h1')).toHaveText('Add another exercise');
-  await page.evaluate(() => { const b = document.getElementById('ad-x-leg-press'); b.click(); b.click(); }); await page.waitForTimeout(650); expect((await order(page)).filter(id => id === 'x-leg-press')).toHaveLength(1);
+  await page.evaluate(() => { const b = document.getElementById('ad-x-leg-press'); b.click(); b.click(); }); await page.waitForTimeout(900); expect((await order(page)).filter(id => id === 'x-leg-press')).toHaveLength(1);
   await page.tap('#b-x-leg-press'); await page.tap('#toast button'); await expect(page.locator('.ask')).toHaveCount(0); await expect(page.locator('#more')).toBeVisible(); expect(await order(page)).not.toContain('x-leg-press');
 });
 

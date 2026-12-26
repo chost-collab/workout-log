@@ -44,8 +44,8 @@ test('looking at a machine’s weights in lb and saving does not change them', a
 /* ---------- working today, and must stay that way ---------- */
 
 test('a plan can be made and started from Progress', async ({ page }) => {
-  await seed(page, [[10, chest, 40, 10]]); await page.tap('#t-progress'); await page.tap('.man >> nth=0 >> [data-k=chest]'); await page.tap('#mp-g'); await page.waitForTimeout(650);
-  await page.tap('#makeplan'); await page.waitForTimeout(650); await page.tap('#startplan'); await expect(page.locator('h1')).toHaveText('Where do you want to start?'); await page.waitForTimeout(650);
+  await seed(page, [[10, chest, 40, 10]]); await page.tap('#t-progress'); await page.tap('.man >> nth=0 >> [data-k=chest]'); await page.tap('#mp-g'); await page.waitForTimeout(900);
+  await page.tap('#makeplan'); await page.waitForTimeout(900); await page.tap('#startplan'); await expect(page.locator('h1')).toHaveText('Where do you want to start?'); await page.waitForTimeout(900);
   await page.tap('.rec'); await expect(page.locator('#today')).toContainText('Your plan 0 of');
 });
 

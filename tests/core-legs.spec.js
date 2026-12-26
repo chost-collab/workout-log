@@ -8,7 +8,7 @@ test.afterEach(() => expect(errors).toEqual([]));
 
 const kit = { u: 'kg', w: { dumbbell: [5, 10, 15] }, has: ['bench', 'bench-flat', 'bench-mid'] };
 const seed = async (page, items) => { await page.evaluate(([items, kit]) => { const h = { name: 'Home', items: items || LIB.filter(x => canDo(x, kit)).map(x => x.id), kit, at: 1, seen: 99 }; localStorage.setItem('workoutlog.collections', JSON.stringify({ h })); localStorage.setItem('workoutlog.prefs', JSON.stringify({ main: { unit: 'kg', place: 'h' } })); }, [items, kit]); await page.reload(); };
-const calm = page => page.waitForTimeout(650), tap = async (page, s) => { await page.locator(s).first().tap(); await calm(page); };
+const calm = page => page.waitForTimeout(900), tap = async (page, s) => { await page.locator(s).first().tap(); await calm(page); };
 const plan = async (page, area, min) => { await tap(page, '#pl-h'); await page.tap('#ar-' + area); await page.tap('#li-' + min); await tap(page, '#makeplan'); };
 const mins = async page => Number((await page.textContent('#plansum')).match(/About (\d+)/)[1]);
 

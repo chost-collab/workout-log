@@ -17,7 +17,7 @@ const history = () => { const out = { workouts: {} }; [[16, legs], [9, pull], [4
 const seed = async (page, extra = {}) => { await page.evaluate(o => { for (const k in o) localStorage.setItem('workoutlog.' + k, JSON.stringify(o[k])); }, { collections: places, prefs: { main: { unit: 'kg', place: 'g' } }, ...history(), ...extra }); await page.reload(); };
 const get = (page, k) => page.evaluate(k => JSON.parse(localStorage.getItem('workoutlog.' + k) || '{}'), k);
 const live = async page => Object.values(await get(page, 'workouts')).find(w => !w.end), today = page => get(page, 'day.2026-06-05');
-const calm = page => page.waitForTimeout(650), tap = async (page, s) => { await page.locator(s).first().tap(); await calm(page); };
+const calm = page => page.waitForTimeout(900), tap = async (page, s) => { await page.locator(s).first().tap(); await calm(page); };
 const plan = async (page, areas = ['Chest', 'Back']) => { await tap(page, '#pl-g'); for (const a of areas) await page.tap('#ar-' + a); await tap(page, '#makeplan'); };
 const names = page => page.locator('.prow .tx b').allInnerTexts(), mins = async page => Number((await page.textContent('#plansum')).match(/About (\d+)/)[1]);
 const begin = async page => { await tap(page, '#startplan'); if (page.url().endsWith('#next')) await tap(page, '.recs .rec'); };

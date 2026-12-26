@@ -23,7 +23,7 @@ test('tapping Factory reset many times quickly does not erase anything', async (
 
 test('erasing with the app open in a second window, midway through a set, brings nothing back', async ({ page, context }) => {
   await seed(page, [[chest, 40, 10]]); const other = await context.newPage(); await other.goto('./'); await other.tap('#go-g'); await other.tap('#b-' + chest);
-  await page.bringToFront(); await page.tap('#t-settings'); await page.tap('#reset'); await page.waitForTimeout(650); await page.tap('#erase'); await expect(page.locator('#erased')).toBeVisible();
+  await page.bringToFront(); await page.tap('#t-settings'); await page.tap('#reset'); await page.waitForTimeout(900); await page.tap('#erase'); await expect(page.locator('#erased')).toBeVisible();
   await expect(other.locator('h1')).toHaveText('Where do you train?'); await other.close(); await page.reload(); await expect(page.locator('h1')).toHaveText('Where do you train?');
   expect(await page.evaluate(() => Object.keys(localStorage).filter(k => k.startsWith('workoutlog.') && localStorage[k] !== '{}' && k !== 'workoutlog.prefs'))).toEqual([]);
 });

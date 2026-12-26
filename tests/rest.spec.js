@@ -15,7 +15,7 @@ const seed = async (page, log = [], more = {}) => {
   await page.reload();
 };
 const get = (page, k) => page.evaluate(k => JSON.parse(localStorage.getItem('workoutlog.' + k) || '{}'), k);
-const calm = page => page.waitForTimeout(650), tap = async (page, s) => { await page.tap(s); await calm(page); };
+const calm = page => page.waitForTimeout(900), tap = async (page, s) => { await page.tap(s); await calm(page); };
 const log = async page => { await page.tap('#b-' + C); await page.tap('#op1'); await tap(page, '#op1'); };
 const bar = page => page.locator('#resting'), left = page => page.locator('#restleft');
 

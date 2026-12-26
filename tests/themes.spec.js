@@ -24,7 +24,7 @@ test('every theme has every colour, and its text can be read', async ({ page }) 
 
 test('no colour that belongs to a theme is written anywhere else', () => {
   const read = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8'), own = [...new Set(read('themes.js').match(/#[0-9a-f]{6}/g))].filter(c => c !== '#0f0d0c');
-  for (const f of ['style.css', 'app.js', 'figures.js', 'awards.js', 'total.js', 'progress.js', 'plan.js']) expect(own.filter(c => read(f).includes(c)), f).toEqual([]);
+  for (const f of ['style.css', 'app.js', 'figures.js', 'awards.js', 'total.js', 'progress.js', 'plan.js', 'shop.js', 'find.js']) expect(own.filter(c => read(f).includes(c)), f).toEqual([]);
   const used = new Set([...(read('style.css') + read('app.js') + read('figures.js')).matchAll(/var\(--([\w-]+)\)/g)].map(m => m[1])), known = new Set([...(read('style.css') + read('app.js')).matchAll(/--([\w-]+):/g), ...read('themes.js').matchAll(/^ {4}'?([\w-]+)'?:|, (\w+): '/gm)].map(m => m[1] || m[2]));
   expect([...used].filter(n => !known.has(n))).toEqual([]);
 });

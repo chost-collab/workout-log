@@ -42,10 +42,10 @@ test('gaps are not offered for owned weights or body weight, and an old gap stil
 
 test('plan suggestions follow the machine, also when it is set midway', async ({ page }) => {
   await seed(page, { 'day.2026-06-01': { a: set('g', 'x-lat-pulldown', 50, 12), b: set('g', 'x-lat-pulldown', 50, 12, 1), c: set('g', 'x-assisted-pull-up', 30, 12), d: set('g', 'x-assisted-pull-up', 30, 12, 1) }, collections: { ...places, g: { ...places.g, gaps: { 'x-assisted-pull-up': { min: 6, gap: 6, bands: [], u: 'kg' } } } } });
-  await page.tap('#pl-g'); await page.waitForTimeout(650); await page.tap('#ar-Back'); await page.tap('#makeplan'); await page.waitForTimeout(650); await expect(page.locator('#p-x-lat-pulldown')).toContainText('52.5 kg');
+  await page.tap('#pl-g'); await page.waitForTimeout(900); await page.tap('#ar-Back'); await page.tap('#makeplan'); await page.waitForTimeout(900); await expect(page.locator('#p-x-lat-pulldown')).toContainText('52.5 kg');
   expect(await page.evaluate(() => planItem('x-assisted-pull-up', 3).w)).toBe(30); // 24 is a big jump from 30, so more reps first
-  await page.tap('#startplan'); await page.waitForTimeout(650); await page.tap('.rec'); await page.waitForTimeout(650); await weigh(page, 'lat-pulldown'); await page.tap('#gp'); await page.tap('#gc-10'); await page.tap('#savegaps');
-  expect(await choices(page)).toEqual(['40 kg', '50 kg', '60 kg']); await page.tap('#bk'); await page.tap('#bk'); await expect(page.locator('#b-x-lat-pulldown')).toContainText('try 50 kg');
+  await page.tap('#startplan'); await page.waitForTimeout(900); await page.tap('.rec'); await page.waitForTimeout(900); await weigh(page, 'lat-pulldown'); await page.tap('#gp'); await page.tap('#gc-10'); await page.tap('#savegaps');
+  expect(await choices(page)).toEqual(['40 kg', '50 kg', '60 kg']); await page.tap('#bk'); await page.tap('#bk'); await expect(page.locator('#b-x-lat-pulldown')).toContainText('Try 50 kg');
 });
 
 test('gaps convert between kg and lb', async ({ page }) => {

@@ -23,7 +23,7 @@ test('the muscle map counts sets by muscle, and leads to a plan', async ({ page 
   await page.tap('#sp-28'); await expect(page.locator('#mr-chest')).toContainText('1.5 sets');
   await page.tap('.man >> nth=0 >> [data-k=chest]'); await expect(page.locator('#mpart')).toContainText('1.5 sets a week on average'); await expect(page.locator('#mpart')).toContainText('6 sets in 4 weeks');
   await expect(page.locator('.mplans button')).toHaveText(['Plan chest at Gym', 'Plan chest at Home']); await page.tap('#mp-g');
-  await expect(page.locator('#ar-Chest')).toHaveAttribute('aria-pressed', 'true'); await page.waitForTimeout(650); await page.tap('#makeplan'); await expect(page.locator('h1')).toHaveText('Chest');
+  await expect(page.locator('#ar-Chest')).toHaveAttribute('aria-pressed', 'true'); await page.waitForTimeout(900); await page.tap('#makeplan'); await expect(page.locator('h1')).toHaveText('Chest');
   await page.tap('#back'); await page.tap('#back'); await expect(page.locator('h1')).toHaveText('Progress');
 });
 

@@ -67,7 +67,7 @@ const mine = page => page.evaluate(() => Object.keys(localStorage).filter(k => k
 test('the reset page lists what goes, and keeping or going back changes nothing', async ({ page }) => {
   await seed(page, [[0, C, 40, 10], [3, C, 40, 10]], { favourites: { [C]: { on: 1, u: 1 } } }); const before = await page.evaluate(() => JSON.stringify(localStorage));
   await reset(page); await expect(page.locator('.wipe li').first()).toHaveText('2 workouts, with your progress and bests'); await expect(page.locator('.wipe')).toContainText('1 place, with the equipment and weights you set (Gym)'); await expect(page.locator('#golive')).toHaveCount(0);
-  await page.waitForTimeout(650); await page.tap('#keepdata'); await expect(page.locator('#reset')).toBeVisible();
+  await page.waitForTimeout(900); await page.tap('#keepdata'); await expect(page.locator('#reset')).toBeVisible();
   await page.tap('#reset'); await expect(page.locator('#erase')).toBeVisible(); await page.goBack(); await expect(page.locator('#reset')).toBeVisible();
   expect(await page.evaluate(() => JSON.stringify(localStorage))).toBe(before);
 });
@@ -76,7 +76,7 @@ test('erasing removes only this app’s data, and it stays gone', async ({ page 
   await seed(page, [[0, C, 40, 10]]);
   await page.evaluate(async () => { localStorage.setItem('cycle.timer', 'keep'); localStorage.setItem('workout', 'keep'); localStorage.setItem('workoutlog.old', '1'); sessionStorage.setItem('cycle.s', 'keep'); await (await caches.open('cycle-v1')).put('/x', new Response('keep')); });
   await page.tap('#t-home'); await page.tap('#go-g'); await reset(page); // leaves a workout going
-  await page.waitForTimeout(650); await page.tap('#erase'); await expect(page.locator('#erased')).toHaveText('Everything has been erased.'); await expect(page.locator('h1')).toHaveText('Where do you train?');
+  await page.waitForTimeout(900); await page.tap('#erase'); await expect(page.locator('#erased')).toHaveText('Everything has been erased.'); await expect(page.locator('h1')).toHaveText('Where do you train?');
   expect(await mine(page)).toEqual([]);
   expect(await page.evaluate(async () => [localStorage.getItem('cycle.timer'), localStorage.getItem('workout'), sessionStorage.getItem('cycle.s'), await caches.has('cycle-v1')])).toEqual(['keep', 'keep', 'keep', true]);
   await page.goBack().catch(() => {}); await page.goto('./'); await page.reload(); await expect(page.locator('h1')).toHaveText('Where do you train?'); await expect(page.locator('#erased')).toHaveCount(0); expect(await mine(page)).toEqual([]);
@@ -85,7 +85,7 @@ test('erasing removes only this app’s data, and it stays gone', async ({ page 
 test('a backup saved from the reset page brings everything back', async ({ page }) => {
   await seed(page, [[0, C, 40, 10]]); await reset(page);
   const [d] = await Promise.all([page.waitForEvent('download'), page.tap('#keepcopy')]); const text = fs.readFileSync(await d.path(), 'utf8');
-  await expect(page.locator('#kept')).toContainText('Backup file sent to your Downloads.'); await page.waitForTimeout(650); await page.tap('#erase'); await expect(page.locator('#erased')).toBeVisible();
+  await expect(page.locator('#kept')).toContainText('Backup file sent to your Downloads.'); await page.waitForTimeout(900); await page.tap('#erase'); await expect(page.locator('#erased')).toBeVisible();
   await page.locator('input[type=file]').first().setInputFiles({ name: 'b.json', mimeType: 'application/json', buffer: Buffer.from(text) });
   await page.locator('dialog button').first().waitFor(); await page.getByRole('button', { name: /^Restore/ }).last().tap();
   await expect(page.locator('#go-g')).toBeVisible(); await expect(page.locator('#erased')).toHaveCount(0); await page.tap('#t-progress'); await expect(kg(page)).toHaveText('400 kg lifted this week');
@@ -95,11 +95,11 @@ test('a link that adds a place does not come back after erasing', async ({ page 
   await seed(page, [[0, C, 40, 10]]);
   // As if the app was opened from the link, with Settings a step further in.
   await page.evaluate(() => { history.replaceState(null, '', '#add=abc'); history.pushState({ d: 1 }, '', '#settings'); dispatchEvent(new PopStateEvent('popstate')); });
-  await page.tap('#reset'); await page.waitForTimeout(650); await page.tap('#erase'); await expect(page.locator('#erased')).toBeVisible();
+  await page.tap('#reset'); await page.waitForTimeout(900); await page.tap('#erase'); await expect(page.locator('#erased')).toBeVisible();
   expect(page.url()).not.toContain('add='); await expect(page.locator('dialog[open]')).toHaveCount(0); await expect(page.locator('#toast')).toBeHidden();
 });
 
 test('erasing after the app was opened straight on Settings still shows the first page', async ({ page }) => {
   await seed(page, [[0, C, 40, 10]]); await page.evaluate(() => history.replaceState(null, '', '#settings')); await page.reload();
-  await page.tap('#reset'); await page.waitForTimeout(650); await page.tap('#erase'); await expect(page.locator('#erased')).toBeVisible(); await expect(page.locator('h1')).toHaveText('Where do you train?');
+  await page.tap('#reset'); await page.waitForTimeout(900); await page.tap('#erase'); await expect(page.locator('#erased')).toBeVisible(); await expect(page.locator('h1')).toHaveText('Where do you train?');
 });

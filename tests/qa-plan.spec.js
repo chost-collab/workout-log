@@ -19,7 +19,7 @@ const seed = async (page, more = {}) => { await page.evaluate(o => { for (const 
 const get = (page, k) => page.evaluate(k => JSON.parse(localStorage.getItem('workoutlog.' + k) || '{}'), k);
 const live = async page => Object.values(await get(page, 'workouts')).find(w => !w.end);
 // Buttons that bring up another page ignore quick extra taps, so wait like a person would.
-const tap = async (page, s) => { await page.tap(s); await page.waitForTimeout(650); };
+const tap = async (page, s) => { await page.tap(s); await page.waitForTimeout(900); };
 const plan = async (page, place, ...areas) => { await tap(page, '#pl-' + place); for (const a of areas) await page.tap('#ar-' + a); await tap(page, '#makeplan'); };
 const start = async page => { await seed(page, history); await plan(page, 'g', 'Chest', 'Back'); await tap(page, '#startplan'); await tap(page, '.rec'); };
 const log = async (page, id) => { await page.tap('#b-x-' + id); await page.tap('#op1'); await tap(page, '#op1'); };
@@ -31,15 +31,15 @@ const order = async page => (await live(page)).plan.list.map(q => q.ex.slice(2))
 /* ---------- found and fixed ---------- */
 
 test('correcting a mistyped set corrects the weight suggested next', async ({ page }) => {
-  await start(page); await typed(page, chest, 10, 100); await expect(box(page, chest)).toContainText('Set 2 of 3, try 100 kg');
+  await start(page); await typed(page, chest, 10, 100); await expect(box(page, chest)).toContainText('Set 2 of 3Try 100 kg');
   await openSet(page); await page.fill('#vw', '40'); await page.tap('#saveset'); await tap(page, '#back');
-  await expect(box(page, chest)).toContainText('Set 2 of 3, try 40 kg', { timeout: 1000 });
+  await expect(box(page, chest)).toContainText('Set 2 of 3Try 40 kg', { timeout: 1000 });
 });
 
 test('deleting a mistyped set brings back the weight the plan had', async ({ page }) => {
   await start(page); await typed(page, chest, 10, 100);
   await openSet(page); await page.tap('#delset'); await tap(page, '#back');
-  await expect(box(page, chest)).toContainText('3 sets, try 42.5 kg', { timeout: 1000 });
+  await expect(box(page, chest)).toContainText('3 setsTry 42.5 kg', { timeout: 1000 });
 });
 
 test('the plan does not promise one more set when there are already four', async ({ page }) => {
@@ -96,5 +96,5 @@ test('deleting a set that made the plan drop one, then undo, puts the plan back 
 test('a set corrected in History counts when the workout is reopened', async ({ page }) => {
   await start(page); await typed(page, chest, 10, 100); await page.tap('#finish'); await tap(page, '#done'); await page.press('#edone', 'Enter');
   await page.tap('#t-history'); await page.tap('.day >> nth=0'); await page.tap('.chips button'); await page.fill('#vw', '40'); await page.tap('#saveset'); await page.tap('#back'); await page.tap('#t-home'); await page.tap('#reopen');
-  await expect(box(page, chest)).toContainText('Set 2 of 3'); await expect(box(page, chest)).toContainText('try 40 kg', { timeout: 1000 });
+  await expect(box(page, chest)).toContainText('Set 2 of 3'); await expect(box(page, chest)).toContainText('Try 40 kg', { timeout: 1000 });
 });

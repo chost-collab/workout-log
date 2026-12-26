@@ -17,7 +17,7 @@ const seed = async (page, more = {}) => { await page.evaluate(o => { for (const 
 const get = (page, k) => page.evaluate(k => JSON.parse(localStorage.getItem('workoutlog.' + k) || '{}'), k);
 const live = async page => Object.values(await get(page, 'workouts')).find(w => !w.end);
 // Buttons that bring up another page ignore quick extra taps, so wait like a person would.
-const calm = page => page.waitForTimeout(650);
+const calm = page => page.waitForTimeout(900);
 const tap = async (page, s) => { await page.tap(s); await calm(page); };
 const plan = async (page, place, areas, min = 0) => { await tap(page, '#pl-' + place); for (const a of areas) await page.tap('#ar-' + a); await page.tap('#li-' + min); await tap(page, '#makeplan'); };
 const log = async (page, id, r = 1, w = 1) => { await page.tap('#b-x-' + id); await page.tap('#op' + r); await page.tap('#op' + w); await calm(page); };

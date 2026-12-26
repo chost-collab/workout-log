@@ -152,7 +152,7 @@ const gap = (a, b) => Math.abs(a - b) / a;
 const bigStep = (w, up) => !w || gap(w, up) > 0.1; // a jump of more than 10% needs more reps in hand first
 const farDown = (w, down) => gap(w, down) > 0.2; // going from 10 to 4.5 kg is only worth it after a really short set
 const usual = sets => { const n = new Map(); for (const s of sets) n.set(s.w, (n.get(s.w) || 0) + 1); return [...n].sort((a, b) => b[1] - a[1] || b[0] - a[0])[0][0]; };
-const WHYS = ['new', 'up', 'down', 'set', 'fewer', 'more', 'same', 'hard'];
+const WHYS = ['new', 'found', 'up', 'down', 'set', 'fewer', 'more', 'same', 'hard'];
 // Where to start today. past: this exercise's earlier workouts, newest first: [{ sets: [{ w, r }], planned }].
 // why: new, up, down, set (one more), fewer, more (same weight, more reps).
 function startFor(id, past, steps, sets) {

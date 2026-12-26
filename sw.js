@@ -4,7 +4,7 @@
 const VERSION = 'c755ada333';
 const PREFIX = 'workoutlog-cache-';
 const CACHE = PREFIX + VERSION;
-const FILES = ['./', 'style.css', 'themes.js', 'exercises.js', 'figures.js', 'plan.js', 'progress.js', 'total.js', 'awards.js', 'app.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png', 'fonts/barlow-latin-400-normal.woff2', 'fonts/barlow-latin-500-normal.woff2', 'fonts/barlow-latin-600-normal.woff2', 'fonts/barlow-condensed-latin-700-normal.woff2'];
+const FILES = ['./', 'style.css', 'themes.js', 'exercises.js', 'figures.js', 'plan.js', 'progress.js', 'total.js', 'awards.js', 'shop.js', 'find.js', 'app.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png', 'fonts/barlow-latin-400-normal.woff2', 'fonts/barlow-latin-500-normal.woff2', 'fonts/barlow-latin-600-normal.woff2', 'fonts/barlow-condensed-latin-700-normal.woff2'];
 const urlOf = f => new URL(f, self.registration.scope).href;
 
 // cache: 'reload' skips the browser's own copy, which GitHub Pages lets it keep for 10 minutes.

@@ -36,9 +36,9 @@ test('an added exercise can be swapped or left out, and its sets still count', a
 
 test('a workout with added exercises keeps them, and gets calories, when finished and reopened', async ({ page }) => {
   await start(page, 'g'); await toLast(page); await add(page, 'x-lat-pulldown'); await finishAll(page); const before = (await workout(page)).plan.list;
-  await tap(page, '#finish'); await tap(page, '#done'); await expect(page.locator('#saved')).toContainText('calories'); const { cal } = await workout(page); expect(cal).toBeGreaterThan(0);
+  await tap(page, '#finish'); await tap(page, '#done'); await page.press('#edone', 'Enter'); await expect(page.locator('#saved')).toContainText('calories'); const { cal } = await workout(page); expect(cal).toBeGreaterThan(0);
   await tap(page, '#reopen'); expect((await workout(page)).plan.list).toEqual(before); await add(page, 'x-leg-press'); await finishAll(page);
-  await tap(page, '#finish'); await tap(page, '#done'); await expect(page.locator('#saved')).toContainText('calories'); expect((await workout(page)).cal).toBeGreaterThanOrEqual(cal); expect(await order(page)).toHaveLength(before.length + 1);
+  await tap(page, '#finish'); await tap(page, '#done'); await page.press('#edone', 'Enter'); await expect(page.locator('#saved')).toContainText('calories'); expect((await workout(page)).cal).toBeGreaterThanOrEqual(cal); expect(await order(page)).toHaveLength(before.length + 1);
 });
 
 test('with the bench kept in one position, adding says when it means moving it', async ({ page }) => {

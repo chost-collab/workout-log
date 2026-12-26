@@ -30,7 +30,7 @@ const wide = page => page.evaluate(() => document.documentElement.scrollWidth - 
 test('warm-ups before midnight stay with a workout that carries on after it', async ({ page }) => {
   await page.clock.setSystemTime(new Date(2026, 5, 5, 23, 50)); await seed(page); await plan(page, ['Chest']); await begin(page); await tap(page, '#wu-0'); await tap(page, '#wu-1');
   await page.clock.fastForward(20 * 6e4); await expect(page.locator('#warm')).toContainText('Warmed up'); await log(page);
-  await tap(page, '#finish'); await expect(page.locator('.chips.wu button')).toHaveCount(2); await tap(page, '#done'); await tap(page, '#t-history');
+  await tap(page, '#finish'); await expect(page.locator('.chips.wu button')).toHaveCount(2); await tap(page, '#done'); await page.press('#edone', 'Enter'); await tap(page, '#t-history');
   await expect(page.locator('.day').first()).toContainText('Warm-up'); await expect(page.locator('.day').first()).toContainText('1 set');
   await page.locator('.day').first().tap(); await calm(page); await page.locator('.chips:not(.wu) button').first().tap(); await page.tap('#delset'); await page.goto('./'); await tap(page, '#go-g');
   expect(Object.values(await get(page, 'day.2026-06-05')).filter(s => s.wu && s.s && !s.s.startsWith('w'))).toEqual([]);
@@ -55,7 +55,7 @@ test('long and odd names and notes fit and are shown as typed', async ({ page })
   await seed(page, { plans: { s1: { n, p: 'g', list: push.map(ex => ({ ex, sets: 3 })), areas: [], bench: '', pairs: [], at: 1, used: 1 } }, notes: { [push[0]]: { g: note } } });
   await expect(page.locator('#sv-s1 b')).toHaveText(n); expect(await wide(page)).toBeLessThanOrEqual(0); await tap(page, '#sv-s1'); expect(await wide(page)).toBeLessThanOrEqual(0);
   await begin(page); await page.locator('.box.next .hit').first().tap(); await expect(page.locator('.box.ask .nt')).toHaveText(note); expect(await wide(page)).toBeLessThanOrEqual(0); await page.tap('#ot'); expect(await wide(page)).toBeLessThanOrEqual(0);
-  await page.reload(); await log(page); await tap(page, '#finish'); await tap(page, '#done'); await tap(page, '#t-history'); await expect(page.locator('.day').first()).toContainText(n); expect(await wide(page)).toBeLessThanOrEqual(0);
+  await page.reload(); await log(page); await tap(page, '#finish'); await tap(page, '#done'); await page.press('#edone', 'Enter'); await tap(page, '#t-history'); await expect(page.locator('.day').first()).toContainText(n); expect(await wide(page)).toBeLessThanOrEqual(0);
 });
 
 test('a long name without spaces does not push the page wider than the phone', async ({ page }) => {
@@ -124,6 +124,6 @@ test('a workout begun before midnight with every set after it opens from the day
 test('long notes and names without spaces wrap on every page that shows them', async ({ page }) => {
   const long = 'W'.repeat(32); await seed(page, { notes: { [push[0]]: { g: 'W'.repeat(120) } }, plans: { s1: { n: long, p: 'g', list: [{ ex: push[0], sets: 3 }], areas: [], bench: '', pairs: [], at: 1, used: 1 } } });
   await tap(page, '#ss-s1'); await page.locator('.box.next .hit').tap(); expect(await wide(page)).toBeLessThanOrEqual(0); await page.tap('#ot');
-  expect(await page.locator('dialog').evaluate(d => d.scrollWidth - d.clientWidth)).toBeLessThanOrEqual(0); await page.tap('#logother'); await calm(page); await tap(page, '#finish'); await tap(page, '#done'); await tap(page, '#t-history'); expect(await wide(page)).toBeLessThanOrEqual(0);
+  expect(await page.locator('dialog').evaluate(d => d.scrollWidth - d.clientWidth)).toBeLessThanOrEqual(0); await page.tap('#logother'); await calm(page); await tap(page, '#finish'); await tap(page, '#done'); await page.press('#edone', 'Enter'); await tap(page, '#t-history'); expect(await wide(page)).toBeLessThanOrEqual(0);
   await tap(page, '.day >> nth=0'); expect(await wide(page)).toBeLessThanOrEqual(0); await page.goto('./#ex/' + push[0]); await page.reload(); expect(await wide(page)).toBeLessThanOrEqual(0);
 });

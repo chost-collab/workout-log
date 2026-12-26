@@ -11,7 +11,7 @@ const places = { h: { name: 'Home', items: ['x-biceps-curl'], kit: null, at: 1 }
 const seed = async (page, more = {}) => { await page.evaluate(o => { for (const k in o) localStorage.setItem('workoutlog.' + k, JSON.stringify(o[k])); }, { collections: places, prefs: { main: { unit: 'kg', place: 'h' } }, ...more }); await page.reload(); };
 const get = (page, k) => page.evaluate(k => JSON.parse(localStorage.getItem('workoutlog.' + k) || '{}'), k);
 const log = async page => { await page.tap('#b-x-leg-press'); await page.tap('#op1'); await page.tap('#op1'); };
-const finish = async page => { await page.tap('#finish'); await page.tap('#done'); await page.waitForSelector('.cards'); };
+const finish = async page => { await page.tap('#finish'); await page.tap('#done'); await page.press('#edone', 'Enter'); await page.waitForSelector('.cards'); };
 const minutes = async (page, n) => { await page.clock.fastForward(n * 60000 - 2000); await page.clock.runFor(2000); };
 const file = b => ({ name: 'b.json', mimeType: 'application/json', buffer: Buffer.from(typeof b === 'string' ? b : JSON.stringify({ format: 'workout-log-backup', v: 1, ...b })) });
 const oldSet = (p, t) => ({ p, ex: 'x-leg-press', n: 'Leg press', w: 10, r: 8, u: 'kg', t });
@@ -52,11 +52,11 @@ test('restoring a backup made halfway does not shorten a workout finished since'
   await expect(page.locator('dialog')).toBeHidden(); await expect(heads(page)).toContainText('3 sets, 50 min', { timeout: 1000 });
 });
 
-test('quick repeated taps on Finish workout stay on the start screen', async ({ page }) => {
+test('quick repeated taps on Finish workout stay on the page that follows', async ({ page }) => {
   await seed(page); await page.tap('#go-g'); await log(page); await page.tap('#finish');
   const b = await page.locator('#done').boundingBox();
   for (let i = 0; i < 3; i++) await page.touchscreen.tap(b.x + b.width / 2, b.y + b.height / 2);
-  await page.clock.runFor(300); await expect(page.locator('.cards')).toBeVisible({ timeout: 1000 });
+  await page.clock.runFor(300); await expect(page.locator('.earn')).toBeVisible({ timeout: 1000 });
 });
 
 /* ---------- working today, and must stay that way ---------- */
@@ -100,7 +100,7 @@ test('renaming or deleting a place keeps its workouts in History', async ({ page
 
 test('a renamed and then deleted place keeps its new name in History', async ({ page }) => {
   await page.goto('./'); await page.tap('#fg'); await page.tap('#a-x-leg-press'); await page.tap('#saveplace'); await page.tap('.card [data-a=start]');
-  await page.tap('#b-x-leg-press'); await page.tap('#op1'); await page.tap('#op1'); await page.tap('#finish'); await page.tap('#done');
+  await page.tap('#b-x-leg-press'); await page.tap('#op1'); await page.tap('#op1'); await page.tap('#finish'); await page.tap('#done'); await page.press('#edone', 'Enter');
   await page.tap('[data-a=editplace]'); await page.tap('#rename'); await page.fill('#rname', 'Old gym'); await page.tap('#saverename'); await page.tap('#delplace');
   await page.tap('#t-history'); await expect(page.locator('.dh')).toContainText('Old gym, 1 set');
 });

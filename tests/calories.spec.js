@@ -30,13 +30,13 @@ test('calories follow the effort, and are kept with the workout', async ({ page 
   await expect(page.locator('#cal')).toHaveText('About 260 calories'); await expect(page.locator('#ef-normal')).toHaveAttribute('aria-pressed', 'true');
   await page.tap('#ef-hard'); await expect(page.locator('#cal')).toHaveText('About 370 calories');
   await page.tap('#ef-max'); await expect(page.locator('#cal')).toHaveText('About 450 calories'); await page.reload(); await expect(page.locator('#cal')).toHaveText('About 450 calories');
-  await page.tap('#done'); await expect(page.locator('#saved')).toContainText('Gym workout saved, about 450 calories');
+  await page.tap('#done'); await page.press('#edone', 'Enter'); await expect(page.locator('#saved')).toContainText('Gym workout saved, about 450 calories');
   await page.tap('#t-settings'); await page.tap('#details'); await page.tap('#dropme'); expect(await get(page, 'me')).toEqual({});
   await page.tap('#t-history'); await expect(page.locator('.day .cal')).toHaveText('About 450 calories');
 });
 
 test('reopening works the calories out again', async ({ page }) => {
-  await seed(page, { me }); await page.tap('#go-g'); await log(page); await minutes(page, 30); await log(page); await page.tap('#finish'); await page.tap('#ef-hard'); await page.tap('#done');
+  await seed(page, { me }); await page.tap('#go-g'); await log(page); await minutes(page, 30); await log(page); await page.tap('#finish'); await page.tap('#ef-hard'); await page.tap('#done'); await page.press('#edone', 'Enter');
   await expect(page.locator('#saved')).toContainText('about 190 calories'); await page.tap('#reopen'); await minutes(page, 30); await log(page); await page.tap('#finish');
   await expect(page.locator('#cal')).toHaveText('About 370 calories');
 });

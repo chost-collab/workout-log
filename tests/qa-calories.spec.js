@@ -36,7 +36,7 @@ test('a quick double tap on a star in Favourites only takes off that one', async
 test('restoring a backup made during a workout keeps the calories it was finished with', async ({ page }) => {
   await seed(page, { me }); await hour(page);
   await page.tap('#t-settings'); const [d] = await Promise.all([page.waitForEvent('download'), page.tap('#backup')]), buffer = fs.readFileSync(await d.path());
-  await page.tap('#t-home'); await page.tap('#finish'); await page.tap('#ef-max'); await minutes(page, 40); await page.tap('#done');
+  await page.tap('#t-home'); await page.tap('#finish'); await page.tap('#ef-max'); await minutes(page, 40); await page.tap('#done'); await page.press('#edone', 'Enter');
   await page.tap('#t-history'); await expect(page.locator('.day .cal')).toHaveText('About 450 calories');
   await page.setInputFiles('#file', { name: 'b.json', mimeType: 'application/json', buffer }); await page.tap('#restore'); await expect(page.locator('dialog')).toBeHidden();
   await expect(page.locator('.day .cal')).toHaveText('About 450 calories', { timeout: 1000 });
@@ -66,7 +66,7 @@ test('favourites from a deleted place do not get in the way of another', async (
 });
 
 test('a reopened workout remembers how hard it was, and one left open still counts as Normal', async ({ page }) => {
-  await seed(page, { me }); await hour(page); await page.tap('#finish'); await page.tap('#ef-hard'); await page.tap('#done');
+  await seed(page, { me }); await hour(page); await page.tap('#finish'); await page.tap('#ef-hard'); await page.tap('#done'); await page.press('#edone', 'Enter');
   await expect(page.locator('#saved')).toContainText('about 370 calories'); await page.tap('#reopen');
   await page.tap('#finish'); await expect(page.locator('#ef-hard')).toHaveAttribute('aria-pressed', 'true');
   await minutes(page, 241); await expect(page.locator('#saved')).toContainText('about 260 calories');

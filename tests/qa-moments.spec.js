@@ -1,4 +1,4 @@
-// QA checks of personal best moments and milestones, in the corners moments.spec.js leaves out.
+// QA checks of personal best moments, in the corners moments.spec.js leaves out.
 const { test, expect } = require('@playwright/test');
 
 test.use({ viewport: { width: 412, height: 891 }, isMobile: true, hasTouch: true });
@@ -39,20 +39,10 @@ test('body weight moves: more reps is a best, and the first go with a weight is 
   await add(page, 'push-up', 12, 0); await expect(m).toBeHidden(); await add(page, 'push-up', 13, 0); await expect(m).toContainText('13 reps'); await add(page, 'push-up', 5, 10); await expect(m).toBeHidden();
 });
 
-test('finishing, reopening and finishing again keeps one milestone, and the Reopen button can still be reached', async ({ page }) => {
-  await past(page, Array.from({ length: 9 }, (_, i) => ({ ago: 2 + i * 2, l: [['push-up', 0, 10]] })), ['push-up', 'dip']); await go(page); await add(page, 'push-up', 9, 0); await tap(page, '#finish'); await expect(page.locator('.mile')).toContainText('10 workouts'); await tap(page, '#done');
-  const m = page.locator('#moment'); await expect(m).toContainText('10 workouts'); await tap(page, 'button:text-is("Reopen")'); await tap(page, '#finish'); await tap(page, '#done'); await expect(m).toContainText('10 workouts'); await tap(page, '#momentok');
-  await tap(page, '#t-progress'); await expect(page.locator('#miles .got figure').filter({ hasText: '10 workouts' })).toHaveCount(1);
-});
-
 test('changing the best set down lets the next one count again, and a set changed in pounds is right', async ({ page }) => {
   await past(page, [{ ago: 3, l: [['bench-press', 50, 10]] }], ['bench-press'], { unit: 'lb' }); await go(page); const m = page.locator('#moment');
   await add(page, 'bench-press', 10, 110); await expect(m).toBeHidden(); await add(page, 'bench-press', 10, 115); await expect(m).toContainText('115 lb × 10');
   await page.evaluate(() => { noMoment(); const s = doneNow().at(-1), { id, d, ...o } = s; changeSet(d || dayId(), id, { ...o, w: 90 }); }); await add(page, 'bench-press', 10, 113); await expect(m).toContainText('113 lb × 10');
-});
-
-test('weeks in a row carry on over New Year', async ({ page }) => {
-  const r = await page.evaluate(() => { const l = [[2026, 11, 14], [2026, 11, 21], [2026, 11, 31], [2027, 0, 5]].map(a => ({ t: +new Date(...a, 18), lifted: 0 })), m = milestones(l, +new Date(2027, 0, 6)); return [m.got.map(g => g.kind + g.n), m.next.find(q => q.kind === 'weeks').at]; }); expect(r).toEqual([['weeks4'], 4]);
 });
 
 test('logging stays quick with 400 workouts', async ({ page }) => {
@@ -66,10 +56,6 @@ test('a best on the last set before What’s next leaves the choices in reach', 
   await page.clock.runFor(5200); await expect(page.locator('#moment')).toBeHidden(); await tap(page, '.recs .rec'); await expect(page).not.toHaveURL(/next/);
 });
 
-// Two small things not fixed yet.
-test('the milestone card goes when the workout is reopened', async ({ page }) => {
-  await past(page, Array.from({ length: 9 }, (_, i) => ({ ago: 2 + i * 2, l: [['push-up', 0, 10]] })), ['push-up']); await go(page); await add(page, 'push-up', 9, 0); await tap(page, '#finish'); await tap(page, '#done'); await tap(page, '#reopen'); await expect(page.locator('#moment')).toBeHidden({ timeout: 1000 });
-});
 test('a best in reps names the reps it beat, not a set with a weight', async ({ page }) => {
   await past(page, [{ ago: 3, l: [['push-up', 0, 12]] }], ['push-up']); await go(page); await add(page, 'push-up', 5, 10); await add(page, 'push-up', 30, 0); await expect(page.locator('#moment')).toContainText('Before: 12 reps', { timeout: 1000 });
 });

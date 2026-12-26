@@ -46,10 +46,10 @@ test('a plan is made, swapped, started and carried through to History', async ({
   await log(page, 'chest-press-machine'); await page.reload();
   await expect(page.locator('.box.next')).toContainText('Set 2 of 4, try 42.5 kg'); await expect(page.locator('#pt-plan')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('#restleft')).toHaveText(/1:2\d|1:30/);
-  await page.tap('#finish'); await expect(page.locator('main')).toContainText('13 planned sets left. You can finish now anyway.'); await tap(page, '#done');
+  await page.tap('#finish'); await expect(page.locator('main')).toContainText('13 planned sets left. You can finish now anyway.'); await tap(page, '#done'); await page.press('#edone', 'Enter');
   await page.tap('#reopen'); await expect(page.locator('#today')).toContainText('Your plan 1 of 14 sets');
   // Tapping a place still starts without a plan.
-  await page.tap('#finish'); await tap(page, '#done'); await page.tap('#go-g'); await expect(page.locator('#pt-plan')).toHaveCount(0); await expect(page.locator('#today')).toContainText('No sets yet');
+  await page.tap('#finish'); await tap(page, '#done'); await page.press('#edone', 'Enter'); await page.tap('#go-g'); await expect(page.locator('#pt-plan')).toHaveCount(0); await expect(page.locator('#today')).toContainText('No sets yet');
 });
 
 test('what’s next opens when an exercise is done, and only changes the order', async ({ page }) => {
@@ -111,7 +111,7 @@ test('quick double taps don’t press what comes next', async ({ page }) => {
 
 test('plans travel in backups, and bad ones are left out', async ({ page }, info) => {
   await seed(page, history); await plan(page, 'g', ['Chest', 'Back'], 30); await tap(page, '#sx-x-lat-pulldown'); await tap(page, '.rec >> nth=0');
-  await tap(page, '#startplan'); await tap(page, '.rec'); await log(page, 'chest-press-machine'); await page.tap('#finish'); await tap(page, '#done');
+  await tap(page, '#startplan'); await tap(page, '.rec'); await log(page, 'chest-press-machine'); await page.tap('#finish'); await tap(page, '#done'); await page.press('#edone', 'Enter');
   await page.tap('#t-settings'); const [dl] = await Promise.all([page.waitForEvent('download'), page.tap('[data-a=backup]')]);
   const file = info.outputPath('b.json'); await dl.saveAs(file); const before = await get(page, 'workouts'), o = JSON.parse(fs.readFileSync(file));
   o.workouts.bad1 = { p: 'g', n: 'Gym', at: old, end: old + 1e6, plan: { list: [{ ex: '<img src=x>', sets: 3 }, 'x', null], log: 5, swaps: {} } };

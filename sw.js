@@ -1,10 +1,10 @@
 // Offline support. This address is shared with another app, so this worker
 // only ever touches caches whose name starts with PREFIX.
 // VERSION is set by `node tools/stamp.js`; run it after changing any file in FILES.
-const VERSION = '7587fe924f';
+const VERSION = '840e65b601';
 const PREFIX = 'workoutlog-cache-';
 const CACHE = PREFIX + VERSION;
-const FILES = ['./', 'style.css', 'exercises.js', 'figures.js', 'plan.js', 'progress.js', 'total.js', 'app.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png', 'fonts/barlow-latin-400-normal.woff2', 'fonts/barlow-latin-500-normal.woff2', 'fonts/barlow-latin-600-normal.woff2', 'fonts/barlow-condensed-latin-700-normal.woff2'];
+const FILES = ['./', 'style.css', 'exercises.js', 'figures.js', 'plan.js', 'progress.js', 'total.js', 'awards.js', 'app.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png', 'fonts/barlow-latin-400-normal.woff2', 'fonts/barlow-latin-500-normal.woff2', 'fonts/barlow-latin-600-normal.woff2', 'fonts/barlow-condensed-latin-700-normal.woff2'];
 const urlOf = f => new URL(f, self.registration.scope).href;
 
 // cache: 'reload' skips the browser's own copy, which GitHub Pages lets it keep for 10 minutes.

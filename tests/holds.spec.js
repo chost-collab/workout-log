@@ -41,7 +41,7 @@ test('a side plank does both sides and keeps the shorter time', async ({ page })
 
 test('a hold with a dumbbell asks for its weight and stays out of the total lifted', async ({ page }) => {
   await seed(page, ['dumbbell-hold'], { 'dumbbell-hold': [[10, 30]] }); await tap(page, '#go-h'); await tap(page, '#pt-all'); await tap(page, '#b-x-dumbbell-hold'); await tap(page, '#op1'); await tap(page, '#op2'); await tap(page, '#holdlog');
-  expect(await today(page)).toEqual([['x-dumbbell-hold', 15, 30]]); await tap(page, '#finish'); await expect(page.locator('#newbest')).toContainText('15 kg × 30 sec'); await tap(page, '#done');
+  expect(await today(page)).toEqual([['x-dumbbell-hold', 15, 30]]); await tap(page, '#finish'); await expect(page.locator('#newbest')).toContainText('15 kg × 30 sec'); await tap(page, '#done'); await page.press('#edone', 'Enter');
   expect(await page.evaluate(() => liftedIn(liftLog(), 'all', Date.now()))).toEqual({ kg: 0, noWeight: 0 });
 });
 

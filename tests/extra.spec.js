@@ -56,7 +56,7 @@ test('changing or deleting a set of an added exercise works its plan out again',
 test('an added exercise shows in History and Progress, with why its weight changed', async ({ page }) => {
   await seed(page, history); await begin(page, 'g', ['Back']); await toLast(page); await tap(page, '#addmore'); await tap(page, '#ad-x-chest-press-machine');
   for (let i = 0; i < 9 && !(await page.locator('#more').count() && /finished/.test(await page.textContent('#more'))); i++) { if (page.url().endsWith('#next')) await tap(page, '.recs .rec'); else await doOne(page); }
-  await tap(page, '#finish'); await tap(page, '#done'); await page.tap('#t-progress'); const row = page.locator('[id^=ch-]').filter({ hasText: 'Chest press' });
+  await tap(page, '#finish'); await tap(page, '#done'); await page.press('#edone', 'Enter'); await page.tap('#t-progress'); const row = page.locator('[id^=ch-]').filter({ hasText: 'Chest press' });
   await expect(row).toContainText('40 to 42.5 kg'); await expect(row).toContainText('You hit every rep, so it went up');
   await page.tap('#t-history'); await page.tap('.day >> nth=0'); await expect(page.locator('main')).toContainText('Chest press machine');
 });

@@ -326,7 +326,9 @@ function savedTools(p){const o=p.sid&&all('plans')[p.sid];if(!o)return `<div cla
   return `<div class="pad"><div class="btns">${shapeOf(p)===p.was?'':'<button class="fill" data-a="updsaved" id="updsaved">Save changes</button>'}<button class="fill" data-a="renamesaved" id="renamesaved">Rename</button><button class="fill" data-a="dropsaved" id="dropsaved">Delete</button></div></div>`}
 
 /* ---------- weekly goal and missed muscles ---------- */
-const goalN=()=>all('prefs').main?.goal||0,trainedIn=w=>w.filter(d=>listDay(d).length).length;
+// The sets of the workouts begun on a day, so one that runs past midnight is one day, as in History.
+const begunOn=d=>groups().filter(g=>g.d===d).flatMap(g=>g.sets);
+const goalN=()=>all('prefs').main?.goal||0,trainedIn=w=>w.filter(d=>begunOn(d).length).length;
 // Weeks in a row that met the goal. This week only counts once it has.
 function streak(){const n=goalN();let k=0;for(let i=trainedIn(weekDays(0))>=n?0:1;trainedIn(weekDays(i))>=n;i++)k++;return k}
 function goalBlock(back){const n=goalN(),d=trainedIn(weekDays(back)),k=n?streak():0;
@@ -456,14 +458,14 @@ function exercise(id){
 // The week, Monday to Sunday. S.week is how many weeks back, S.wday the day picked.
 const weekDays=n=>{const d=new Date();d.setHours(12,0,0,0);d.setDate(d.getDate()-(d.getDay()+6)%7-7*n);return Array.from({length:7},(_,i)=>{const e=new Date(d);e.setDate(d.getDate()+i);return dayId(e)})};
 // What a day's sets trained: 2 for the muscles an exercise is for, 1 for the ones that help.
-function workedOn(ds){const m={};for(const d of ds)for(const s of listDay(d))for(const[k,v]of Object.entries(trainsOf(s.ex)))m[k]=Math.max(m[k]||0,v>=1?2:1);return m}
+function workedOn(ds){const m={};for(const d of ds)for(const s of begunOn(d))for(const[k,v]of Object.entries(trainsOf(s.ex)))m[k]=Math.max(m[k]||0,v>=1?2:1);return m}
 const workedMap=(m,side)=>{const b=SIDES[side],at=n=>{const l=Object.keys(b).filter(k=>(m[k]||0)===n).map(k=>b[k]);return l.length?both(...l):''};return `<svg viewBox="0 0 100 182" aria-hidden="true"><path fill="#4b525f" d="${BODY_SKIN}"/>${[[0,LEVELS[0][1]],[1,LEVELS[1][1]],[2,'#ff6a13']].map(([n,c])=>`<path fill="${c}" d="${at(n)}"/>`).join('')}</svg>`};
 function calendar(){
-  const back=S.week||0,w=weekDays(back),today=dayId(),on=w.filter(d=>listDay(d).length),pick=w.includes(S.wday)?S.wday:on.at(-1),name=k=>MUSCLE_LIST.find(q=>q[0]===k)[1].toLowerCase(),said=l=>{const t=listOf(l.map(name));return t[0].toUpperCase()+t.slice(1)};
-  const title=back?back===1?'Last week':dayName(w[0],{day:'numeric',month:'short'})+' to '+dayName(w[6],{day:'numeric',month:'short'}):'This week',oldest=days().at(-1),m=pick?workedOn([pick]):{},gs=pick?groups().filter(g=>g.d===pick):[],main=Object.keys(m).filter(k=>m[k]===2),help=Object.keys(m).filter(k=>m[k]===1);
+  const back=S.week||0,w=weekDays(back),today=dayId(),on=w.filter(d=>begunOn(d).length),pick=w.includes(S.wday)?S.wday:on.at(-1),name=k=>MUSCLE_LIST.find(q=>q[0]===k)[1].toLowerCase(),said=l=>{const t=listOf(l.map(name));return t[0].toUpperCase()+t.slice(1)};
+  const title=back?back===1?'Last week':dayName(w[0],{day:'numeric',month:'short'})+' to '+dayName(w[6],{day:'numeric',month:'short'}):'This week',oldest=groups().reduce((a,g)=>g.d<a?g.d:a,today),m=pick?workedOn([pick]):{},gs=pick?groups().filter(g=>g.d===pick):[],main=Object.keys(m).filter(k=>m[k]===2),help=Object.keys(m).filter(k=>m[k]===1);
   return `<section class="panel week" id="week"><div class="wh"><button data-a="week" data-n="1" id="wk-back" aria-label="Week before"${oldest<w[0]?'':' disabled'}>‹</button><h2>${title}</h2><button data-a="week" data-n="-1" id="wk-on" aria-label="Week after"${back?'':' disabled'}>›</button></div>
   <div class="wd">${w.map(d=>{const t=on.includes(d),q=workedOn([d]),bk=['back','lowback','glutes','hamstrings'].filter(k=>q[k]===2).length>['chest','core','quads'].filter(k=>q[k]===2).length;return `<button data-a="wday" data-d="${d}" id="wd-${d}" class="${t?'yes':''}${d===today?' now':''}" aria-pressed="${t&&d===pick}"${t?'':' disabled'} aria-label="${esc(dayName(d,{weekday:'long',day:'numeric',month:'long'}))}, ${t?'trained':'no workout'}"><small>${dayName(d,{weekday:'narrow'})}</small><b>${+d.slice(8)}</b>${t?workedMap(q,bk?'back':'front'):'<i></i>'}</button>`}).join('')}</div>
-  <p class="wt">${on.length?`${plural(on.length,'day')} trained, ${plural(on.reduce((a,d)=>a+listDay(d).length,0),'set')}`:'No workouts this week'}</p>${goalBlock(back)}
+  <p class="wt">${on.length?`${plural(on.length,'day')} trained, ${plural(on.reduce((a,d)=>a+begunOn(d).length,0),'set')}`:'No workouts this week'}</p>${goalBlock(back)}
   ${pick?`<div class="wday" role="status"><div class="wm">${workedMap(m,'front')}${workedMap(m,'back')}</div><div><h3>${pick===today?'Today':dayName(pick,{weekday:'long'})}</h3>${main.length?`<p><b>${said(main)}</b></p>`:''}${help.length?`<p class="small soft">Also helped: ${listOf(help.map(name))}</p>`:''}${gs.map(g=>`<button class="fill" data-a="go" data-v="${g.live?'workout':'w/'+esc(g.id)}" id="wo-${esc(g.id)}">${esc(placeName(g))||'Workout'}, ${plural(g.sets.length,'set')} ›</button>`).join('')}</div></div>`:''}</section>`}
 
 function history_(){

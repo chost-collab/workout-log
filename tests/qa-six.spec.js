@@ -58,7 +58,7 @@ test('long and odd names and notes fit and are shown as typed', async ({ page })
   await page.reload(); await log(page); await tap(page, '#finish'); await tap(page, '#done'); await tap(page, '#t-history'); await expect(page.locator('.day').first()).toContainText(n); expect(await wide(page)).toBeLessThanOrEqual(0);
 });
 
-test.fail('a long name without spaces does not push the page wider than the phone', async ({ page }) => {
+test('a long name without spaces does not push the page wider than the phone', async ({ page }) => {
   await seed(page, { plans: { s1: { n: 'W'.repeat(32), p: 'g', list: push.map(ex => ({ ex, sets: 3 })), areas: [], bench: '', pairs: [], at: 1, used: 1 } } });
   expect(await wide(page)).toBeLessThanOrEqual(0); await tap(page, '#sv-s1'); expect(await wide(page)).toBeLessThanOrEqual(0);
 });
@@ -96,7 +96,7 @@ test('a year of daily weights stays quick and fits', async ({ page }) => {
   await seed(page, { weights: w }); await page.tap('#t-progress'); await page.tap('#ws-52'); await page.tap('#wlist'); await expect(page.locator('.wr')).toHaveCount(400); expect(await wide(page)).toBeLessThanOrEqual(0);
 });
 
-test.fail('a workout that carries on past midnight is one day in the week and the goal', async ({ page }) => {
+test('a workout that carries on past midnight is one day in the week and the goal', async ({ page }) => {
   const a = new Date(2026, 5, 3, 23, 40), set = t => ({ p: 'g', s: 'n', ex: push[0], n: 'a', w: 40, r: 10, u: 'kg', t: +t }), b = new Date(2026, 5, 4, 0, 10);
   await seed(page, { prefs: { main: { unit: 'kg', place: 'g', goal: 3 } }, workouts: { n: { p: 'g', n: 'Gym', at: +a, end: +b } }, 'day.2026-06-01': {}, 'day.2026-06-03': { a: set(a) }, 'day.2026-06-04': { b: set(b) } });
   await tap(page, '#t-history'); await expect(page.locator('#week .goal')).toContainText('1 of 3 days', { timeout: 2000 });
@@ -113,4 +113,17 @@ test('free weight swaps keep to the one bench position', async ({ page }) => {
   await seed(page, { collections: { ...places, g: { ...places.g, kit, keep: 'bench-low' } }, prefs: { main: { unit: 'kg', place: 'g', ss: 1, ssf: 1 } } }); await plan(page, ['Chest', 'Back']);
   const r = await page.evaluate(() => ({ bench: S.plan.bench, freed: Object.keys(S.plan.freed || {}), off: S.plan.list.map(q => q.ex).filter(e => !benchOk(ex(e), S.plan.bench)) })); expect(r.bench).toBe('bench-low'); expect(r.off).toEqual([]);
   const n = await names(page); expect(new Set(n).size).toBe(n.length);
+});
+
+test('a workout begun before midnight with every set after it opens from the day it began', async ({ page }) => {
+  const a = new Date(2026, 5, 3, 23, 55), b = new Date(2026, 5, 4, 0, 10);
+  await seed(page, { workouts: { n: { p: 'g', n: 'Gym', at: +a, end: +b } }, 'day.2026-06-01': {}, 'day.2026-06-03': {}, 'day.2026-06-04': { b: { p: 'g', s: 'n', ex: push[0], n: 'a', w: 40, r: 10, u: 'kg', t: +b } } });
+  await tap(page, '#t-history'); await expect(page.locator('#wd-2026-06-04')).toBeDisabled(); await tap(page, '#wd-2026-06-03'); await expect(page.locator('#wo-n')).toBeVisible();
+});
+
+test('long notes and names without spaces wrap on every page that shows them', async ({ page }) => {
+  const long = 'W'.repeat(32); await seed(page, { notes: { [push[0]]: { g: 'W'.repeat(120) } }, plans: { s1: { n: long, p: 'g', list: [{ ex: push[0], sets: 3 }], areas: [], bench: '', pairs: [], at: 1, used: 1 } } });
+  await tap(page, '#ss-s1'); await page.locator('.box.next .hit').tap(); expect(await wide(page)).toBeLessThanOrEqual(0); await page.tap('#ot');
+  expect(await page.locator('dialog').evaluate(d => d.scrollWidth - d.clientWidth)).toBeLessThanOrEqual(0); await page.tap('#logother'); await calm(page); await tap(page, '#finish'); await tap(page, '#done'); await tap(page, '#t-history'); expect(await wide(page)).toBeLessThanOrEqual(0);
+  await tap(page, '.day >> nth=0'); expect(await wide(page)).toBeLessThanOrEqual(0); await page.goto('./#ex/' + push[0]); await page.reload(); expect(await wide(page)).toBeLessThanOrEqual(0);
 });

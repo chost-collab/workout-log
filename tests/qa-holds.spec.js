@@ -43,7 +43,7 @@ test('extra time on the last set of a plan is kept, and the next plan asks for m
   await seed(page, ['plank', 'sit-up'], { plank: [[0, 30], [0, 30]] }); await page.evaluate(o => { put('plans', 's', o); render(); }, saved('s', [['plank', 2]]).s); await tap(page, '#ss-s');
   for (let i = 0; i < 2; i++) { await tap(page, '.box.next .hit'); await tap(page, '#op1'); await tap(page, '#holdgo'); await page.clock.runFor(i ? 50000 : 36000); if (i) await tap(page, '#holdmore'); else await tap(page, '#holdok'); }
   const l = await today(page); expect(l[0][2]).toBe(35); expect(l[1][2]).toBeGreaterThan(45); await expect(page.locator('#today')).toContainText('Plan done'); await expect(page.locator('#hold')).toHaveCount(0);
-  await tap(page, '#finish'); await expect(page.locator('.chips').first()).toContainText('35 sec'); await tap(page, '#done'); await page.goto('./'); await tap(page, '#sv-s'); await expect(page.locator('.prow')).toContainText('Aim for 40 sec');
+  await tap(page, '#finish'); await expect(page.locator('.chips').first()).toContainText('35 sec'); await tap(page, '#done'); await page.press('#edone', 'Enter'); await page.goto('./'); await tap(page, '#sv-s'); await expect(page.locator('.prow')).toContainText('Aim for 40 sec');
 });
 
 test('a set of a plan changed from the hold to a warm-up or deleted is asked for again', async ({ page }) => {

@@ -77,19 +77,8 @@ function beaten(set, sets, before) {
   return beats(set, top.top) && (all[0].weighted || !set.w) ? { set: top.top, t: top.t } : null;
 }
 
-// Milestones, worked out from the history each time, so nothing extra is saved and deleting a workout puts them right.
-const MILES = { workouts: [10, 25, 50, 75, 100, 150, 200, 250, 300, 400, 500, 750, 1000], lifted: [1000, 5000, 10000, 25000, 50000, 100000, 250000, 500000, 1000000, 2500000, 5000000], weeks: [4, 8, 12, 26, 39, 52, 78, 104, 156, 208, 260] };
+// Noon on the Monday of a week.
 const mondayOf = t => { const d = new Date(t); return +new Date(d.getFullYear(), d.getMonth(), d.getDate() - (d.getDay() + 6) % 7, 12); };
-// workouts: [{ t, lifted }]. got: every one reached as { kind, n, t }, newest first. next: for each kind { kind, n, at: how far now, from: the one before }.
-function milestones(workouts, now) {
-  const l = [...workouts].sort((a, b) => a.t - b.t), at = { workouts: 0, lifted: 0, weeks: 0 }, got = [], i = { workouts: 0, lifted: 0, weeks: 0 }; let week = 0;
-  for (const d of l) {
-    const w = mondayOf(d.t); at.workouts++; at.lifted += d.lifted; if (w !== week) at.weeks = Math.round((w - week) / DAY) === 7 ? at.weeks + 1 : 1; week = w;
-    for (const k of Object.keys(MILES).reverse()) while (at[k] >= MILES[k][i[k]]) got.push({ kind: k, n: MILES[k][i[k]++], t: d.t });
-  }
-  if (Math.round((mondayOf(now) - week) / DAY) > 7) at.weeks = 0; // a whole week missed ends the run
-  return { got: got.reverse(), next: Object.keys(MILES).filter(k => i[k] < MILES[k].length).map(k => ({ kind: k, n: MILES[k][i[k]], at: at[k], from: MILES[k][i[k] - 1] || 0 })) };
-}
 
 // Body map: the torso and legs joined, front and back, on a 100 x 182 grid.
 const lower = d => { let i = 0; return d.replace(/-?[\d.]+/g, n => i++ % 2 ? Math.round((+n + 82) * 100) / 100 : n); };

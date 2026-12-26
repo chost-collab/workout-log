@@ -1,4 +1,4 @@
-// New personal bests as they are logged, and milestones.
+// New personal bests as they are logged. Badges are in awards.spec.js.
 const { test, expect } = require('@playwright/test');
 
 test.use({ viewport: { width: 412, height: 891 }, isMobile: true, hasTouch: true });
@@ -32,19 +32,6 @@ test('a first go at an exercise and a warm-up are not bests', async ({ page }) =
   await tap(page, '#b-x-bench-press'); await tap(page, '#ot'); await tap(page, '#pw'); await tap(page, '#setwu'); await tap(page, '#logother'); await expect(page.locator('#moment')).toBeHidden();
 });
 
-test('the tenth workout is a milestone on the finish page, after it, and on Progress', async ({ page }) => {
-  await seed(page, 9); await log(page, 'bench-press', 1, 1); await tap(page, '#finish'); await expect(page.locator('.mile')).toContainText(['10 workouts', '10,000 kg lifted']);
-  await tap(page, '#done'); await expect(page.locator('#moment')).toContainText('10 workouts and 10,000 kg lifted'); await tap(page, '#momentok'); await expect(page.locator('#moment')).toBeHidden();
-  await tap(page, '#t-progress'); await expect(page.locator('#miles .got figure')).toHaveCount(3); await tap(page, '#allmiles'); await expect(page.locator('#miles .got figure')).toHaveCount(4); await expect(page.locator('#miles .nextup').first()).toContainText('15 more to go');
-});
-
-test('weeks in a row stop at a missed week, and holds add no weight', async ({ page }) => {
-  const at = (...l) => page.evaluate(l => { const m = milestones(l.map(([m, d]) => ({ t: +new Date(2026, m, d, 18), lifted: 0 })), +new Date(2026, 5, 5)); return [m.got.filter(g => g.kind === 'weeks').length, m.next.find(q => q.kind === 'weeks').at]; }, l);
-  expect(await at([4, 14], [4, 21], [4, 28], [5, 4])).toEqual([1, 4]); expect(await at([4, 7], [4, 21], [4, 28], [5, 4])).toEqual([0, 3]); expect(await at([4, 7], [4, 14])).toEqual([0, 0]);
-  // Across the clock change in March
-  expect(await at([2, 18], [2, 25], [3, 1], [3, 8])).toEqual([1, 0]);
-});
-
 test('a hold says so once its screen closes, extra time counts, and a small card never hides Finish', async ({ page }) => {
   await seed(page, 2, ['bench-press', 'plank']); await page.evaluate(() => { const d = '2026-06-03', w = Object.keys(all('workouts')).find(k => group(k)?.d === d); putSet(d, 'pl', { p: 'g', s: w, ex: 'x-plank', n: 'Plank', w: 0, r: 30, u: 'kg', t: Date.now() - 1728e5 }); render(); });
   const m = page.locator('#moment'); await tap(page, '#b-x-plank'); await tap(page, '#op1'); await page.clock.runFor(36000); await expect(m).toBeHidden(); await page.clock.runFor(8000); await tap(page, '#holdmore'); await expect(m).toContainText('Before: 30 sec');
@@ -52,8 +39,3 @@ test('a hold says so once its screen closes, extra time counts, and a small card
   const a = await page.locator('#momentok').boundingBox(), b = await page.locator('#finish').boundingBox(); expect(b.y + b.height).toBeLessThanOrEqual(a.y + 1);
 });
 
-test('milestones follow what is there: deleting a workout takes one back, and an empty app has none', async ({ page }) => {
-  await seed(page, 10); expect(await page.evaluate(() => miles().got.filter(m => m.kind === 'workouts').length)).toBe(1);
-  await page.evaluate(() => { const g = groups().at(-1); for (const s of g.sets) putSet(s.d, s.id, null); }); expect(await page.evaluate(() => miles().got.filter(m => m.kind === 'workouts').length)).toBe(0);
-  await tap(page, '#finish'); await page.evaluate(() => eraseAll()); await page.reload(); expect(await page.evaluate(() => miles().got)).toEqual([]);
-});

@@ -10,7 +10,7 @@ const kit = (...has) => ({ u: 'kg', w: { dumbbell: [1, 4.5, 10, 15] }, has });
 const seed = async (page, collections) => { await page.evaluate(c => { localStorage.setItem('workoutlog.collections', JSON.stringify(c)); localStorage.setItem('workoutlog.prefs', '{"main":{"unit":"kg","place":"h"}}'); }, collections); await page.reload(); };
 const home = (page, k = kit(), items = ['x-biceps-curl']) => seed(page, { h: { name: 'Home', items, kit: k, at: 1, seen: 99 } });
 const go = (page, name) => page.tap(`.card:has(.nm:text-is("${name}")) [data-a=start]`);
-const finish = async page => { await page.tap('#finish'); await page.tap('#done'); await page.waitForSelector('.cards'); };
+const finish = async page => { await page.tap('#finish'); await page.tap('#done'); await page.press('#edone', 'Enter'); await page.waitForSelector('.cards'); };
 const log = async page => { await page.tap('#b-x-biceps-curl'); await page.tap('#op1'); await page.tap('#op1'); await page.clock.runFor(7000); };
 const openLink = async (page, b) => { await page.goto('about:blank'); await page.goto('./#add=' + Buffer.from(JSON.stringify({ format: 'workout-log-backup', v: 1, ...b })).toString('base64url')); };
 
@@ -56,7 +56,7 @@ test('a day with two places and a workout past midnight stay sorted', async ({ p
   await go(page, 'Home'); await log(page); await finish(page); await go(page, 'Gym'); await expect(page.locator('#today')).toContainText('No sets yet');
   await log(page); await page.clock.runFor(15 * 60000); await log(page);
   await page.tap('#today'); await expect(page.locator('.top')).toContainText(/Gym workout\s*15 min, 2 sets, 1 exercise/);
-  await page.tap('#done'); await page.tap('#t-history');
+  await page.tap('#done'); await page.press('#edone', 'Enter'); await page.tap('#t-history');
   await expect(page.locator('.dh')).toHaveText([/^Mon.*Gym, 2 sets, 15 min/, /^Mon.*Home, 1 set/]);
 });
 

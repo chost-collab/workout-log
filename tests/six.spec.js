@@ -35,7 +35,7 @@ test('warm-ups stay out of bests, totals, progress, suggestions and the plan', a
   await page.evaluate(ex => addSet(ex, 12, 200, 1), first); expect(await sums()).toBe(was); expect((await live(page)).plan).toEqual(before);
   await tap(page, '#wu-0'); expect(Object.keys(await today(page))).toHaveLength(2);
   await log(page); await expect(page.locator('#warm')).toHaveCount(0); await tap(page, '#finish'); await expect(page.locator('.chips.wu')).toContainText('Warm-up'); await expect(page.locator('#best')).toHaveCount(0);
-  await tap(page, '#done'); await tap(page, '#t-history'); await expect(page.locator('.day').first()).toContainText('1 set'); await expect(page.locator('.day').first()).toContainText('Warm-up');
+  await tap(page, '#done'); await page.press('#edone', 'Enter'); await tap(page, '#t-history'); await expect(page.locator('.day').first()).toContainText('1 set'); await expect(page.locator('.day').first()).toContainText('Warm-up');
   await page.tap('#t-progress'); await expect(page.locator('main, body').first()).not.toContainText('200 kg');
 });
 
@@ -101,7 +101,7 @@ test('a workout can be saved, started, changed, renamed and deleted', async ({ p
   await page.locator('.ssh button').first().tap(); await tap(page, '#updsaved'); expect(Object.values(await get(page, 'plans'))[0].pairs).toHaveLength(saved.pairs.length - 1); await expect(page.locator('#updsaved')).toHaveCount(0);
   await page.tap('#renamesaved'); await page.fill('#rname', 'Upper'); await page.press('#rname', 'Enter'); await expect(page.locator('h1')).toHaveText('Upper'); await page.goto('./'); await page.reload();
   await expect(page.locator('[id^=sv-]')).toContainText('Upper'); await tap(page, '[id^=sv-]'); await expect(page.locator('#updsaved')).toHaveCount(0); await tap(page, '#back');
-  await tap(page, '[data-a=startsaved]'); expect((await live(page)).plan).toMatchObject({ title: 'Upper', list: saved.list.map(q => ({ ex: q.ex })) }); await log(page); await tap(page, '#finish'); await tap(page, '#done'); await tap(page, '#t-history'); await expect(page.locator('.day').first()).toContainText('Upper, Gym');
+  await tap(page, '[data-a=startsaved]'); expect((await live(page)).plan).toMatchObject({ title: 'Upper', list: saved.list.map(q => ({ ex: q.ex })) }); await log(page); await tap(page, '#finish'); await tap(page, '#done'); await page.press('#edone', 'Enter'); await tap(page, '#t-history'); await expect(page.locator('.day').first()).toContainText('Upper, Gym');
   await tap(page, '#t-home'); await tap(page, '[id^=sv-]'); await tap(page, '#dropsaved'); await expect(page.locator('[id^=sv-]')).toHaveCount(0); await page.tap('#toast button'); await expect(page.locator('[id^=sv-]')).toHaveCount(1);
 });
 
@@ -124,7 +124,7 @@ test('a weekly goal counts days trained and weeks in a row', async ({ page }) =>
 });
 
 test('a backup holds all of it, and restoring brings it back', async ({ page }) => {
-  await seed(page); await plan(page); await page.tap('#supersets'); await page.tap('#keepplan'); await page.fill('#rname', 'Upper'); await page.tap('#savesaved'); await begin(page); for (const i of [0, 1]) await tap(page, '#wu-' + i); await log(page); await tap(page, '#finish'); await tap(page, '#done');
+  await seed(page); await plan(page); await page.tap('#supersets'); await page.tap('#keepplan'); await page.fill('#rname', 'Upper'); await page.tap('#savesaved'); await begin(page); for (const i of [0, 1]) await tap(page, '#wu-' + i); await log(page); await tap(page, '#finish'); await tap(page, '#done'); await page.press('#edone', 'Enter');
   await page.evaluate(() => { put('notes', 'x-leg-press', { g: 'Seat 3' }); setPref({ goal: 3, ssf: 1 }); const w = Object.entries(all('workouts')).find(([, w]) => w.plan); putWorkout(w[0], { ...w[1], nowu: 1 }); });
   const keys = ['plans', 'notes', 'workouts', 'day.2026-06-05'], was = {}; for (const k of keys) was[k] = await get(page, k); const o = await backup(page); expect(Number.isNaN(Date.parse(o.saved))).toBe(false);
   await page.evaluate(() => go('reset')); for (const t of ['1 saved workout', '1 note on exercises', 'Your weekly goal']) await expect(page.locator('.wipe')).toContainText(t);

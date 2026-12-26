@@ -29,7 +29,7 @@ test('a machine’s gap, lightest weight and changes set the choices, only at th
   await page.tap('#h-x-lat-pulldown'); await expect(page.locator('#gapex')).toContainText('Weights at GymEvery 5 kg, from 5 kg, then every 10 kg from 50 kg'); await page.tap('#back');
   // Changing the place's exercises keeps it, and the other gym has its own.
   await page.tap('#change'); await page.tap('#a-x-leg-press'); await page.tap('#saveplace'); expect((await get(page, 'collections')).g.gaps['x-lat-pulldown']).toEqual({ min: 5, gap: 5, bands: [{ from: 50, gap: 10 }], u: 'kg' });
-  await page.tap('#finish'); await page.tap('#done'); await page.tap('#go-o'); await weigh(page, 'lat-pulldown'); expect(await choices(page)).toEqual(['67.5 kg', '70 kg', '72.5 kg']);
+  await page.tap('#finish'); await page.tap('#done'); await page.press('#edone', 'Enter'); await page.tap('#go-o'); await weigh(page, 'lat-pulldown'); expect(await choices(page)).toEqual(['67.5 kg', '70 kg', '72.5 kg']);
   expect(Object.values(await get(page, 'day.2026-06-01'))[0].w).toBe(50);
 });
 

@@ -22,7 +22,7 @@ test('a workout runs from the start screen to History', async ({ page }) => {
   await expect(page.locator('#mins')).toHaveText('24 min');
   await page.reload(); await expect(page.locator('h1')).toHaveText('Gym'); await expect(page.locator('#today')).toContainText('1 set');
   await page.tap('#finish'); await expect(page.locator('.top')).toContainText('24 min, 1 set, 1 exercise');
-  await page.tap('#keep'); await log(page, 'leg-press'); await page.tap('#finish'); await page.tap('#done');
+  await page.tap('#keep'); await log(page, 'leg-press'); await page.tap('#finish'); await page.tap('#done'); await page.press('#edone', 'Enter');
   await expect(page.locator('#saved')).toContainText('Gym workout saved, 2 sets');
   await expect(page.locator('.card:has(#go-g)')).toContainText('Last workout today'); await expect(page.locator('.card:has(#go-h)')).toContainText('No workouts yet');
   await page.tap('#t-history'); await expect(page.locator('.dh')).toHaveText(/Today\s*Gym, 2 sets, 24 min/);
@@ -32,9 +32,9 @@ test('a workout runs from the start screen to History', async ({ page }) => {
 
 test('a finished workout can be reopened, and an empty one leaves nothing behind', async ({ page }) => {
   await seed(page);
-  await page.tap('#go-h'); await log(page, 'biceps-curl'); await page.tap('#finish'); await page.tap('#done');
+  await page.tap('#go-h'); await log(page, 'biceps-curl'); await page.tap('#finish'); await page.tap('#done'); await page.press('#edone', 'Enter');
   await page.tap('#reopen'); await expect(page.locator('#today')).toContainText('1 set');
-  await page.tap('#finish'); await page.tap('#done'); await page.tap('#go-g'); await page.tap('#finish');
+  await page.tap('#finish'); await page.tap('#done'); await page.press('#edone', 'Enter'); await page.tap('#go-g'); await page.tap('#finish');
   await expect(page.locator('.cards')).toBeVisible();
   expect(Object.values(await get(page, 'workouts')).map(w => [w.p, w.end > 0])).toEqual([['h', true]]);
 });
@@ -84,8 +84,8 @@ test('finishing long after the last set ends the workout at that set', async ({ 
   await page.tap('#go-h'); await log(page, 'biceps-curl'); await minutes(page, 20); await log(page, 'biceps-curl'); await minutes(page, 25);
   await page.tap('#finish'); await expect(page.locator('#mins')).toHaveText('45 min');
   await minutes(page, 10); await expect(page.locator('#mins')).toHaveText('20 min');
-  await page.tap('#done'); await page.tap('#t-history'); await expect(page.locator('.dh')).toContainText('Home, 2 sets, 20 min');
+  await page.tap('#done'); await page.press('#edone', 'Enter'); await page.tap('#t-history'); await expect(page.locator('.dh')).toContainText('Home, 2 sets, 20 min');
   // Reopened and carried on, it counts up to the finish again.
   await page.tap('#t-home'); await page.tap('#reopen'); await log(page, 'biceps-curl'); await page.tap('#finish'); await expect(page.locator('#mins')).toHaveText('55 min');
-  await page.tap('#done'); await page.tap('#t-history'); await expect(page.locator('.dh')).toContainText('Home, 3 sets, 55 min');
+  await page.tap('#done'); await page.press('#edone', 'Enter'); await page.tap('#t-history'); await expect(page.locator('.dh')).toContainText('Home, 3 sets, 55 min');
 });

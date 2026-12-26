@@ -10,7 +10,7 @@ const saved = page => page.evaluate(() => Object.fromEntries(Object.entries(loca
 const sets = async page => Object.entries(await saved(page)).filter(([k]) => k.startsWith('workoutlog.day.')).flatMap(([, v]) => Object.values(JSON.parse(v)));
 // Starts a workout at a place, or finishes the one going on.
 const go = (page, name) => page.click(`.card:has(.nm:text-is("${name}")) [data-a=start]`);
-const finish = async page => { await page.click('#finish'); await page.click('#done'); await page.waitForSelector('.cards'); };
+const finish = async page => { await page.click('#finish'); await page.click('#done'); await page.press('#edone', 'Enter'); await page.waitForSelector('.cards'); };
 async function gym(page, ...ids) {
   await page.goto('./'); await page.click('#fg');
   for (const id of ids) await page.click('#a-x-' + id);
@@ -188,7 +188,7 @@ test('leaves the other app on this address alone, and repairs its own cache', as
   expect(await page.evaluate(async () => [localStorage.getItem('other'), (await caches.keys()).includes('other-v1')])).toEqual(['1', true]);
   await page.evaluate(async () => { for (const k of await caches.keys()) if (k !== 'other-v1') await caches.delete(k); });
   await page.reload();
-  await expect.poll(() => page.evaluate(async () => { const k = (await caches.keys()).find(x => x.startsWith('workoutlog-cache-')); return k ? (await (await caches.open(k)).keys()).length : 0; })).toBe(16);
+  await expect.poll(() => page.evaluate(async () => { const k = (await caches.keys()).find(x => x.startsWith('workoutlog-cache-')); return k ? (await (await caches.open(k)).keys()).length : 0; })).toBe(17);
   await context.setOffline(true); await page.reload(); await expect(page.locator('#b-x-leg-press')).toBeVisible(); await context.setOffline(false);
 });
 

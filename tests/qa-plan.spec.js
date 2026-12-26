@@ -94,7 +94,7 @@ test('deleting a set that made the plan drop one, then undo, puts the plan back 
 /* ---------- found and fixed ---------- */
 
 test('a set corrected in History counts when the workout is reopened', async ({ page }) => {
-  await start(page); await typed(page, chest, 10, 100); await page.tap('#finish'); await tap(page, '#done');
+  await start(page); await typed(page, chest, 10, 100); await page.tap('#finish'); await tap(page, '#done'); await page.press('#edone', 'Enter');
   await page.tap('#t-history'); await page.tap('.day >> nth=0'); await page.tap('.chips button'); await page.fill('#vw', '40'); await page.tap('#saveset'); await page.tap('#back'); await page.tap('#t-home'); await page.tap('#reopen');
   await expect(box(page, chest)).toContainText('Set 2 of 3'); await expect(box(page, chest)).toContainText('try 40 kg', { timeout: 1000 });
 });

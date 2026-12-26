@@ -13,7 +13,7 @@ const data = page => page.evaluate(() => Object.fromEntries(Object.entries(local
 const upload = (page, text) => page.setInputFiles('#file', { name: 'b.json', mimeType: 'application/json', buffer: Buffer.from(text) });
 const ready = page => page.evaluate(async () => { await navigator.serviceWorker.ready; while (!navigator.serviceWorker.controller) await new Promise(r => setTimeout(r, 50)); });
 // Starts a workout at a place, or finishes the one going on.
-const go = (page, name) => page.tap(`.card .hit:has-text("${name}")`);
+const go = (page, name) => page.tap(`.card:has(.nm:text-is("${name}")) [data-a=start]`);
 const finish = async page => { await page.tap('#finish'); if (await page.locator('.cards').count()) return; await page.tap('#done'); await page.waitForSelector('.cards'); };
 async function gym(page, ...ids) { await page.tap('#fg'); for (const id of ids) await page.tap('#a-x-' + id); await page.tap('#saveplace'); await go(page, 'Gym'); }
 async function log(page, id, w, r) { await page.tap('#b-x-' + id); await page.tap('#ot'); await page.fill('#vw', w); await page.fill('#vr', r); await page.tap('#logother'); }

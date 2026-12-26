@@ -9,7 +9,7 @@ test.afterEach(() => expect(errors).toEqual([]));
 const kit = (...has) => ({ u: 'kg', w: { dumbbell: [1, 4.5, 10, 15] }, has });
 const seed = async (page, collections) => { await page.evaluate(c => { localStorage.setItem('workoutlog.collections', JSON.stringify(c)); localStorage.setItem('workoutlog.prefs', '{"main":{"unit":"kg","place":"h"}}'); }, collections); await page.reload(); };
 const home = (page, k = kit(), items = ['x-biceps-curl']) => seed(page, { h: { name: 'Home', items, kit: k, at: 1, seen: 99 } });
-const go = (page, name) => page.tap(`.card .hit:has-text("${name}")`);
+const go = (page, name) => page.tap(`.card:has(.nm:text-is("${name}")) [data-a=start]`);
 const finish = async page => { await page.tap('#finish'); await page.tap('#done'); await page.waitForSelector('.cards'); };
 const log = async page => { await page.tap('#b-x-biceps-curl'); await page.tap('#op1'); await page.tap('#op1'); await page.clock.runFor(7000); };
 const openLink = async (page, b) => { await page.goto('about:blank'); await page.goto('./#add=' + Buffer.from(JSON.stringify({ format: 'workout-log-backup', v: 1, ...b })).toString('base64url')); };

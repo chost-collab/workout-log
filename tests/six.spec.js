@@ -123,10 +123,6 @@ test('a weekly goal counts days trained and weeks in a row', async ({ page }) =>
   await tap(page, '#t-home'); await expect(page.locator('.top')).toContainText('2 of 1 day done this week'); await tap(page, '#t-history'); await page.tap('#goal'); await page.tap('#nogoal'); await expect(page.locator('#goal')).toHaveText('Set a weekly goal');
 });
 
-test('muscles not trained lately are shown, with a workout for them', async ({ page }) => {
-  await seed(page); await expect(page.locator('#miss')).toContainText('16 days ago'); await expect(page.locator('#miss')).not.toContainText('Chest'); await tap(page, '#missedplan'); expect((await names(page)).length).toBeGreaterThan(1); await begin(page); expect((await live(page)).plan.title).toBeTruthy(); await expect(page.locator('#miss')).toHaveCount(0);
-});
-
 test('a backup holds all of it, and restoring brings it back', async ({ page }) => {
   await seed(page); await plan(page); await page.tap('#supersets'); await page.tap('#keepplan'); await page.fill('#rname', 'Upper'); await page.tap('#savesaved'); await begin(page); for (const i of [0, 1]) await tap(page, '#wu-' + i); await log(page); await tap(page, '#finish'); await tap(page, '#done');
   await page.evaluate(() => { put('notes', 'x-leg-press', { g: 'Seat 3' }); setPref({ goal: 3, ssf: 1 }); const w = Object.entries(all('workouts')).find(([, w]) => w.plan); putWorkout(w[0], { ...w[1], nowu: 1 }); });

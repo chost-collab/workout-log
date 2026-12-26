@@ -52,7 +52,7 @@ const SURPRISES = {
 };
 const METALS = ['Bronze', 'Silver', 'Gold', 'Neon'];
 const metalOf = (i, len) => len < 2 ? 2 : Math.round(i / (len - 1) * 3);
-const PTS = { workout: 25, set: 5, best: 10, ex: [10, 20, 40, 80], other: [25, 50, 100, 200], thing: 100, surprise: 50, week: 100, all: 100, month: 300 };
+const PTS = { workout: 25, set: 5, best: 10, ex: [10, 20, 40, 80], other: [25, 50, 100, 200], thing: 100, surprise: 50, week: 100, all: 100, month: 300, medal: [10, 20, 40, 80, 160] };
 const MOST_SETS = 30, MOST_BESTS = 5; // a day's points stop here, so there's nothing to gain from overdoing it
 const LEVEL_NAMES = [[1, 'Starter'], [5, 'Regular'], [10, 'Grafter'], [15, 'Strong'], [20, 'Powerhouse'], [30, 'Titan'], [40, 'Legend']];
 const levelFrom = n => 300 * (n - 1) + 50 * (n - 1) * (n - 2); // points a level starts at: each takes 100 more than the last
@@ -99,7 +99,7 @@ const pickOption = (l, week, swaps) => l[(week + swaps) % l.length];
 
 // swaps: { '2026-12-21': [0, 1, 0] }, how many times each of a week's challenges was swapped. perKg: 1, or 2.20462 for lb.
 function awards(workouts, now, swaps = {}, perKg = 1) {
-  const l = [...workouts].filter(d => d.sets.length).sort((a, b) => a.t - b.t), past = [], got = [], n = Object.fromEntries(TRACKS.map(q => [q[1], 0])), at = {}, X = {}, marks = {}, points = [], ranks = [];
+  const l = [...workouts].filter(d => d.sets.length).sort((a, b) => a.t - b.t), past = [], got = [], n = Object.fromEntries(TRACKS.map(q => [q[1], 0])), at = {}, X = {}, marks = {}, points = [], ranks = [], medals = [], won = {};
   let sum = 0, wk = null, mo = null, lastWeek = 0, kg = 0, mins = 0, held = 0, last = 0;
   const done = [];
   const monday = t => { const d = new Date(mondayOf(t)); return +new Date(d.getFullYear(), d.getMonth(), d.getDate()); };
@@ -117,6 +117,8 @@ function awards(workouts, now, swaps = {}, perKg = 1) {
       const b = x[kind]; if (!b) x[kind] = { first: top, top }; else if (beats(top, b.top)) { b.top = top; if (!help && !strength(b.first)) b.first = top; /* a first go with no reps is nothing to measure from */ if (kind === 'w' || !x.w) d.bests.push(id); }
       const z = x.w || x.o, gain = help ? (z.first.w - z.top.w) / (z.first.w || 1) : strength(z.top) / (strength(z.first) || 1) - 1; x[help ? 'less' : 'up'] = Math.max(x[help ? 'less' : 'up'], Math.floor(gain * 100 + 1e-6));
       if (d.bests.includes(id)) x.better = 1;
+      // Each level of medal pays once for each exercise, with any below it that were skipped.
+      const md = Math.max(-1, ...mine.map(s => s.m ?? -1)), had = won[id] ?? -1; if (md > had) { won[id] = md; const pts = total(PTS.medal.slice(had + 1, md + 1), q => q); medals.push({ id, m: md, t: d.t, pts }); p += pts; }
       for (const s of mine) for (const [m, k] of Object.entries(trainsOf(id))) if (k >= 1) n['m-' + m]++;
       for (const k of kitsOf(id)) n['k-' + k] += mine.length;
       for (const k of exTracks(id)) { const st = EX_TRACKS[k]; at[id + k] ||= 0; while (x[k] >= st[at[id + k]]) { const i = at[id + k]++, m = metalOf(i, st.length); add({ ex: id, k, i, n: st[i], m }, PTS.ex[m]); if (rankOf(++x.badges) > rankOf(x.badges - 1)) { ranks.push({ id, rank: rankOf(x.badges), t: d.t }); if (rankOf(x.badges) === 3) n.masters++; } } }
@@ -141,7 +143,7 @@ function awards(workouts, now, swaps = {}, perKg = 1) {
   if (wk?.start !== monday(now)) wk = newWeek(monday(now)); if (mo?.start !== monthStart(now)) mo = newMonth(monthStart(now), now);
   if (lastWeek && Math.round((monday(now) - lastWeek) / DAY) > 7) n.weeks = 0; // a whole week missed ends the run
   for (const c of wk.list) c.at = challengeAt(c, wk.l); mo.c.at = challengeAt(mo.c, mo.l);
-  return { points: sum, level: levelAt(sum), got: got.reverse(), n, at, X, kg, week: wk, month: mo, done: done.reverse(), log: points, ranks };
+  return { points: sum, level: levelAt(sum), got: got.reverse(), n, at, X, kg, week: wk, month: mo, done: done.reverse(), log: points, ranks, medals };
 }
 // Every exercise there is, with the person's own.
 const everyEx = () => [...LIB.map(x => x.id), ...Object.keys(all('exercises')).filter(id => !libOf(id))];

@@ -31,6 +31,7 @@ const SAME_W = { press: [['dumbbell-bench-press', .95], ['chest-press-machine', 
 const SAFE = ['chest-press-machine', 'shoulder-press-machine', 'pec-fly-machine', 'lat-pulldown', 'seated-cable-row', 'machine-row', 'assisted-pull-up', 'triceps-extension', 'triceps-press-machine', 'cable-curl', 'biceps-curl-machine', 'cable-fly', 'face-pull', 'leg-extension', 'leg-curl', 'hip-abductor-machine',
   'push-up', 'diamond-push-up', 'pull-up', 'chin-up', 'inverted-row', 'biceps-curl', 'hammer-curl', 'incline-curl', 'concentration-curl', 'spider-curl', 'cross-body-curl', 'reverse-curl', 'lateral-raise', 'seated-lateral-raise', 'front-raise', 'chest-supported-row', 'chest-supported-reverse-fly', 'triceps-kickback', 'band-pull-apart',
   'bodyweight-squat', 'glute-bridge', 'single-leg-glute-bridge', 'calf-raise', 'single-leg-calf-raise', 'seated-calf-raise', 'donkey-kick', 'side-lying-leg-raise', 'sit-up', 'crunch', 'bicycle-crunch', 'reverse-crunch', 'leg-raise', 'russian-twist', 'dead-bug', 'plank', 'side-plank', 'wall-sit', 'glute-bridge-hold', 'hollow-hold'];
+const LONG = 600; // a hold being timed ends by itself after 10 minutes
 const LEAST = 5; // reps with a weight before any medal, so a heavy single isn't the way to win one
 const safeToFail = id => SAFE.includes(bare(id));
 // What to say before going to failure on anything else.
@@ -64,6 +65,20 @@ function failPick(p) {
   if (!p) return ''; if (cur() && p.fail !== undefined) return p.fail; if (!failOn() || p.nofail) return '';
   const before = failSets()[0]?.ex, pairs = pairsIn(p).flat(), l = p.list.map(q => q.ex).filter(id => safeToFail(id) && last(id)), order = l.map(id => [id, luck(id + groups().length) / 2 ** 32 + (id === before ? -1 : 0) + (pairs.includes(id) ? -.5 : 0)]).sort((a, b) => b[1] - a[1]);
   return order.length ? order[(p.again || 0) % order.length][0] : ''}
+// Where the pick goes when it is swapped or left out in the middle of a workout: to what replaced it, or to another with sets to go.
+const failNext = (p, list, to) => { const done = doneNow(), l = list.map(q => q.ex).filter(id => safeToFail(id) && last(id) && doneOf(done, id) < list.find(q => q.ex === id).sets); return l.includes(to) ? to : l.sort((a, b) => luck(b + cur().id) - luck(a + cur().id))[0] || '' };
+// Failure sets don't steer what comes next: 20 at the limit doesn't mean 3 sets of 20. Where there is nothing else, it goes by three quarters of them.
+const eased = (id, r) => holds(id) ? by5(r * .75) : Math.max(1, Math.round(r * .75));
+const maxOf = l => l.some(s => !s.f) ? l.filter(s => s.f).length : 0;
+const withoutMax = (id, l) => maxOf(l) ? l.filter(s => !s.f) : l.map(s => s.f ? { w: s.w, r: eased(id, s.r) } : s);
+function beforeMax(p) { if (!p?.f) return p; const l = groups().flatMap(g => g.sets.filter(s => s.ex === p.ex && !s.f)).sort((a, b) => b.t - a.t); return l[0] || { ...p, r: eased(p.ex, p.r) } }
+// afterSet, for a plan with failure sets in it. The set that is to go until failure is never the one dropped.
+function afterMax(id, done, q) {
+  const n = done.filter(s => !s.f), s = done.at(-1);
+  if (s.f) return { w: q.w == null ? s.w : conv(q.w, q.u), aim: q.aim, drop: false, why: 'same' };
+  const a = afterSet(id, n, q.sets - (done.length - n.length), stepsAt(id)); return a.drop && cur()?.plan?.fail === id && q.sets - done.length < 2 ? { ...a, drop: false } : a }
+const medalAs = m => m >= 0 ? { m } : {};
+const timing = () => holdTest() || !!S.fail?.at;
 const failNow = q => !!q && cur()?.plan?.fail === q.ex && q.done === q.sets - 1;
 
 /* ---------- pages ---------- */
@@ -74,16 +89,16 @@ const whoLine = (id, w) => { const t = targets(id, w), k = fitWho(); if (!t) ret
 function failPage(id) {
   if (S.fail?.id !== id) { const v = base(id), had = highOf(failSets(id)), w = ex(id).body && !holds(id) && !v.w ? 0 : weights(id, v).cur; S.fail = { id, w: w || 0, r: had && conv(had.w, had.u) === w ? had.r : v.r, at: 0 } }
   const f = S.fail, hs = failSets(id), high = highOf(hs), care = careFor(id), h = holds(id), wt = !ex(id).body || f.w > 0;
-  if (f.at) return `${backBar()}<div class="pad ex find"><p class="kick">${esc(nameOf(id))}</p><h1>Hold on</h1><p class="soft">Tap Stop when you can’t hold it any more.</p><div class="hart fart">${pic(picKey(ex(id)))}</div><p class="bign" id="flclock">0:00</p>${medalRow(id, f.w, 0)}</div><div class="foot"><button class="go once" data-a="failstop" id="failstop">Stop</button></div>`;
-  return `${backBar()}${notice()}<div class="pad ex find failp"><p class="kick">${esc(nameOf(id))}</p><h1>Until failure</h1><p class="soft">${h ? 'Hold it until you can’t keep your shape.' : `Keep going until you can’t do another good one${oneSide(id) ? ', on your weaker side' : ''}.`} Then ${h ? 'enter how long' : 'enter how many you did'}.</p>${care ? `<p class="freeb" id="care"><b>Take care with this one</b>${care}</p>` : ''}
+  if (f.at) return `${backBar()}<div class="pad ex find"><p class="kick">${esc(nameOf(id))}</p><h1 id="flsay">${Date.now() < f.at ? 'Get ready' : 'Hold on'}</h1><p class="soft">Tap Stop when you can’t hold it any more.</p><div class="hart fart">${pic(picKey(ex(id)))}</div><p class="bign" id="flclock">0:00</p><div id="flmed">${medalRow(id, f.w, (Date.now() - f.at) / 1000)}</div></div><div class="foot"><button class="go once" data-a="failstop" id="failstop">Stop</button></div>`;
+  return `${backBar()}${notice()}<div class="pad ex find failp"><p class="kick">${esc(nameOf(id))}</p><h1>Until failure</h1><p class="soft">${h ? `Hold it until you can’t keep your shape${oneSide(id) ? ', on your weaker side' : ''}.` : `Keep going until you can’t do another good one${oneSide(id) ? ', on your weaker side' : ''}.`} Then ${h ? 'enter how long' : 'enter how many you did'}.</p>${care ? `<p class="freeb" id="care"><b>Take care with this one</b>${care}</p>` : ''}
    ${wt ? weightPick(id, f.w).replaceAll('data-a="findw"', 'data-a="failw"') : ''}
    <div class="cnt big"><button class="fill" data-a="failrep" data-n="${h ? -5 : -1}" id="flm" aria-label="Fewer">−</button><label><input id="flr" inputmode="numeric" autocomplete="off" value="${f.r}" aria-label="${h ? 'Seconds' : 'Reps'} you managed"><small>${h ? 'seconds' : 'reps'}</small></label><button class="fill" data-a="failrep" data-n="${h ? 5 : 1}" id="flp" aria-label="More">+</button></div>
    ${h ? '<button class="fill wide" data-a="failtime" id="failtime">Time it for me</button>' : ''}
    ${high ? `<p class="hs1">High score <b>${esc(fmt(high))}</b></p>` : '<p class="hs1">No high score yet</p>'}
-   <div id="flmed">${medalRow(id, f.w, f.r)}</div><p class="small soft">${whoLine(id, f.w)}</p></div><div class="foot"><button class="go once" data-a="failsave" id="failsave">${cur() ? 'Save it' : 'Start a workout and save it'}</button></div>`}
+   <div id="flmed">${medalRow(id, f.w, f.r)}</div><p class="small soft">${whoLine(id, f.w)}</p></div><div class="foot"><button class="go once" data-a="failsave" id="failsave">${cur() ? 'Save it' : 'Start a workout and save it'}</button>${failNow(going()?.list.find(q => q.ex === id)) ? '<button class="quiet wide" data-a="failskip" id="failskip">Do a normal set instead</button>' : ''}</div>`}
 function failedPage() { const o = S.failed, id = o.set.ex, t = targets(id, conv(o.set.w, o.set.u)), nx = t?.n.findIndex((n, i) => i > o.m && n > o.set.r) ?? -1, up = o.m > o.hadM;
   return `<div class="earn failed">${up ? medalPic(o.m, 0, 'huge') : `<div class="hart fart">${pic(picKey(ex(id)))}</div>`}<p class="tag2">${up ? MEDALS[o.m][0] + ' medal' : o.best ? 'New high score' : 'Set saved'}</p><h1>${esc(fmt(o.set))}</h1><p class="soft">${esc(nameOf(id))}, until failure</p></div>
-  <div class="pad"><section class="panel in"><h2>${up ? `That’s ${MEDALS[o.m][1].toLowerCase()} level` : o.best ? 'You beat your best' : 'Not a high score this time'}</h2><p>${o.high ? o.best ? `Your high score was ${esc(fmt(o.high))}.` : `Your high score is still ${esc(fmt(o.high))}.` : 'Your first high score for this one.'} ${nx >= 0 ? `Next is ${MEDALS[nx][0]}, at ${amount(id, t.n[nx])}${o.set.w ? ' with ' + weightText(o.set.w, o.set.u) : ''}.` : ''}</p>${medalRow(id, conv(o.set.w, o.set.u), o.set.r, o.m)}</section><p class="small soft" style="margin-top:12px">It counts as a normal set in your plan, history and totals too.</p></div><div class="foot"><button class="go once" data-a="failon" id="failon">Carry on</button></div>`}
+  <div class="pad"><section class="panel in"><h2>${up ? `That’s ${MEDALS[o.m][1].toLowerCase()} level` : o.best ? 'You beat your best' : 'Not a high score this time'}</h2><p>${o.high ? o.best ? `Your high score was ${esc(fmt(o.high))}.` : `Your high score is still ${esc(fmt(o.high))}.` : 'Your first high score for this one.'} ${nx >= 0 ? `Next is ${MEDALS[nx][0]}, at ${amount(id, t.n[nx])}${o.set.w ? ' with ' + weightText(o.set.w, o.set.u) : ''}.` : ''}</p>${medalRow(id, conv(o.set.w, o.set.u), o.set.r, o.m)}</section><p class="small soft" style="margin-top:12px">It counts as a normal set in your plan, history and totals too. <button class="lnk2" data-a="failundo" id="failundo">Not right? Change it</button></p></div><div class="foot"><button class="go once" data-a="failon" id="failon">Carry on</button></div>`}
 // On an exercise's page.
 function failRow(id, at) { if (!at || cur() && at.id !== here().id) return ''; const l = failSets(id), h = highOf(l), m = medalOf(l); return `<button class="row fill see flrow" data-a="failgo" data-id="${esc(id)}" data-p="${esc(at.id)}" id="failrow">${medalPic(Math.max(0, m), m < 0)}<span class="tx"><b>${h ? 'High score: ' + esc(fmt(h)) : 'Go until failure'}</b><small>${m >= 0 ? MEDALS[m][0] + ' medal. ' : ''}${h ? 'Tap to try and beat it' : 'See how many you can do, and win a medal'}</small></span><span aria-hidden="true">›</span></button>` }
 // On the plan's page, before starting.
@@ -93,17 +108,26 @@ const failSetting = () => `<section class="set"><button class="sw" role="switch"
 function scoresTab() { const l = failSets(), ids = uniq(l.map(s => s.ex)).filter(ex), by = Object.fromEntries(ids.map(id => [id, l.filter(s => s.ex === id)])), md = id => medalOf(by[id]), n = MEDALS.map((_, i) => ids.filter(id => md(id) === i).length);
   return `<section class="panel" id="scores"><h2>Your medals</h2><div class="mrow5 tot">${MEDALS.map(([m, lv], i) => `<div class="${n[i] ? 'on' : ''}">${medalPic(i, !n[i])}<b>${n[i]}</b><small>${m}</small><small>${lv}</small></div>`).join('')}</div></section>
   <section class="panel"><h2>High scores</h2>${ids.length ? ids.sort((a, b) => md(b) - md(a) || by[b][0].t - by[a][0].t).map(id => { const h = highOf(by[id]), w = conv(h.w, h.u), t = targets(id, w), i = t ? t.n.findIndex((n, i) => i > md(id) && n > h.r) : -1, j = t && i < 0 ? t.n.findIndex((n, i) => i > md(id) && !n) : -1; return `<button class="mrw" data-a="go" data-v="ex/${esc(id)}" id="hs-${esc(id)}">${medalPic(Math.max(0, md(id)), md(id) < 0)}<span class="tx"><b>${esc(nameOf(id))}</b><small>${i >= 0 ? `${MEDALS[i][0]} at ${w ? weightText(w, unit()) + ' × ' + t.n[i] : amount(id, t.n[i])}` : j >= 0 ? `${MEDALS[j][0]} needs ${t.need[j]} ${unit()} or more` : md(id) === 4 ? 'Top medal' : 'Your best so far'}</small></span><span class="mbv">${esc(fmt(h))}</span></button>` }).join('') : '<p class="soft">Do a set until failure on any exercise and it goes here. Tap ? on its picture, then Go until failure.</p>'}</section><section class="panel"><h2>What the medals mean</h2><p>Iron is about where beginners are. Silver is better than half of the people who log this exercise, Gold about 8 in 10 and Neon about 19 in 20.</p><p class="small soft" style="margin-top:8px">Push-ups go by your age, planks by a study of students. Where nobody has published levels, we estimate them from a similar exercise and say so.</p></section>`}
-let failT; function failTick() { clearInterval(failT); failT = setInterval(() => { const el = $('flclock'); if (!el || !S.fail?.at) return clearInterval(failT); el.textContent = clock(Math.floor((Date.now() - S.fail.at) / 1000)) }, 200) }
+// Medals won in the workout just finished.
+const medalsWon = l => l.length ? `<section class="panel" id="emed"><h2>${plural(l.length, 'new medal')}</h2>${l.map(b => `<div class="mrw">${medalPic(b.m)}<span class="tx"><b>${esc(nameOf(b.id))}</b><small>${MEDALS[b.m][0]}, ${MEDALS[b.m][1].toLowerCase()} level</small></span><span class="mbv">+${b.pts}</span></div>`).join('')}</section>` : '';
+// Keeps the clock and the medals going while a hold is timed. It goes by the time it began, so it stays right after a reload.
+let failT; function failTick() { clearInterval(failT); failT = setInterval(() => { const el = $('flclock'), f = S.fail; if (!el || !f?.at) return clearInterval(failT); const s = (Date.now() - f.at) / 1000, n = Math.floor(s), t = s < 0 ? String(Math.ceil(-s)) : clock(n), say = s < 0 ? 'Get ready' : 'Hold on'; if (s >= LONG) return FAIL_ACTS.failstop(); if ($('flsay').textContent !== say) $('flsay').textContent = say; if (el.textContent === t) return; el.textContent = t; $('flmed').innerHTML = medalRow(f.id, f.w, n) }, 200) }
+// Going back gives up a hold being timed, and lets the screen turn off again.
+function leftFail() { if (S.fail && route() !== 'fail/' + S.fail.id) { if (S.fail.at) awake?.release().catch(() => {}); S.fail = null } }
+const mostOf = id => holds(id) ? 1800 : 500;
+function failTyped(t) { const f = S.fail; t.value = t.value.replace(/\D/g, '').slice(0, 4); f.r = Math.min(mostOf(f.id), +t.value || 0); $('flmed').innerHTML = medalRow(f.id, f.w, f.r); keepDraft() }
 const FAIL_ACTS = {
   failset() { setPref({ fail: failOn() ? 0 : 1 }); render() },
   failagain() { S.plan = { ...S.plan, again: (S.plan.again || 0) + 1 }; render() },
   failnot() { S.plan = { ...S.plan, nofail: !S.plan.nofail }; render() },
   failgo(b) { S.fail = null; S.pick = null; if (b.p && !cur()) setPref({ place: b.p }); go('fail/' + b.id) },
   failw(b) { S.fail.w = +b.n; render() },
-  failrep(b) { const f = S.fail; f.r = Math.max(1, Math.min(holds(f.id) ? 1800 : 500, f.r + +b.n)); render() },
-  failtime() { S.fail.at = Date.now(); render(); failTick(); scrollTo(0, 0) },
-  failstop() { const f = S.fail; f.r = Math.max(1, Math.floor((Date.now() - f.at) / 1000)); f.at = 0; render() },
-  failsave() { const f = S.fail, id = f.id; if (!cur()) begin(here()); const hs = failSets(id), high = highOf(hs), hadM = medalOf(hs), w = cur(), sid = uid(), m = medalFor(id, f.w, f.r), set = { p: w.p, s: w.id, ex: id, n: nameOf(id), w: f.w, r: f.r, u: unit(), t: Date.now(), f: 1, ...(m >= 0 ? { m } : {}) };
-    putSet(dayId(), sid, set); S.failed = { set, m, hadM, high, best: !high || beats(asSet(set), asSet(high)) }; S.fail = null; swap('failed'); scrollTo(0, 0) },
-  failon() { const id = S.failed.set.ex; S.failed = null; S.part = going()?.list.some(q => q.ex === id) ? 'plan' : null; leave() },
+  failrep(b) { const f = S.fail; f.r = Math.max(1, Math.min(mostOf(f.id), f.r + +b.n)); render() },
+  failtime() { S.fail.at = Date.now() + READY * 1000; render(); scrollTo(0, 0); stayOn() },
+  failstop() { const f = S.fail, n = Math.floor((Date.now() - f.at) / 1000); awake?.release().catch(() => {}); f.at = 0; if (n > 0) f.r = Math.min(LONG, n); render() },
+  failsave() { const f = S.fail, id = f.id; if (!f.r) return $('flr').focus(); if (!cur()) begin(here()); const hs = failSets(id), high = highOf(hs), hadM = medalOf(hs), w = cur(), sid = uid(), m = medalFor(id, f.w, f.r), set = { p: w.p, s: w.id, ex: id, n: nameOf(id), w: f.w, r: f.r, u: unit(), t: Date.now(), f: 1, ...medalAs(m) }, d = dayId(), plan = w.plan;
+    putSet(d, sid, set); const n = adjust(sid, id); S.failed = { d, sid, plan, done: n?.done, set, m, hadM, high, best: !high || beats(asSet(set), asSet(high)) }; S.fail = null; swap('failed'); scrollTo(0, 0) },
+  failundo() { const { d, sid, plan, set } = S.failed; if (plan) setPlan(set.s, plan); changeSet(d, sid, null); S.failed = null; S.fail = { id: set.ex, w: conv(set.w, set.u), r: set.r, at: 0 }; swap('fail/' + set.ex); scrollTo(0, 0) },
+  failskip() { const w = cur(), id = S.fail.id; setPlan(w.id, { ...w.plan, fail: '' }); S.fail = null; S.part = 'plan'; S.pick = { id }; S.focus = 1; leave() },
+  failon() { const id = S.failed.set.ex; if (S.failed.done && canBeBusy(here())) S.then = 'next'; S.failed = null; S.part = going()?.list.some(q => q.ex === id) ? 'plan' : null; leave() },
 };

@@ -14,6 +14,7 @@ Plain HTML, CSS and JavaScript, with no build step.
 - `total.js`: total lifted, and the things it is compared to, with their sources
 - `figures.js`: the how-to pictures, a jointed figure posed in 3D and drawn from any side
 - `plan.js`: planned workouts: which exercises to pick, swaps, suggested weights, and the muscle pictures
+- `mat.js`: mat workouts, Pilates moves, and stretching with its hands-free player
 - `#add=` links: open the app at `#add=` plus a backup file as base64url to offer a place to add. What follows `#` never reaches a server
 - `sw.js`: the offline copy and updates
 - `tools/stamp.js`: run `node tools/stamp.js` after any change, so phones notice the new release

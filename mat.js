@@ -143,8 +143,8 @@ const sessionPage = r => `<div class="head2">${backBar(`<button data-a="stdel" d
    G: { ids, what, s, i, side, on: ready, go or done, at: when this part began, stop: when it was paused or 0, from: when it all began, did, t: seconds stretched }. */
 let G = null, stT;
 function keepStretch() { try { if (G && G.on !== 'done') sessionStorage.setItem(PRE + 'stretch', JSON.stringify({ ...G, bar: '' })); else sessionStorage.removeItem(PRE + 'stretch'); } catch { } }
-// Carries on, paused, if Android reloaded the app in the middle.
-function findStretch() { let g = null; try { g = JSON.parse(sessionStorage.getItem(PRE + 'stretch')); } catch { } if (!isObj(g) || !okStretches(g.ids).length || g.ids.some(i => !stOf(i)) || !(g.i < g.ids.length) || Date.now() - g.at > 36e5) { G = null; return keepStretch(); } openStretch({ ...g, stop: g.stop || Math.max(g.at, Math.min(Date.now(), g.seen || g.at)) }); }
+// Carries on, paused, if Android reloaded the app in the middle. After an hour it saves what was done instead.
+function findStretch() { let g = null; try { g = JSON.parse(sessionStorage.getItem(PRE + 'stretch')); } catch { } if (!isObj(g) || !okStretches(g.ids).length || g.ids.some(i => !stOf(i)) || !(g.i < g.ids.length) || Date.now() - g.at > 36e5) { G = isObj(g) && +g.from && okStretches(g.did).length ? { ...g, did: okStretches(g.did) } : null; if (G) saveStretch(+(g.stop || g.seen || g.at) || g.from); G = null; return keepStretch(); } openStretch({ ...g, stop: g.stop || Math.max(g.at, Math.min(Date.now(), g.seen || g.at)) }); }
 const newStretch = (ids, what, s) => ({ ids, what, ...(s ? { s } : {}), i: 0, side: 1, on: 'ready', at: Date.now(), from: Date.now(), stop: 0, did: [], t: 0 });
 function openStretch(g) {
   G = g; delete G.bar; stayOn(); keepStretch(); $('hold')?.remove(); const el = document.createElement('dialog'); el.id = 'hold'; el.className = 'stp'; el.setAttribute('aria-label', 'Stretching'); el.addEventListener('cancel', e => { e.preventDefault(); A.stx(); }); el.addEventListener('close', () => { if (G) endStretch(); }); document.body.append(el);
@@ -153,7 +153,7 @@ function openStretch(g) {
 }
 function shutStretch() { clearInterval(stT); G = null; keepStretch(); awake?.release().catch(() => { }); awake = null; $('hold')?.remove(); render(); }
 // Saves what was done. Returns its id, or nothing when no stretch was held.
-function saveStretch() { if (!G.did.length) return; const id = uid(); put('stretches', id, { at: G.from, end: Date.now(), what: G.what, list: G.did, t: G.t, ...(G.s ? { s: G.s } : {}) }); return id; }
+function saveStretch(end = Date.now()) { if (!G.did.length) return; const id = uid(); put('stretches', id, { at: G.from, end, what: G.what, list: G.did, t: G.t, ...(G.s ? { s: G.s } : {}) }); return id; }
 // Stopped early, or closed by Android's back button.
 function endStretch() {
   if (G.on === 'done') return shutStretch(); const g = { ...G, stop: G.stop || Date.now() }, id = saveStretch(); shutStretch();

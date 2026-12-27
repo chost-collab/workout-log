@@ -391,7 +391,7 @@ function recBox(c){const p=pickFor(c);if(!p)return'';const m=recMore(p);
   return `<div class="recm" id="rec-${esc(c.id)}"><button class="row" data-a="openrec" data-id="${esc(c.id)}" id="ro-${esc(c.id)}"><span class="mus2">${p.areas.slice(0,4).map(muscles).join('')}</span><span class="tx"><span class="tag">Recommended</span><b>${areaWords(p.areas)}</b><span>${recSum(p)}</span>${m?`<span class="small soft">${m[0].toUpperCase()+m.slice(1)}</span>`:''}<small>${p.rec.why}</small></span></button><div class="btns"><button class="go once" data-a="startrec" data-id="${esc(c.id)}" id="rs-${esc(c.id)}">Start</button><button class="fill" data-a="openrec" data-id="${esc(c.id)}" id="rv-${esc(c.id)}">See or change</button></div></div>`}
 
 // The start screen: a card for each place.
-function start(){
+function start(){if(S.look)return F1[S.look]();
   const sv=S.saved&&group(S.saved),fresh=sv&&Date.now()-sv.sets.at(-1).t<LIMIT;
   return `<div class="top"><h1>Where are you working out?</h1><p class="soft">${goalN()?`${trainedIn(weekDays(0))} of ${plural(goalN(),'day')} done this week.`:'Start the workout picked for you, or do your own.'}</p></div>${notice()}${recapCard()}${timePick(minsPref())}${restPick()}<div class="cards">${places().map(c=>{const g=groups().find(g=>g.p===c.id),xs=boxes(c);
     return `<section class="card two"><header><span class="tx"><span class="nm">${esc(c.name)}</span><small>${g?'Last workout '+(g.d===dayId()?'today':esc(dayName(g.d))):'No workouts yet'}, ${plural(xs.length,'exercise')}</small></span><button data-a="editplace" data-id="${esc(c.id)}" id="ed-${esc(c.id)}" aria-label="Edit ${esc(c.name)}">Edit</button></header>${recBox(c)}<footer><button class="once" data-a="plan" data-id="${esc(c.id)}" id="pl-${esc(c.id)}" aria-label="Plan your own workout at ${esc(c.name)}">Plan my own</button><button class="once" data-a="start" data-id="${esc(c.id)}" id="go-${esc(c.id)}" aria-label="Just log sets at ${esc(c.name)}">Just log sets</button></footer></section>`}).join('')}</div>${savedCards()}<div class="addp">
@@ -981,7 +981,7 @@ function drawHold(){
   const key=on+H.side+extra;if(H.key!==key){H.key=key;$('hb').innerHTML=on==='ready'?`<button class="go" data-a="holdgo" id="holdgo">Start now</button>${H.side<2?`<button class="quiet" data-a="holdlog" id="holdlog">I’ve already done it, log ${secs(r)}</button>`:''}`:on==='go'?'<button class="fill" data-a="holdstop" id="holdstop">Stop</button>':`<button class="go" data-a="holdok" id="holdok">Done</button>${extra?'<button class="fill" data-a="holdmore" id="holdmore"></button>':''}`}
   if(extra)text('holdmore',`I kept going, log ${secs(H.got+n)}`)}
 
-const A={...SHOP_ACTS,...FIND_ACTS,...FAIL_ACTS,
+const A={fchip(b){S.fopen=S.fopen===b.k?'':b.k;render()},fplace(b){setPref({place:b.id});render()},fin(b){S.fin=b.id;render()},...SHOP_ACTS,...FIND_ACTS,...FAIL_ACTS,
  month(b){if(!b.m)return;S.allBests=0;swap('month/'+b.m)},
  allbests(){S.allBests=!S.allBests;render()},
  seerecap(b){setPref({recap:b.m});go('month/'+b.m)},

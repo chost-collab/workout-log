@@ -84,7 +84,7 @@ function matPlan(m) {
 /* ---------- pages ---------- */
 const optRow = (label, act, l, on, cls) => `<h2 id="h-${act}">${label}</h2><div class="opt mopt ${cls}" role="group" aria-labelledby="h-${act}">${l.map(([k, n]) => `<button data-a="${act}" data-k="${k}" id="${act}-${String(k).replace(/ /g, '-')}" aria-pressed="${on === k}">${n || k}</button>`).join('')}</div>`;
 const matCard = () => `<button class="matc" data-a="go" data-v="mat" id="matgo">${pic('pi-teaser')}<span class="tx"><b>On the mat</b><small>Mat workouts, Pilates and stretching</small></span><span aria-hidden="true">›</span></button>`;
-const endSwitch = (on, act) => swRow(act, on, 'Finish with stretches', on ? 'For the muscles you work, inside the time you picked' : 'Off unless you turn it on');
+const endSwitch = (on, act) => swRow(act, on, 'Finish with stretches');
 const stRow = (id, more = '') => { const s = stOf(id); return `<div class="prow"><button class="row" data-a="go" data-v="stretch/${id}" id="s-${id}" aria-label="How to do ${s.name}"><span class="th">${pic(id)}</span><span class="tx"><b>${s.name}</b><span>${STRETCH} seconds${s.sides ? ' each side' : ''}</span><small>Feel it in ${s.feel}</small></span></button>${more}</div>`; };
 const swapSt = (from, id) => `<button class="fill once" data-a="go" data-v="stswap/${from}/${id}" id="ws-${id}" aria-label="Swap ${stOf(id).name}">Swap</button>`;
 const pilTag = id => isPilates(id) ? '<i class="pil">Pilates</i> ' : '';

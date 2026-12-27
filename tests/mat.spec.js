@@ -85,3 +85,9 @@ test('how-to pages for Pilates and stretches, and a long title never widens the 
   for (const v of await page.evaluate(() => [...MATLIB.map(x => 'ex/' + x.id), ...STRETCHES.map(s => 'stretch/' + s.id)])) { await page.evaluate(v => go(v), v); await expect(page.locator('#fig svg').first().locator('path').first()).toBeAttached(); expect(await wide(), v).toBe(0); }
   await page.setViewportSize({ width: 340, height: 700 }); for (const v of ['mat', 'mat/stretch']) { await page.evaluate(v => go(v), v); expect(await wide(), v).toBe(0); } await page.evaluate(() => A.stgo()); await page.clock.runFor(100); expect(await page.evaluate(() => $('hold').scrollHeight - innerHeight)).toBeLessThanOrEqual(0);
 });
+
+test('Finish with stretches is only a name and a switch, on the picker and on the plan', async ({ page }) => {
+  await seed(page); await page.evaluate(() => { go('mat'); }); await expect(page.locator('#matend')).toHaveText('Finish with stretches'); await expect(page.locator('#matend')).toHaveAttribute('aria-checked', 'false');
+  await tap(page, '#matend'); await expect(page.locator('#matend')).toHaveText('Finish with stretches'); await expect(page.locator('#matend')).toHaveAttribute('aria-checked', 'true');
+  await tap(page, '#matmake'); await expect(page.locator('#planends')).toHaveText('Finish with stretches');
+});

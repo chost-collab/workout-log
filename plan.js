@@ -39,23 +39,24 @@ const LIKE = { press: ['incline', 'fly'], incline: ['press', 'fly'], fly: ['pres
 const TIMES = [[0, 'Any'], [20, '20 min'], [30, '30 min'], [45, '45 min'], [60, '60 min']];
 
 // Only built-in exercises have a movement. The user's own have none, so they are never picked or recommended.
-const bare = id => LIB.some(x => x.id === id) ? id.slice(2) : '';
+const bare = id => KNOWN.some(x => x.id === id) ? id.slice(2) : '';
 const moveOf = id => Object.hasOwn(MOVES, bare(id)) ? MOVES[bare(id)] : null;
 const oneSide = id => ONE_SIDE.includes(bare(id));
 // Seconds of rest: the length picked in the app, or by the exercise when that is 0 (count up).
 let chosenRest = 0;
 const restFor = id => chosenRest || (moveOf(id)?.[1] ? 120 : 90);
 // Timed holds. Their sets keep seconds in r, so everything below works in seconds for them.
-const holds = id => !!LIB.find(x => x.id === id)?.hold;
+const holds = id => !!KNOWN.find(x => x.id === id)?.hold;
 const newAim = id => holds(id) ? (['plank', 'dead-hang', 'wall-sit', 'glute-bridge-hold', 'dumbbell-hold'].includes(bare(id)) ? 30 : 20) : rangeFor(id)[0] + 2;
-const rangeFor = id => holds(id) ? [20, 60] : LIB.find(x => x.id === id)?.body ? [8, 15] : !moveOf(id) || moveOf(id)[1] ? [8, 12] : [10, 15];
+const rangeFor = id => KNOWN.find(x => x.id === id)?.range || (holds(id) ? [20, 60] : KNOWN.find(x => x.id === id)?.body ? [8, 15] : !moveOf(id) || moveOf(id)[1] ? [8, 12] : [10, 15]);
 const repsFor = id => rangeFor(id).join(' to ') + (holds(id) ? ' sec' : '');
 // On these the weight helps, so a harder set has less of it.
 const HELPS = ['assisted-pull-up'], helps = id => HELPS.includes(bare(id));
 // About 4 seconds a rep, on both sides where needed, plus rest.
 const setTime = id => (oneSide(id) ? 80 : 40) + restFor(id);
-// Adds 2 minutes for each exercise to set up and do a light warm-up set, and 1 minute to move to the next. list: [{ ex, sets }]
-const planTime = list => list.reduce((t, e) => t + 120 + e.sets * setTime(e.ex) - restFor(e.ex), 0) + Math.max(0, list.length - 1) * 60;
+// Adds time for each exercise to set up and do a light warm-up set, and half as much to move to the next. That is 2 minutes, or 20 seconds on the mat. list: [{ ex, sets }]
+let setUp = 120;
+const planTime = list => list.reduce((t, e) => t + setUp + e.sets * setTime(e.ex) - restFor(e.ex), 0) + Math.max(0, list.length - 1) * setUp / 2;
 const planMins = list => Math.max(1, Math.ceil(planTime(list) / 60));
 // The areas there are exercises for. have: [{ id, part }]
 const areasFor = have => Object.keys(AREAS).filter(a => have.some(e => e.part === a && moveOf(e.id)?.[2]));

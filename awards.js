@@ -146,7 +146,7 @@ function awards(workouts, now, swaps = {}, perKg = 1) {
   return { points: sum, level: levelAt(sum), got: got.reverse(), n, at, X, kg, week: wk, month: mo, done: done.reverse(), log: points, ranks, medals };
 }
 // Every exercise there is, with the person's own.
-const everyEx = () => [...LIB.map(x => x.id), ...Object.keys(all('exercises')).filter(id => !libOf(id))];
+const everyEx = () => [...LIB.map(x => x.id), ...MATLIB.map(x => x.id).filter(last), ...Object.keys(all('exercises')).filter(id => !libOf(id))];
 const allBadges = () => everyEx().length * EX_BADGES + total(TRACKS, q => q[3].length) + THINGS.length + Object.keys(SURPRISES).length;
 // The unfinished badges closest to being earned, as { ex or g, k, i, n, at }.
 function nearly(a, many = 3) {

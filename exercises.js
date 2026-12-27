@@ -141,6 +141,8 @@ const ANGLES={'bench-flat':['Flat','0°','L16 56 84 56,L28 56 28 82,L72 56 72 82
  'bench-decline':['Head down','Below flat','L16 70 84 42,L28 66 28 82,L72 48 72 82']};
 const PARTS=['Chest','Back','Legs','Arms','Shoulders','Core','Full body'];
 const LIB=EX.map(e=>({id:(e.pre||'x-')+e.id,name:e.name,g:e.g,since:e.since||1,part:e.part,body:e.body||0,hold:e.hold||0})),NEED=Object.fromEntries(EX.filter(e=>e.needs).map(e=>[(e.pre||'x-')+e.id,e.needs]));
+// Every exercise the app knows how to do: the built-in ones, and Pilates, which mat.js adds.
+const KNOWN=[...LIB];
 const NEWEST=Math.max(...LIB.map(x=>x.since)),HOW=Object.fromEntries(EX.map(e=>[e.id,e])),P=Object.fromEntries(EX.map(e=>[e.id,e.box??1]));
 
 // Lines for the bench position icons.

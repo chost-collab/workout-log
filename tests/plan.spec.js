@@ -137,7 +137,7 @@ test('every mix of areas and times gives a sensible plan, and suggestions stay w
   const bad = await page.evaluate(() => {
     const bad = [], areas = Object.keys(AREAS), all = LIB.map(x => ({ id: x.id, part: x.part }));
     for (const e of LIB) if (!moveOf(e.id)) bad.push('no movement: ' + e.id);
-    for (const id in MOVES) if (!LIB.some(x => bare(x.id) === id)) bad.push('unknown: ' + id);
+    for (const id in MOVES) if (!KNOWN.some(x => bare(x.id) === id)) bad.push('unknown: ' + id);
     for (const have of [all, all.filter(e => LIBID[e.id].g === 2), all.filter(e => LIBID[e.id].g < 1)]) {
       const can = areasFor(have);
       for (let m = 1; m < 64; m++) { const as = areas.filter((a, i) => m >> i & 1 && can.includes(a)); if (!as.length) continue;

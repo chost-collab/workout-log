@@ -1,5 +1,6 @@
 // QA checks of personal best moments, in the corners moments.spec.js leaves out.
 const { test, expect } = require('@playwright/test');
+const { toPlace } = require('./places');
 
 test.use({ viewport: { width: 412, height: 891 }, isMobile: true, hasTouch: true });
 let errors;
@@ -15,7 +16,7 @@ const seed = async (page, n, items = ['bench-press', 'goblet-squat']) => {
     for (let i = n; i > 0; i--) { const d = new Date(2026, 5, 5 - 2 * i, 17), t = +d; W['w' + i] = { p: 'g', n: 'Gym', at: t, end: t + 18e5 }; s(`day.${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`, { ['s' + i]: { p: 'g', s: 'w' + i, ex: 'x-bench-press', n: 'Bench press', w: 100, r: 10, u: 'kg', t: t + 6e4 } }); }
     s('workouts', W);
   }, [n, items]);
-  await page.reload(); await tap(page, '#go-g'); await tap(page, '#pt-all');
+  await page.reload(); await toPlace(page, 'g'); await tap(page, '#go-g'); await tap(page, '#pt-all');
 };
 const log = async (page, id, r, w) => { await tap(page, '#b-x-' + id); await tap(page, '#op' + r); await tap(page, '#op' + w); };
 
@@ -26,7 +27,7 @@ const past = (page, days, items, prefs = {}) => page.evaluate(([days, items, pre
   days.forEach(({ ago, l }, i) => { const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - ago, 12), o = {}; l.forEach(([ex, w, r], j) => { o[`s${i}-${j}`] = { p: 'g', s: 'w' + i, ex: 'x-' + ex, n: ex, w, r, u: 'kg', t: +d + j * 1000 }; }); W['w' + i] = { p: 'g', n: 'Gym', at: +d - 1000, end: +d + 18e5 }; s('day.' + d.toLocaleDateString('sv'), o); });
   s('workouts', W);
 }, [days, items, prefs]).then(() => page.reload());
-const go = async page => { await tap(page, '#go-g'); await tap(page, '#pt-all'); };
+const go = async page => { await toPlace(page, 'g'); await tap(page, '#go-g'); await tap(page, '#pt-all'); };
 const add = (page, ex, r, w) => page.evaluate(([ex, r, w]) => { noMoment(); addSet('x-' + ex, r, w); }, [ex, r, w]);
 
 test('on the assisted pull-up less help is a best, and more help is not', async ({ page }) => {

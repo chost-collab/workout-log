@@ -1,5 +1,6 @@
 // QA checks of timed holds, in the corners holds.spec.js leaves out.
 const { test, expect } = require('@playwright/test');
+const { toPlace } = require('./places');
 
 test.use({ viewport: { width: 412, height: 891 }, isMobile: true, hasTouch: true });
 let errors;
@@ -30,12 +31,12 @@ test('a dumbbell hold follows a change to pounds, and can be edited in History i
 });
 
 test('stopping the second side of a side plank keeps the shorter side, and the whole hold is kept if the phone was locked', async ({ page }) => {
-  await seed(page, ['side-plank']); await tap(page, '#go-h'); await tap(page, '#pt-all'); await tap(page, '#b-x-side-plank'); await tap(page, '#op1'); await page.clock.fastForward(52000); await page.clock.runFor(200);
+  await seed(page, ['side-plank']); await toPlace(page, 'h'); await tap(page, '#go-h'); await tap(page, '#pt-all'); await tap(page, '#b-x-side-plank'); await tap(page, '#op1'); await page.clock.fastForward(52000); await page.clock.runFor(200);
   expect(await today(page)).toEqual([['x-side-plank', 0, 20]]); await expect(page.locator('#hnum')).toHaveText('Done'); await expect(page.locator('#hsay')).toContainText('each side'); await expect(page.locator('#holdmore')).toHaveCount(0);
 });
 
 test('a hold still open when the workout ends itself logs nothing and says so', async ({ page }) => {
-  await seed(page, ['plank']); await tap(page, '#go-h'); await tap(page, '#pt-all'); await page.clock.fastForward(4 * 36e5 - 10000); await tap(page, '#b-x-plank'); await tap(page, '#op1'); await page.clock.runFor(60000);
+  await seed(page, ['plank']); await toPlace(page, 'h'); await tap(page, '#go-h'); await tap(page, '#pt-all'); await page.clock.fastForward(4 * 36e5 - 10000); await tap(page, '#b-x-plank'); await tap(page, '#op1'); await page.clock.runFor(60000);
   await expect(page.locator('#hold')).toHaveCount(0); expect(await today(page)).toEqual([]);
 });
 
@@ -53,6 +54,6 @@ test('a set of a plan changed from the hold to a warm-up or deleted is asked for
 
 // Not fixed yet: sideways, the button is below the screen.
 test('the hold screen fits a phone, held either way up', async ({ page }) => {
-  await seed(page, ['side-plank', 'dumbbell-hold']); await tap(page, '#go-h'); await tap(page, '#pt-all'); await tap(page, '#b-x-side-plank'); await tap(page, '#op1');
+  await seed(page, ['side-plank', 'dumbbell-hold']); await toPlace(page, 'h'); await tap(page, '#go-h'); await tap(page, '#pt-all'); await tap(page, '#b-x-side-plank'); await tap(page, '#op1');
   for (const s of [{ width: 412, height: 891 }, { width: 360, height: 640 }, { width: 891, height: 412 }]) { await page.setViewportSize(s); const b = await page.locator('#holdgo').boundingBox(); expect(b.y + b.height).toBeLessThanOrEqual(s.height); }
 });

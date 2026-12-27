@@ -1,5 +1,6 @@
 // Favourites: one starred list for every place, shown first in a workout.
 const { test, expect } = require('@playwright/test');
+const { toPlace } = require('./places');
 const fs = require('fs');
 
 test.use({ viewport: { width: 412, height: 891 }, isMobile: true, hasTouch: true });
@@ -15,29 +16,29 @@ const seed = async (page, more = {}) => {
 };
 const names = page => page.locator('.box .nm');
 const on = page => page.locator('.parts [aria-pressed=true]');
-const leave = async page => { await page.tap('#finish'); await page.waitForSelector('.cards'); };
+const leave = async page => { await page.tap('#finish'); await page.waitForSelector('#first'); };
 
 test('starring never logs, and the next workout opens on favourites', async ({ page }) => {
-  await seed(page); await page.tap('#go-g');
+  await seed(page); await toPlace(page, 'g'); await page.tap('#go-g');
   await expect(on(page)).toHaveText('All'); await expect(page.locator('.parts button').first()).toHaveText('Favourites');
   const star = await page.locator('#st-x-leg-press').boundingBox(); expect(Math.min(star.width, star.height)).toBeGreaterThanOrEqual(48);
   await page.tap('#st-x-leg-press'); await expect(page.locator('.ask')).toHaveCount(0); await expect(page.locator('#st-x-leg-press')).toHaveAttribute('aria-pressed', 'true');
   await expect(names(page)).toHaveCount(3); await page.tap('#pt-fav'); await expect(names(page)).toHaveText(['Leg press']);
-  await leave(page); await page.tap('#go-g'); await expect(on(page)).toHaveText('Favourites'); await expect(names(page)).toHaveText(['Leg press']);
+  await leave(page); await toPlace(page, 'g'); await page.tap('#go-g'); await expect(on(page)).toHaveText('Favourites'); await expect(names(page)).toHaveText(['Leg press']);
   await page.reload(); await expect(on(page)).toHaveText('Favourites');
-  await leave(page); await page.tap('#go-h'); await expect(on(page)).toHaveText('All');
+  await leave(page); await toPlace(page, 'h'); await page.tap('#go-h'); await expect(on(page)).toHaveText('All');
   await page.tap('#pt-fav'); await expect(page.locator('#nofav')).toContainText('No favourites at Home');
   await page.tap('#showall'); await expect(names(page)).toHaveCount(2);
 });
 
 test('an exercise starred once is a favourite everywhere', async ({ page }) => {
-  await seed(page); await page.tap('#go-h'); await page.tap('#pt-fav'); await expect(page.locator('#nofav')).toContainText('No favourites yet'); await page.tap('#pt-all');
+  await seed(page); await toPlace(page, 'h'); await page.tap('#go-h'); await page.tap('#pt-fav'); await expect(page.locator('#nofav')).toContainText('No favourites yet'); await page.tap('#pt-all');
   await page.tap('#h-x-biceps-curl'); await page.tap('#fb'); await expect(page.locator('#fb')).toHaveText('Remove from favourites');
-  await page.tap('#back'); await leave(page); await page.tap('#go-g'); await expect(names(page)).toHaveText(['Biceps curl']);
+  await page.tap('#back'); await leave(page); await toPlace(page, 'g'); await page.tap('#go-g'); await expect(names(page)).toHaveText(['Biceps curl']);
 });
 
 test('unstarring in Favourites removes the box, and can be undone', async ({ page }) => {
-  await seed(page, { favourites: { 'x-lat-pulldown': { at: 1 }, 'x-leg-press': { at: 2 } } }); await page.tap('#go-g');
+  await seed(page, { favourites: { 'x-lat-pulldown': { at: 1 }, 'x-leg-press': { at: 2 } } }); await toPlace(page, 'g'); await page.tap('#go-g');
   await page.tap('#st-x-lat-pulldown'); await expect(names(page)).toHaveText(['Leg press']); await expect(page.locator('#toast')).toContainText('Lat pulldown removed');
   await page.tap('#toast button'); await expect(names(page)).toHaveCount(2);
   await page.tap('#pt-all'); await page.tap('#st-x-lat-pulldown'); await expect(names(page)).toHaveCount(3);
@@ -45,7 +46,7 @@ test('unstarring in Favourites removes the box, and can be undone', async ({ pag
 
 test('a starred exercise the bench cannot do does not open Favourites', async ({ page }) => {
   await seed(page, { collections: { h: { name: 'Home', items: ['x-spider-curl', 'x-push-up'], kit: { u: 'kg', w: { dumbbell: [5] }, has: ['bench', 'bench-flat'] }, at: 1, seen: 99 } }, favourites: { 'x-spider-curl': { at: 1 } } });
-  await page.tap('#go-h'); await expect(on(page)).toHaveText('All');
+  await toPlace(page, 'h'); await page.tap('#go-h'); await expect(on(page)).toHaveText('All');
 });
 
 test('backups carry favourites, and older files leave them alone', async ({ page }) => {

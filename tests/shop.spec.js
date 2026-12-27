@@ -1,5 +1,6 @@
 // Shopping advice for a place with an equipment list.
 const { test, expect } = require('@playwright/test');
+const { toPlace } = require('./places');
 
 test.use({ viewport: { width: 412, height: 891 }, isMobile: true, hasTouch: true });
 let errors;
@@ -22,7 +23,7 @@ test('it picks weights from the gaps and the sets, and equipment from what it ad
 });
 
 test('the page says why and what it unlocks, with no links or prices', async ({ page }) => {
-  await seed(page, mine, { 'overhead-press': [10, 12], 'biceps-curl': [10, 15] }); await page.tap('#ed-h'); await expect(page.locator('#shoprow')).toContainText('First pick: pull-up bar'); await page.tap('#shoprow'); await page.tap('[id="by-db-12_5"]');
+  await seed(page, mine, { 'overhead-press': [10, 12], 'biceps-curl': [10, 15] }); await toPlace(page, 'h'); await page.tap('#ed-h'); await expect(page.locator('#shoprow')).toContainText('First pick: pull-up bar'); await page.tap('#shoprow'); await page.tap('[id="by-db-12_5"]');
   await expect(page.locator('.bd')).toContainText('from 10 straight to 16 kg, which is 60% more'); await page.tap('#by-bar'); await expect(page.locator('.unl button')).toHaveCount(4); await expect(page.locator('.bd')).toHaveCount(1);
   expect(await page.locator('main a').count()).toBe(0); expect(await page.locator('main').innerText()).not.toMatch(/£|\$/); await page.tap('#by-step'); await expect(page.locator('.bd')).toContainText('bottom stair');
   await page.tap('#un-x-step-up'); await expect(page.locator('h1')).toHaveText('Step-up');
@@ -39,8 +40,8 @@ test('having it adds it and its exercises, and it can be hidden, undone and kept
 });
 
 test('it is only for places with an equipment list, and works during a workout somewhere else', async ({ page }) => {
-  await seed(page, mine, { 'biceps-curl': [10, 15] }); await page.tap('#ed-g'); await expect(page.locator('#e-kit')).toBeVisible(); await expect(page.locator('#shoprow')).toHaveCount(0); await page.tap('#back');
-  await page.tap('#go-g'); await page.tap('#t-progress'); await page.tap('#shop-h'); await expect(page.locator('h1')).toHaveText('What to buy next'); await page.evaluate(() => { S.buy = 'barbell'; render(); }); await page.tap('#bought'); await expect(page.locator('#toast')).toContainText('Finish this workout first');
+  await seed(page, mine, { 'biceps-curl': [10, 15] }); await toPlace(page, 'g'); await page.tap('#ed-g'); await expect(page.locator('#e-kit')).toBeVisible(); await expect(page.locator('#shoprow')).toHaveCount(0); await page.tap('#back');
+  await toPlace(page, 'g'); await page.tap('#go-g'); await page.tap('#t-progress'); await page.tap('#shop-h'); await expect(page.locator('h1')).toHaveText('What to buy next'); await page.evaluate(() => { S.buy = 'barbell'; render(); }); await page.tap('#bought'); await expect(page.locator('#toast')).toContainText('Finish this workout first');
 });
 
 test('a plan at your own place never asks what is busy, and a gym still does', async ({ page }) => {

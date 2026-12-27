@@ -1,5 +1,6 @@
 // QA checks of the redesigned flow: back button, interrupted setup, hostile links, midnight and days with two places.
 const { test, expect } = require('@playwright/test');
+const { toPlace } = require('./places');
 
 test.use({ viewport: { width: 412, height: 891 }, isMobile: true, hasTouch: true });
 let errors;
@@ -9,8 +10,8 @@ test.afterEach(() => expect(errors).toEqual([]));
 const kit = (...has) => ({ u: 'kg', w: { dumbbell: [1, 4.5, 10, 15] }, has });
 const seed = async (page, collections) => { await page.evaluate(c => { localStorage.setItem('workoutlog.collections', JSON.stringify(c)); localStorage.setItem('workoutlog.prefs', '{"main":{"unit":"kg","place":"h"}}'); }, collections); await page.reload(); };
 const home = (page, k = kit(), items = ['x-biceps-curl']) => seed(page, { h: { name: 'Home', items, kit: k, at: 1, seen: 99 } });
-const go = (page, name) => page.tap(`.card:has(.nm:text-is("${name}")) [data-a=start]`);
-const finish = async page => { await page.tap('#finish'); await page.tap('#done'); await page.press('#edone', 'Enter'); await page.waitForSelector('.cards'); };
+const go = async (page, name) => { await toPlace(page, name); await page.tap('[data-a=start]'); };
+const finish = async page => { await page.tap('#finish'); await page.tap('#done'); await page.press('#edone', 'Enter'); await page.waitForSelector('#first'); };
 const log = async page => { await page.tap('#b-x-biceps-curl'); await page.tap('#op1'); await page.tap('#op1'); await page.clock.runFor(7000); };
 const openLink = async (page, b) => { await page.goto('about:blank'); await page.goto('./#add=' + Buffer.from(JSON.stringify({ format: 'workout-log-backup', v: 1, ...b })).toString('base64url')); };
 
@@ -35,7 +36,7 @@ test('after a reload during setup, Back does not reopen the setup', async ({ pag
   await page.tap('#newplace'); await page.fill('#cname', 'Park'); await page.tap('#named'); await expect(page.locator('#kitnext')).toBeVisible();
   await page.reload();
   // Either the setup is still there, or it is gone for good.
-  if (await page.locator('.cards').count()) { await page.goBack(); await page.waitForTimeout(300); await expect(page.locator('#cname')).toHaveCount(0); }
+  if (await page.locator('#first').count()) { await page.goBack(); await page.waitForTimeout(300); await expect(page.locator('#cname')).toHaveCount(0); }
 });
 
 for (const [what, b] of [
@@ -44,7 +45,7 @@ for (const [what, b] of [
 ]) test(`a link that names ${what} “constructor” cannot break the app`, async ({ page }) => {
   await home(page); await openLink(page, b);
   if (await page.locator('#addplace').isVisible()) await page.tap('#addplace');
-  await page.reload(); await expect(page.locator('.cards')).toBeVisible({ timeout: 1000 });
+  await page.reload(); await expect(page.locator('#first')).toBeVisible({ timeout: 1000 });
   expect(errors).toEqual([]);
 });
 
@@ -69,7 +70,7 @@ test('a set started before midnight and finished after counts for the new day', 
 test('editing exercises while the bench hides some does not remove the hidden ones', async ({ page }) => {
   const items = ['x-biceps-curl', 'x-incline-dumbbell-press'];
   await home(page, kit('bench', 'bench-flat'), items);
-  await expect(page.locator('.card')).toContainText('1 exercise');
+  await expect(page.locator('.setup')).toContainText('1 exercise');
   await page.tap('[data-a=editplace]'); await page.tap('#e-items'); await page.tap('#a-x-push-up'); await page.tap('#saveplace'); await expect(page.locator('#rename')).toBeVisible();
   expect(await page.evaluate(() => JSON.parse(localStorage['workoutlog.collections']).h.items)).toEqual([...items, 'x-push-up']);
 });
@@ -77,9 +78,9 @@ test('editing exercises while the bench hides some does not remove the hidden on
 test('quick repeated taps on Save make one place, and on Back stop at the main screen', async ({ page }) => {
   const mash = async id => { const b = await page.locator(id).boundingBox(); for (let i = 0; i < 3; i++) await page.touchscreen.tap(b.x + 30, b.y + 20); };
   await page.tap('#fg'); await page.tap('#a-x-leg-press'); await mash('#saveplace');
-  await expect(page.locator('.card .nm')).toHaveText(['Gym']);
+  await expect(page.locator('.places [aria-pressed]')).toHaveText(['Gym']);
   await page.tap('[data-a=editplace]'); await page.tap('#e-items'); await mash('#back');
-  await expect(page.locator('.cards')).toBeVisible();
+  await expect(page.locator('#first')).toBeVisible();
 });
 
 test('a half-finished setup survives a reload, and can be picked up after leaving', async ({ page }) => {

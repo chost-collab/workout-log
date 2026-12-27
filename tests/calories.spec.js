@@ -1,5 +1,6 @@
 // Calorie estimates. All the details here are made up.
 const { test, expect } = require('@playwright/test');
+const { toPlace } = require('./places');
 const fs = require('fs');
 
 test.use({ viewport: { width: 412, height: 891 }, isMobile: true, hasTouch: true });
@@ -15,7 +16,7 @@ const minutes = async (page, n) => { await page.clock.fastForward(n * 60000 - 20
 const type = async (page, h, w, y) => { await page.fill('#me-h', h); await page.fill('#me-w', w); await page.fill('#me-y', y); };
 
 test('details are asked for from the Finish page, checked, and bring back calories', async ({ page }) => {
-  await seed(page); await page.tap('#go-g'); await log(page); await minutes(page, 29); await log(page); await page.tap('#finish');
+  await seed(page); await toPlace(page, 'g'); await page.tap('#go-g'); await log(page); await minutes(page, 29); await log(page); await page.tap('#finish');
   await page.tap('#seecal'); await type(page, '18', '80,5', '96'); await page.tap('#saveme');
   await expect(page.locator('.err')).toHaveCount(3); expect(await get(page, 'me')).toEqual({});
   await type(page, '180', '80,5', '1996'); await page.tap('#sex-x'); await page.tap('#saveme');
@@ -24,7 +25,7 @@ test('details are asked for from the Finish page, checked, and bring back calori
 });
 
 test('calories follow the effort, and are kept with the workout', async ({ page }) => {
-  await seed(page, { me }); await page.tap('#go-g'); await log(page); await page.tap('#finish');
+  await seed(page, { me }); await toPlace(page, 'g'); await page.tap('#go-g'); await log(page); await page.tap('#finish');
   await expect(page.locator('#cal')).toHaveText('Too short to estimate yet'); await page.tap('#keep');
   await minutes(page, 60); await log(page); await page.tap('#finish');
   await expect(page.locator('#cal')).toHaveText('About 260 calories'); await expect(page.locator('#ef-normal')).toHaveAttribute('aria-pressed', 'true');
@@ -36,13 +37,13 @@ test('calories follow the effort, and are kept with the workout', async ({ page 
 });
 
 test('reopening works the calories out again', async ({ page }) => {
-  await seed(page, { me }); await page.tap('#go-g'); await log(page); await minutes(page, 30); await log(page); await page.tap('#finish'); await page.tap('#ef-hard'); await page.tap('#done'); await page.press('#edone', 'Enter');
+  await seed(page, { me }); await toPlace(page, 'g'); await page.tap('#go-g'); await log(page); await minutes(page, 30); await log(page); await page.tap('#finish'); await page.tap('#ef-hard'); await page.tap('#done'); await page.press('#edone', 'Enter');
   await expect(page.locator('#saved')).toContainText('about 190 calories'); await page.tap('#reopen'); await minutes(page, 30); await log(page); await page.tap('#finish');
   await expect(page.locator('#cal')).toHaveText('About 370 calories');
 });
 
 test('a workout that finishes itself counts as Normal, up to its last set', async ({ page }) => {
-  await seed(page, { me }); await page.tap('#go-g'); await log(page); await minutes(page, 60); await log(page); await page.tap('#finish'); await page.tap('#ef-max'); await minutes(page, 241);
+  await seed(page, { me }); await toPlace(page, 'g'); await page.tap('#go-g'); await log(page); await minutes(page, 60); await log(page); await page.tap('#finish'); await page.tap('#ef-max'); await minutes(page, 241);
   await expect(page.locator('#saved')).toContainText('about 260 calories');
 });
 

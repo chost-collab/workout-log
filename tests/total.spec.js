@@ -1,5 +1,6 @@
 // Total lifted on Progress, and the factory reset in Settings.
 const { test, expect } = require('@playwright/test');
+const { toPlace } = require('./places');
 const fs = require('fs');
 
 test.use({ viewport: { width: 412, height: 891 }, isMobile: true, hasTouch: true });
@@ -75,7 +76,7 @@ test('the reset page lists what goes, and keeping or going back changes nothing'
 test('erasing removes only this app’s data, and it stays gone', async ({ page }) => {
   await seed(page, [[0, C, 40, 10]]);
   await page.evaluate(async () => { localStorage.setItem('cycle.timer', 'keep'); localStorage.setItem('workout', 'keep'); localStorage.setItem('workoutlog.old', '1'); sessionStorage.setItem('cycle.s', 'keep'); await (await caches.open('cycle-v1')).put('/x', new Response('keep')); });
-  await page.tap('#t-home'); await page.tap('#go-g'); await reset(page); // leaves a workout going
+  await page.tap('#t-home'); await toPlace(page, 'g'); await page.tap('#go-g'); await reset(page); // leaves a workout going
   await page.waitForTimeout(900); await page.tap('#erase'); await expect(page.locator('#erased')).toHaveText('Everything has been erased.'); await expect(page.locator('h1')).toHaveText('Where do you train?');
   expect(await mine(page)).toEqual([]);
   expect(await page.evaluate(async () => [localStorage.getItem('cycle.timer'), localStorage.getItem('workout'), sessionStorage.getItem('cycle.s'), await caches.has('cycle-v1')])).toEqual(['keep', 'keep', 'keep', true]);

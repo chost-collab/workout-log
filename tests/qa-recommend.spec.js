@@ -1,5 +1,6 @@
 // QA checks on the workout recommended for each place. Made-up places and workouts.
 const { test, expect } = require('@playwright/test');
+const { toPlace } = require('./places');
 
 test.use({ viewport: { width: 412, height: 891 }, isMobile: true, hasTouch: true });
 let errors;
@@ -36,7 +37,7 @@ test('the day after everything was trained it does not offer all of it again', a
 });
 
 test('Try another does something, or is not there', async ({ page }) => {
-  await seed(page, ['bench-press'], []); await tap(page, '#rv-g'); await expect(page.locator('#startplan')).toBeVisible();
+  await seed(page, ['bench-press'], []); await toPlace(page, 'g'); await tap(page, '#rv-g'); await expect(page.locator('#startplan')).toBeVisible();
   if (await page.locator('#otherrec').count()) { await tap(page, '#otherrec'); await expect(page.locator('#toast')).toBeVisible(); }
 });
 

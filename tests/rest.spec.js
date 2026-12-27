@@ -1,5 +1,6 @@
 // The rest timer, the week on History and the body weight log.
 const { test, expect } = require('@playwright/test');
+const { toPlace } = require('./places');
 const fs = require('fs');
 
 test.use({ viewport: { width: 412, height: 891 }, isMobile: true, hasTouch: true });
@@ -20,8 +21,11 @@ const log = async page => { await page.tap('#b-' + C); await page.tap('#op1'); a
 const bar = page => page.locator('#resting'), left = page => page.locator('#restleft');
 
 /* ---------- rest timer ---------- */
+// Rest is picked on the first screen, behind its button.
+const rest = async (page, n) => { await page.tap('#oc-rest'); await page.tap('#rl-' + n); await expect(page.locator('#rl-' + n)).toHaveCount(0); };
+
 test('the rest counts down, can be changed or skipped, and turns orange when it is over', async ({ page }) => {
-  await seed(page); await page.tap('#rl-60'); await tap(page, '#go-g'); await expect(bar(page)).toBeHidden(); await log(page);
+  await seed(page); await rest(page, 60); await toPlace(page, 'g'); await tap(page, '#go-g'); await expect(bar(page)).toBeHidden(); await log(page);
   await expect(left(page)).toHaveText(/^(1:00|0:5\d)$/); await expect(bar(page)).toContainText('rest left'); await page.tap('#restmore'); await expect(left(page)).toHaveText(/^1:1\d$/); await page.tap('#restless'); await page.tap('#restless'); await expect(left(page)).toHaveText(/^0:[34]\d$/);
   await page.reload(); await expect(left(page)).toHaveText(/^0:[34]\d$/); // the change is kept too
   await page.clock.runFor(60000); await expect(bar(page)).toHaveClass(/over/); await expect(bar(page)).toContainText('over. Time for your next set'); await expect(page.locator('#restmore')).toBeHidden();
@@ -30,15 +34,15 @@ test('the rest counts down, can be changed or skipped, and turns orange when it 
 });
 
 test('count up never turns orange, and the choice is remembered', async ({ page }) => {
-  await seed(page); await expect(page.locator('#rl-90')).toHaveAttribute('aria-pressed', 'true'); await page.tap('#rl-0'); await page.reload(); await expect(page.locator('#rl-0')).toHaveAttribute('aria-pressed', 'true');
-  await tap(page, '#go-g'); await log(page); await expect(bar(page)).toContainText('resting'); const grey = await bar(page).evaluate(e => getComputedStyle(e).backgroundColor);
+  await seed(page); await expect(page.locator('#oc-rest')).toContainText('1½ min rest'); await rest(page, 0); await page.reload(); await expect(page.locator('#oc-rest')).toContainText('Rest counts up');
+  await toPlace(page, 'g'); await tap(page, '#go-g'); await log(page); await expect(bar(page)).toContainText('resting'); const grey = await bar(page).evaluate(e => getComputedStyle(e).backgroundColor);
   for (const min of [2, 10, 30]) { await page.clock.runFor(min * 6e4); await expect(bar(page)).toBeVisible(); await expect(bar(page)).not.toHaveClass(/over/); expect(await bar(page).evaluate(e => getComputedStyle(e).backgroundColor)).toBe(grey); }
   await expect(left(page)).toHaveText(/^42:/); await expect(page.locator('#restline')).toBeHidden(); await page.reload(); await expect(left(page)).toHaveText(/^42:/);
 });
 
 test('plan times use the rest that was picked', async ({ page }) => {
   await seed(page); const mins = async n => { await page.tap('#rl-' + n); return Number((await page.textContent('#plansum')).match(/About (\d+) min/)[1]); };
-  await tap(page, '#pl-g'); await page.tap('#ar-Chest'); await page.tap('#ar-Legs'); await tap(page, '#makeplan'); const [a, b, c, up] = [await mins(60), await mins(90), await mins(120), await mins(0)];
+  await toPlace(page, 'g'); await tap(page, '#pl-g'); await page.tap('#ar-Chest'); await page.tap('#ar-Legs'); await tap(page, '#makeplan'); const [a, b, c, up] = [await mins(60), await mins(90), await mins(120), await mins(0)];
   expect(a).toBeLessThan(b); expect(b).toBeLessThan(c); expect(up).toBe(c); // all of these are big moves, 2 minutes by the app's own rule
 });
 
@@ -71,11 +75,11 @@ test('the charts, the list and deleting an entry', async ({ page }) => {
 });
 
 test('body weights are in the backup, come back after a factory reset, and bad ones are dropped', async ({ page }) => {
-  await seed(page, [[1, C, 40, 10]], { me, weights }); await page.tap('#rl-120'); await page.tap('#t-settings'); await page.tap('#reset'); await expect(page.locator('.wipe')).toContainText('2 body weights you saved');
+  await seed(page, [[1, C, 40, 10]], { me, weights }); await rest(page, 120); await page.tap('#t-settings'); await page.tap('#reset'); await expect(page.locator('.wipe')).toContainText('2 body weights you saved');
   const [d] = await Promise.all([page.waitForEvent('download'), page.tap('#keepcopy')]), text = fs.readFileSync(await d.path(), 'utf8'); await calm(page); await page.tap('#erase'); await expect(page.locator('#erased')).toBeVisible(); expect(await get(page, 'weights')).toEqual({});
   const o = JSON.parse(text); Object.assign(o.weights, { '2026-13-40': { w: 70, u: 'kg' }, '2026-06-02': { w: 5, u: 'kg' }, x: { w: 70 } });
   await page.locator('input[type=file]').first().setInputFiles({ name: 'b.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(o)) }); await expect(page.locator('dialog')).toContainText('2 body weights'); await page.tap('#restore');
-  expect(await get(page, 'weights')).toEqual(weights); await page.tap('#t-home'); await expect(page.locator('#rl-120')).toHaveAttribute('aria-pressed', 'true');
+  expect(await get(page, 'weights')).toEqual(weights); await page.tap('#t-home'); await expect(page.locator('#oc-rest')).toContainText('2 min rest');
 });
 
 test('restoring an older backup keeps the weight from a later weigh-in', async ({ page }) => {

@@ -1,5 +1,6 @@
 // Planned workouts: making a plan, swapping, what's next, and weights that adjust.
 const { test, expect } = require('@playwright/test');
+const { toPlace } = require('./places');
 const fs = require('fs');
 
 test.use({ viewport: { width: 412, height: 891 }, isMobile: true, hasTouch: true });
@@ -18,14 +19,14 @@ const live = async page => Object.values(await get(page, 'workouts')).find(w => 
 // Buttons that bring up another page ignore quick extra taps, so wait like a person would.
 const calm = page => page.waitForTimeout(900);
 const tap = async (page, s) => { await page.tap(s); await calm(page); };
-const plan = async (page, place, areas, min = 0) => { await tap(page, '#pl-' + place); for (const a of areas) await page.tap('#ar-' + a); await page.tap('#li-' + min); await tap(page, '#makeplan'); };
+const plan = async (page, place, areas, min = 0) => { await toPlace(page, place); await tap(page, '#pl-' + place); for (const a of areas) await page.tap('#ar-' + a); await page.tap('#li-' + min); await tap(page, '#makeplan'); };
 const log = async (page, id, r = 1, w = 1) => { await page.tap('#b-x-' + id); await page.tap('#op' + r); await page.tap('#op' + w); await calm(page); };
 const other = async (page, id, r) => { await page.tap('#b-x-' + id); await page.tap('#ot'); await page.fill('#vr', String(r)); await page.tap('#logother'); await calm(page); };
 const names = page => page.locator('.grid .nm').allTextContents();
 
 test('a plan is made, swapped, started and carried through to History', async ({ page }) => {
   await seed(page, history);
-  await tap(page, '#pl-g'); await expect(page.locator('#makeplan')).toHaveCount(0); await expect(page.locator('.areas button')).toHaveText(['Legs', 'Chest', 'Back']);
+  await toPlace(page, 'g'); await tap(page, '#pl-g'); await expect(page.locator('#makeplan')).toHaveCount(0); await expect(page.locator('.areas button')).toHaveText(['Legs', 'Chest', 'Back']);
   await page.tap('#fullbody'); await expect(page.locator('.areas [aria-pressed=true]')).toHaveCount(3); await page.tap('#ar-Legs'); await page.tap('#li-45'); await tap(page, '#makeplan');
   await expect(page.locator('h1')).toHaveText('Chest and back'); await expect(page.locator('#plansum')).toHaveText('About 44 min, 5 exercises, 17 sets');
   await expect(page.locator('#p-x-chest-press-machine')).toContainText('4 sets of 8 to 12, 42.5 kgUp from 40 kg: you hit every rep last time');
@@ -49,7 +50,7 @@ test('a plan is made, swapped, started and carried through to History', async ({
   await page.tap('#finish'); await expect(page.locator('main')).toContainText('13 planned sets left. You can finish now anyway.'); await tap(page, '#done'); await page.press('#edone', 'Enter');
   await page.tap('#reopen'); await expect(page.locator('#today')).toContainText('Your plan 1 of 14 sets');
   // Tapping a place still starts without a plan.
-  await page.tap('#finish'); await tap(page, '#done'); await page.press('#edone', 'Enter'); await page.tap('#go-g'); await expect(page.locator('#pt-plan')).toHaveCount(0); await expect(page.locator('#today')).toContainText('No sets yet');
+  await page.tap('#finish'); await tap(page, '#done'); await page.press('#edone', 'Enter'); await toPlace(page, 'g'); await page.tap('#go-g'); await expect(page.locator('#pt-plan')).toHaveCount(0); await expect(page.locator('#today')).toContainText('No sets yet');
 });
 
 test('what’s next opens when an exercise is done, and only changes the order', async ({ page }) => {
@@ -101,7 +102,7 @@ test('swapping midway keeps the sets already done and plans the rest', async ({ 
 });
 
 test('quick double taps don’t press what comes next', async ({ page }) => {
-  await seed(page, history); await tap(page, '#pl-g'); await page.tap('#ar-Chest');
+  await seed(page, history); await toPlace(page, 'g'); await tap(page, '#pl-g'); await page.tap('#ar-Chest');
   const twice = async s => { const b = await page.locator(s).boundingBox(), x = b.x + b.width / 2, y = b.y + b.height / 2; await page.touchscreen.tap(x, y); await page.touchscreen.tap(x, y); await calm(page); };
   await twice('#makeplan'); await expect(page.locator('#startplan')).toBeVisible();
   await twice('.prow .fill >> nth=0'); await expect(page.locator('#leaveout')).toBeVisible();
@@ -125,10 +126,10 @@ test('plans travel in backups, and bad ones are left out', async ({ page }, info
 
 test('an exercise taken off the place drops out of the plan, and a place with nothing to plan says so', async ({ page }) => {
   await seed(page, { ...history, collections: { ...places, m: { name: 'Mine', items: ['u-mine1'], kit: null, at: 3 } } });
-  await tap(page, '#pl-m'); await expect(page.locator('h1')).toHaveText('Nothing to plan with yet'); await page.tap('#back');
+  await toPlace(page, 'm'); await tap(page, '#pl-m'); await expect(page.locator('h1')).toHaveText('Nothing to plan with yet'); await page.tap('#back');
   await plan(page, 'g', ['Chest']); await tap(page, '#startplan'); await tap(page, '.rec'); const n = await page.locator('.box').count();
   await page.evaluate(() => { const k = 'workoutlog.collections', c = JSON.parse(localStorage[k]); c.g.items = c.g.items.filter(i => i !== 'x-pec-fly-machine'); localStorage[k] = JSON.stringify(c); }); await page.reload();
-  await expect(page.locator('.box')).toHaveCount(n - 1); await page.tap('#finish'); await expect(page.locator('.cards')).toBeVisible();
+  await expect(page.locator('.box')).toHaveCount(n - 1); await page.tap('#finish'); await expect(page.locator('#first')).toBeVisible();
   await page.tap('#toast button'); await expect(page.locator('#pt-plan')).toBeVisible(); // Cancel can be undone
 });
 
@@ -165,8 +166,8 @@ const bench = (...has) => ({ ...places, h: { ...places.h, items: ['x-incline-dum
 
 test('a plan can keep the bench in one position, and says when a swap moves it', async ({ page }) => {
   await seed(page, { collections: bench('bench-flat', 'bench-low', 'bench-mid') });
-  await tap(page, '#pl-g'); await expect(page.locator('.bens')).toHaveCount(0); await page.tap('#back');
-  await tap(page, '#pl-h'); await expect(page.locator('.bens button')).toHaveText(['Any position', 'Flat', 'Low slope', 'Medium slope']); await page.tap('#kb-bench-low'); await page.reload(); await expect(page.locator('#kb-bench-low')).toHaveAttribute('aria-pressed', 'true');
+  await toPlace(page, 'g'); await tap(page, '#pl-g'); await expect(page.locator('.bens')).toHaveCount(0); await page.tap('#back');
+  await toPlace(page, 'h'); await tap(page, '#pl-h'); await expect(page.locator('.bens button')).toHaveText(['Any position', 'Flat', 'Low slope', 'Medium slope']); await page.tap('#kb-bench-low'); await page.reload(); await expect(page.locator('#kb-bench-low')).toHaveAttribute('aria-pressed', 'true');
   await page.tap('#ar-Chest'); await page.tap('#ar-Arms'); await tap(page, '#makeplan'); await expect(page.locator('#benchline')).toHaveText('Bench stays at low slope'); await expect(page.locator('#nobench')).toHaveText('You have nothing for arms with the bench at low slope.');
   await expect(page.locator('#p-x-incline-dumbbell-press')).toBeVisible(); await expect(page.locator('#p-x-bench-fly')).toHaveCount(0);
   await tap(page, '#sx-x-incline-dumbbell-press'); await expect(page.locator('.gh').last()).toHaveText('Means moving the bench'); await expect(page.locator('#to-x-bench-fly')).toContainText('Bench to flat.');
@@ -178,32 +179,32 @@ test('a plan can keep the bench in one position, and says when a swap moves it',
 
 test('nothing possible at that bench position says so instead of making an empty plan', async ({ page }) => {
   const c = bench('bench-flat', 'bench-upright'); c.h.items = ['x-seated-shoulder-press', 'x-bench-fly']; await seed(page, { collections: c });
-  await tap(page, '#pl-h'); await page.tap('#kb-bench-flat'); await page.tap('#ar-Shoulders'); await tap(page, '#makeplan'); await expect(page.locator('#nobench')).toContainText('nothing for shoulders'); await expect(page.locator('#startplan')).toHaveCount(0);
+  await toPlace(page, 'h'); await tap(page, '#pl-h'); await page.tap('#kb-bench-flat'); await page.tap('#ar-Shoulders'); await tap(page, '#makeplan'); await expect(page.locator('#nobench')).toContainText('nothing for shoulders'); await expect(page.locator('#startplan')).toHaveCount(0);
 });
 
 test('the planning page fits one screen with every bench position ticked', async ({ page }) => {
   const c = bench('bench-flat', 'bench-low', 'bench-mid', 'bench-steep', 'bench-upright', 'bench-decline'); c.h.items.push('x-goblet-squat', 'x-sit-up'); await seed(page, { collections: c });
-  await page.setViewportSize({ width: 412, height: 800 }); await tap(page, '#pl-h'); await page.tap('#ar-Chest'); await expect(page.locator('.bens button')).toHaveCount(7); await expect(page.locator('.areas button')).toHaveCount(6);
+  await page.setViewportSize({ width: 412, height: 800 }); await toPlace(page, 'h'); await tap(page, '#pl-h'); await page.tap('#ar-Chest'); await expect(page.locator('.bens button')).toHaveCount(7); await expect(page.locator('.areas button')).toHaveCount(6);
   const [text, foot] = await page.evaluate(() => [document.querySelector('.bens+p').getBoundingClientRect().bottom, document.querySelector('.foot').getBoundingClientRect().top]); expect(text).toBeLessThanOrEqual(foot);
   expect(await page.evaluate(() => document.documentElement.scrollHeight - innerHeight)).toBeLessThanOrEqual(0);
 });
 
 test('a bench list from before medium slope gets it once if steep was ticked', async ({ page }) => {
   const c = bench('bench-steep'); delete c.h.kit.mid; await seed(page, { collections: c });
-  await page.tap('#ed-h'); await page.tap('#e-kit'); await expect(page.locator('#g-bench-mid')).toHaveAttribute('aria-pressed', 'true');
+  await toPlace(page, 'h'); await page.tap('#ed-h'); await page.tap('#e-kit'); await expect(page.locator('#g-bench-mid')).toHaveAttribute('aria-pressed', 'true');
   await page.tap('#g-bench-mid'); await page.tap('#kitnext'); await page.reload(); expect(await page.evaluate(() => here().kit.has)).toEqual(['bench', 'bench-steep']);
   expect(await page.evaluate(() => readBackup(JSON.stringify({ format: FORMAT, v: 1, collections: { a: { name: 'A', items: [], kit: { u: 'kg', w: {}, has: ['bench', 'bench-steep'] } }, b: { name: 'B', items: [], kit: { u: 'kg', w: {}, has: ['bench', 'bench-steep'], mid: 1 } } } })).collections).then(o => [o.a.kit.has, o.b.kit.has])).toEqual([['bench', 'bench-steep', 'bench-mid'], ['bench', 'bench-steep']]);
 });
 
 test('a full body plan uses the bench it asks to keep in place', async ({ page }) => {
   const c = bench('bench-flat', 'bench-low', 'bench-mid'); c.h.items = ['x-incline-dumbbell-press', 'x-dumbbell-floor-press', 'x-goblet-squat', 'x-dumbbell-row', 'x-arnold-press', 'x-biceps-curl', 'x-sit-up']; await seed(page, { collections: c });
-  await tap(page, '#pl-h'); await page.tap('#kb-bench-low'); await page.tap('#fullbody'); await tap(page, '#makeplan');
+  await toPlace(page, 'h'); await tap(page, '#pl-h'); await page.tap('#kb-bench-low'); await page.tap('#fullbody'); await tap(page, '#makeplan');
   await expect(page.locator('#benchline')).toHaveText('Bench stays at low slope'); await expect(page.locator('#p-x-incline-dumbbell-press')).toBeVisible(); await expect(page.locator('#p-x-dumbbell-floor-press')).toHaveCount(0);
 });
 
 test('restoring an older backup keeps the bench position chosen since', async ({ page }) => {
   await seed(page, { collections: bench('bench-flat', 'bench-low') }); const old = await page.evaluate(() => backupText());
-  await tap(page, '#pl-h'); await page.tap('#kb-bench-low'); await page.evaluate(t => { restore(readBackup(t)); }, old);
+  await toPlace(page, 'h'); await tap(page, '#pl-h'); await page.tap('#kb-bench-low'); await page.evaluate(t => { restore(readBackup(t)); }, old);
   expect((await get(page, 'collections')).h.keep).toBe('bench-low');
 });
 

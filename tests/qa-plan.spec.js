@@ -1,6 +1,7 @@
 // QA checks of planned workouts: fixing mistakes, undo, swaps, and closing the app midway.
 // Tests marked `test.fail` describe a known bug. Once it is fixed, change `test.fail` to `test` in the same commit.
 const { test, expect } = require('@playwright/test');
+const { toPlace } = require('./places');
 const fs = require('fs');
 
 test.use({ viewport: { width: 412, height: 891 }, isMobile: true, hasTouch: true });
@@ -20,7 +21,7 @@ const get = (page, k) => page.evaluate(k => JSON.parse(localStorage.getItem('wor
 const live = async page => Object.values(await get(page, 'workouts')).find(w => !w.end);
 // Buttons that bring up another page ignore quick extra taps, so wait like a person would.
 const tap = async (page, s) => { await page.tap(s); await page.waitForTimeout(900); };
-const plan = async (page, place, ...areas) => { await tap(page, '#pl-' + place); for (const a of areas) await page.tap('#ar-' + a); await tap(page, '#makeplan'); };
+const plan = async (page, place, ...areas) => { await toPlace(page, place); await tap(page, '#pl-' + place); for (const a of areas) await page.tap('#ar-' + a); await tap(page, '#makeplan'); };
 const start = async page => { await seed(page, history); await plan(page, 'g', 'Chest', 'Back'); await tap(page, '#startplan'); await tap(page, '.rec'); };
 const log = async (page, id) => { await page.tap('#b-x-' + id); await page.tap('#op1'); await tap(page, '#op1'); };
 const typed = async (page, id, r, w) => { await page.tap('#b-x-' + id); await page.tap('#ot'); await page.fill('#vr', String(r)); await page.fill('#vw', String(w)); await tap(page, '#logother'); };
@@ -75,7 +76,7 @@ test('closing the app while swapping or choosing what is next loses nothing', as
 
 test('a planned workout left for four hours finishes, even from the swap page', async ({ page }) => {
   await start(page); await log(page, chest); await tap(page, '#sx-x-lat-pulldown'); await page.clock.fastForward(4.1 * 36e5); await page.clock.runFor(3000);
-  await expect(page.locator('.cards')).toBeVisible(); await expect(page.locator('#saved')).toContainText('1 set');
+  await expect(page.locator('#first')).toBeVisible(); await expect(page.locator('#saved')).toContainText('1 set');
 });
 
 test('restoring an older backup leaves the planned workout going on alone', async ({ page }) => {

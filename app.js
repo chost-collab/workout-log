@@ -260,7 +260,7 @@ function leave(n=depth()){
   if(leaving)return;const to=route().startsWith('place/')&&n===1&&!cur()?'place':'';
   if(!depth())return swap(to);
   leaving=true;history.go(-n);setTimeout(()=>{if(leaving){leaving=false;swap('')}},1000)}
-function arrived(){leaving=false;leftFind();leftFail();FIG=S.pairing=null;S.goal=0;if(S.erased&&route())history.replaceState(history.state,'','#');// the page underneath could be Settings or an old #add= link
+function arrived(){leaving=false;S.opt='';leftFind();leftFail();FIG=S.pairing=null;S.goal=0;if(S.erased&&route())history.replaceState(history.state,'','#');// the page underneath could be Settings or an old #add= link
   if(!route())S.plan=null;if(readLink())return;
   if(!route().startsWith('new')&&!route().startsWith('place/')&&D){
     const d=D;D=null;
@@ -326,7 +326,7 @@ const canSaved=o=>{const c=places().find(c=>c.id===o.p),l=c?boxes(c).map(x=>x.id
 const savedList=()=>Object.entries(all('plans')).map(([id,o])=>({id,...o})).filter(o=>canSaved(o).length).sort((a,b)=>b.used-a.used);
 const openSaved=id=>{const o=all('plans')[id];S.saved=null;setPref({place:o.p});S.plan={p:o.p,areas:o.areas||[],limit:0,bench:o.bench||'',missed:[],none:[],swaps:[],sid:id,title:o.n,pairs:o.pairs||[],list:suggest(canSaved(o),0)};S.plan.was=shapeOf(S.plan)};
 const shapeOf=p=>JSON.stringify([p.list.map(q=>[q.ex,q.sets]),pairsIn(p)]);
-function savedCards(){const l=savedList();return l.length?`<h2 class="pad gh2">Your workouts</h2>${l.map(o=>{const q=canSaved(o);return `<div class="prow"><button class="row" data-a="opensaved" data-id="${esc(o.id)}" id="sv-${esc(o.id)}"><span class="th">${pic(picKey(ex(q[0].ex)))}</span><span class="tx"><b>${esc(o.n)}</b><small>${esc(placeName({p:o.p}))}, ${plural(q.length,'exercise')}, about ${minsFor({list:q,pairs:o.pairs})} min</small></span></button><button class="go once" data-a="startsaved" data-id="${esc(o.id)}" id="ss-${esc(o.id)}" aria-label="Start ${esc(o.n)}">Start</button></div>`}).join('')}`:''}
+function savedCards(c){const l=savedList().filter(o=>o.p===c.id);return l.length?`<h2 class="pad gh2">Your saved workouts</h2>${l.map(o=>{const q=canSaved(o);return `<div class="prow"><button class="row" data-a="opensaved" data-id="${esc(o.id)}" id="sv-${esc(o.id)}"><span class="th">${pic(picKey(ex(q[0].ex)))}</span><span class="tx"><b>${esc(o.n)}</b><small>${plural(q.length,'exercise')}, about ${minsFor({list:q,pairs:o.pairs})} min</small></span></button><button class="fill once" data-a="startsaved" data-id="${esc(o.id)}" id="ss-${esc(o.id)}" aria-label="Start ${esc(o.n)}">Start</button></div>`}).join('')}`:''}
 const nameFor=(p,t=Date.now())=>`${new Date(t).toLocaleDateString(undefined,{weekday:'long'})} ${p.areas?.length&&p.areas.length<3?listOf(p.areas.map(a=>a.toLowerCase())):p.areas?.length?'full body':'workout'}`;
 function savedTools(p){const o=p.sid&&all('plans')[p.sid];if(!o)return `<div class="pad"><button class="fill wide" data-a="keepplan" id="keepplan">Save this workout to use again</button></div>`;
   return `<div class="pad"><div class="btns">${shapeOf(p)===p.was?'':'<button class="fill" data-a="updsaved" id="updsaved">Save changes</button>'}<button class="fill" data-a="renamesaved" id="renamesaved">Rename</button><button class="fill" data-a="dropsaved" id="dropsaved">Delete</button></div></div>`}
@@ -387,16 +387,26 @@ function recWhy(q){
   return[why,rest.length&&!q.tired&&groups().length?`${areaWords(rest.map((r,i)=>i?r:r[0].toUpperCase()+r.slice(1)))==='Full body'?'The rest':listOf(rest.map((r,i)=>i?r:r[0].toUpperCase()+r.slice(1)))} ${rest.length>1||/s$/.test(rest[0])?'are':'is'} still resting.`:''].filter(Boolean).join(' ')||'The best mix for today.'}
 const timePick=(on,sm)=>`<section class="restpick"${sm?' style="padding-top:16px"':''}><h2 id="timeh">How long have you got?</h2><div class="five" role="group" aria-labelledby="timeh">${[...TIMES.slice(1),TIMES[0]].map(([k,n])=>`<button data-a="mins" data-n="${k}" id="mi-${k}" aria-pressed="${on===k}">${n}</button>`).join('')}</div></section>`;
 const recSum=p=>`About ${minsFor(p)} min, ${plural(p.list.length,'exercise')}`,recMore=p=>[pairsIn(p).length&&'Supersets',p.free&&!p.list.some(q=>isMachine(q.ex))&&'free weights only',p.bench&&'bench at '+benchName(p.bench)].filter(Boolean).join(', ');
-function recBox(c){const p=pickFor(c);if(!p)return'';const m=recMore(p);
-  return `<div class="recm" id="rec-${esc(c.id)}"><button class="row" data-a="openrec" data-id="${esc(c.id)}" id="ro-${esc(c.id)}"><span class="mus2">${p.areas.slice(0,4).map(muscles).join('')}</span><span class="tx"><span class="tag">Recommended</span><b>${areaWords(p.areas)}</b><span>${recSum(p)}</span>${m?`<span class="small soft">${m[0].toUpperCase()+m.slice(1)}</span>`:''}<small>${p.rec.why}</small></span></button><div class="btns"><button class="go once" data-a="startrec" data-id="${esc(c.id)}" id="rs-${esc(c.id)}">Start</button><button class="fill" data-a="openrec" data-id="${esc(c.id)}" id="rv-${esc(c.id)}">See or change</button></div></div>`}
+// Time and rest, folded away until tapped. S.opt: the one that is open.
+function optChips(rec){const chip=(k,t)=>`<button data-a="optchip" data-k="${k}" id="oc-${k}" aria-expanded="${S.opt===k}">${t}<span aria-hidden="true">${S.opt===k?'▴':'▾'}</span></button>`,pick=(a,p,l,on,name)=>`<div class="optl n${l.length}" role="group" aria-label="${name}">${l.map(([k,n])=>`<button data-a="${a}" data-n="${k}" id="${p}-${k}" aria-pressed="${on===k}">${n}</button>`).join('')}</div>`,r=restPref();
+  return `<div class="opts${rec?'':' one'}">${rec?chip('mins',minsPref()?minsPref()+' min':'Any length'):''}${chip('rest',r?restName(r)+' rest':'Rest counts up')}</div>${S.opt==='mins'&&rec?pick('mins','mi',[...TIMES.slice(1),TIMES[0]],minsPref(),'How long have you got?'):S.opt==='rest'?pick('restlen','rl',RESTS.map(n=>[n,restName(n)]),r,'Rest between sets'):''}`}
+// The workout picked for a place: its exercises, and which one goes until failure.
+function recBox(c){const p=pickFor(c);if(!p)return `<section class="recm none">${optChips()}</section>`;const m=recMore(p),id=esc(c.id),max=at(c,()=>failPick(p)),n=p.list.length>6?5:6;
+  return `<section class="recm" id="rec-${id}"><div class="rt"><div><span class="tag">Picked for today</span><h2>${areaWords(p.areas)}</h2><p>${recSum(p)}</p></div><span class="mus2">${p.areas.slice(0,4).map(muscles).join('')}</span></div>${m?`<p class="soft">${m[0].toUpperCase()+m.slice(1)}</p>`:''}<p class="soft">${p.rec.why}</p>
+  <button class="strip" data-a="openrec" data-id="${id}" id="ro-${id}" aria-label="See the exercises: ${esc(listOf(p.list.map(q=>nameOf(q.ex))))}">${p.list.slice(0,n).map(q=>`<span>${pic(picKey(ex(q.ex)))}</span>`).join('')}${p.list.length>n?`<span>+${p.list.length-n}</span>`:''}</button>${max?`<p class="maxp" id="maxp">${medalPic(3)}${esc(nameOf(max))} goes until failure</p>`:''}
+  ${optChips(1)}<button class="go wide once" data-a="startrec" data-id="${id}" id="rs-${id}">Start</button><button class="quiet wide" data-a="openrec" data-id="${id}" id="rv-${id}">See or change it</button></section>`}
+// This week: the days trained against the goal, and the unfinished challenge closest to done.
+function weekCard(){if(!groups().length)return'';const n=goalN(),l=weekDays(0),d=trainedIn(l),c=awardsNow().week.list.filter(c=>!c.t).sort((a,b)=>b.at/b.n-a.at/a.n)[0];
+  return `<section class="panel week1" id="week1"><button class="wkd" data-a="nav" data-v="history" id="wkd"><h2>${n?d>=n?'Goal met this week':`${d} of ${plural(n,'day')} this week`:`${plural(d,'day')} this week`}</h2><span class="dots" aria-hidden="true">${l.map((k,i)=>{const on=begunOn(k).length;return `<span class="${on?'on':''}${k===dayId()?' now':''}"><i>${on?'✓':''}</i>${'MTWTFSS'[i]}</span>`}).join('')}</span></button>
+  <button class="wkc" data-a="tochal" id="wkc">${c?`${chIcon(c)}<span class="tx"><small>Closest challenge</small><b>${chText(c)}</b>${bar(c.at/c.n)}</span><span class="pts">+${PTS.week}</span>`:'<span class="tx"><b>All three challenges done</b></span><span aria-hidden="true">›</span>'}</button></section>`}
 
-// The start screen: a card for each place.
+// The start screen. One place at a time: it opens on the last one used, and everything under the buttons at the top is for that place.
+const OWN={plan:'M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01',log:'M12 5v14M5 12h14'};
 function start(){
-  const sv=S.saved&&group(S.saved),fresh=sv&&Date.now()-sv.sets.at(-1).t<LIMIT;
-  return `<div class="top"><h1>Where are you working out?</h1><p class="soft">${goalN()?`${trainedIn(weekDays(0))} of ${plural(goalN(),'day')} done this week.`:'Start the workout picked for you, or do your own.'}</p></div>${notice()}${recapCard()}${timePick(minsPref())}${restPick()}<div class="cards">${places().map(c=>{const g=groups().find(g=>g.p===c.id),xs=boxes(c);
-    return `<section class="card two"><header><span class="tx"><span class="nm">${esc(c.name)}</span><small>${g?'Last workout '+(g.d===dayId()?'today':esc(dayName(g.d))):'No workouts yet'}, ${plural(xs.length,'exercise')}</small></span><button data-a="editplace" data-id="${esc(c.id)}" id="ed-${esc(c.id)}" aria-label="Edit ${esc(c.name)}">Edit</button></header>${recBox(c)}<footer><button class="once" data-a="plan" data-id="${esc(c.id)}" id="pl-${esc(c.id)}" aria-label="Plan your own workout at ${esc(c.name)}">Plan my own</button><button class="once" data-a="start" data-id="${esc(c.id)}" id="go-${esc(c.id)}" aria-label="Just log sets at ${esc(c.name)}">Just log sets</button></footer></section>`}).join('')}</div>${savedCards()}<div class="addp">
-  <button class="fill wide" data-a="go" data-v="new" id="newplace">Add a place</button></div>
-  ${sv?`<div class="today saved" id="saved" role="status"><span>${esc((placeName(sv)+' workout').trim())} saved, ${calOf(sv)?'about '+calOf(sv)+' calories':plural(sv.sets.length,'set')}</span>${fresh?'<button data-a="reopen" id="reopen">Reopen</button>':''}</div>`:''}`}
+  const sv=S.saved&&group(S.saved),fresh=sv&&Date.now()-sv.sets.at(-1).t<LIMIT,c=here(),id=c&&esc(c.id),g=c&&groups().find(g=>g.p===c.id),own=(a,p,i,b,s,label)=>`<button class="once" data-a="${a}" data-id="${id}" id="${p}-${id}" aria-label="${label} at ${esc(c.name)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${OWN[i]}"/></svg><span><b>${b}</b><small>${s}</small></span></button>`;
+  return `<div id="first"><div class="top"><h1>${c?'Where are you today?':'Where do you work out?'}</h1></div>${notice()}<div class="places" role="group" aria-label="Places">${places().map(q=>`<button data-a="atplace" data-id="${esc(q.id)}" id="at-${esc(q.id)}" aria-pressed="${q.id===c.id}">${esc(q.name)}</button>`).join('')}<button class="add" data-a="go" data-v="new" id="newplace"${c?' aria-label="Add a place">+':'>Add a place'}</button></div>${recapCard()}
+  ${c?`${recBox(c)}<div class="own">${own('plan','pl','plan','Plan my own','Pick what to work','Plan your own workout')}${own('start','go','log','Just log sets','No plan','Just log sets')}</div>${savedCards(c)}`:''}${weekCard()}${c?`<button class="row setup" data-a="editplace" data-id="${id}" id="ed-${id}" aria-label="Edit ${esc(c.name)}"><span class="tx"><b>${esc(c.name)} set-up</b><small>${plural(boxes(c).length,'exercise')}${c.kit?', equipment and what to buy next':' and equipment'}. ${g?'Last workout '+(g.d===dayId()?'today':esc(dayName(g.d))):'No workouts yet'}</small></span><span aria-hidden="true">›</span></button>`:''}
+  ${sv?`<div class="today saved" id="saved" role="status"><span>${esc((placeName(sv)+' workout').trim())} saved, ${calOf(sv)?'about '+calOf(sv)+' calories':plural(sv.sets.length,'set')}</span>${fresh?'<button data-a="reopen" id="reopen">Reopen</button>':''}</div>`:''}</div>`}
 
 const plansets=q=>`${plural(q.sets,'set')} of ${repsFor(q.ex)}${oneSide(q.ex)?' each side':''}`;
 // Why the plan starts where it does.
@@ -1049,11 +1059,14 @@ const A={...SHOP_ACTS,...FIND_ACTS,...FAIL_ACTS,
   render();toast('Entry deleted',()=>{put('weights',b.d,old);if(swap)put('me','main',m)})},
  wlist(){S.wlist=!S.wlist;render()},
  wspan(b){S.wspan=+b.n;render()},
- mins(b){setPref({mins:+b.n});if(S.plan?.rec&&route()==='plan/list')S.plan=pickFor(here(),S.plan.rec.shown.slice(0,-1));render()},
+ atplace(b){setPref({place:b.id});S.opt='';render()},
+ optchip(b){S.opt=S.opt===b.k?'':b.k;render()},
+ tochal(){S.awtab='challenges';A.nav({v:'awards'})},
+ mins(b){setPref({mins:+b.n});S.opt='';if(S.plan?.rec&&route()==='plan/list')S.plan=pickFor(here(),S.plan.rec.shown.slice(0,-1));render()},
  openrec(b){const c=places().find(c=>c.id===b.id);S.saved=null;setPref({place:c.id});S.pairing=null;S.plan=pickFor(c);go('plan/list')},
  startrec(b){if(cur())return;const c=places().find(c=>c.id===b.id);setPref({place:c.id});const p=pickFor(c);begin(c,{...(pairsIn(p).length?{pairs:pairsIn(p)}:{}),areas:p.areas,limit:p.limit,...(p.bench?{bench:p.bench}:{}),fail:failPick(p),list:p.list,start:p.list,swaps:[],log:[]});S.plan=null;show()},
  otherrec(){const c=here(),p=pickFor(c,S.plan.rec.shown)||pickFor(c);if(p.areas.join()===S.plan.areas.join())return toast('That’s the only one for now. Try another time, or plan your own.');S.plan=p;show()},
- restlen(b){setPref({rest:+b.n});chosenRest=restPref();render()},
+ restlen(b){setPref({rest:+b.n});S.opt='';chosenRest=restPref();render()},
  restadd(b){const r=resting();if(!r)return;S.rest={t:r.s.t,add:r.all-restPref()+Number(b.n)};drawRest()},
  restskip(){const r=resting();if(!r)return;S.rest={t:r.s.t,add:0,skip:true};drawRest()},
  unit(b){if(unit()===b.u)return;setPref({unit:b.u});S.pick=null;render()},

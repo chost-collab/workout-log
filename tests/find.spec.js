@@ -1,5 +1,6 @@
 // Find your start: the short test for an exercise that is new, and what is done with its result.
 const { test, expect } = require('@playwright/test');
+const { toPlace } = require('./places');
 
 test.use({ viewport: { width: 412, height: 891 }, isMobile: true, hasTouch: true });
 let errors;
@@ -33,7 +34,7 @@ test('the result: never above what was tried, and lighter after a limit', async 
 });
 
 test('stopping short counts as the limit, and stopping after an easy set still gives a start', async ({ page }) => {
-  await seed(page); await tap(page, '#go-h'); await page.evaluate(() => go('find/x-biceps-curl')); await tap(page, '#findgo'); for (let i = 0; i < 4; i++) await tap(page, '#frm'); await tap(page, '#finddid');
+  await seed(page); await toPlace(page, 'h'); await tap(page, '#go-h'); await page.evaluate(() => go('find/x-biceps-curl')); await tap(page, '#findgo'); for (let i = 0; i < 4; i++) await tap(page, '#frm'); await tap(page, '#finddid');
   await expect(page.locator('h1')).toHaveText('Your start'); expect((await today(page)).length).toBe(1); await tap(page, '#findon');
   await page.evaluate(() => go('find/x-incline-dumbbell-press')); await tap(page, '#fw0'); await tap(page, '#findgo'); await tap(page, '#finddid'); await tap(page, '#ff-5'); await tap(page, '#findend');
   await expect(page.locator('.fgot')).toContainText('5 kg'); await expect(page.locator('.fgot')).toContainText('11 reps');
@@ -61,12 +62,12 @@ test('only for new exercises, and the result is in a backup', async ({ page }) =
   await page.evaluate(() => go('ex/x-push-up')); await expect(page.locator('h1')).toHaveText('Push-up'); await expect(page.locator('#findrow')).toHaveCount(0);
   expect(await page.evaluate(() => { const q = planItem('x-biceps-curl', 3); return [q.w, q.aim, q.why]; })).toEqual([10, 9, 'found']);
   expect(await page.evaluate(() => readBackup(backupText()).starts)).toEqual({ 'x-biceps-curl': { w: 10, r: 9, u: 'kg', t: 5 } });
-  await page.evaluate(() => { leave(); }); await page.clock.runFor(300); await tap(page, '#go-h'); await tap(page, '#pt-all'); await tap(page, '#b-x-incline-dumbbell-press'); await tap(page, '#tst'); await expect(page.locator('h1')).toHaveText('Find your start');
+  await page.evaluate(() => { leave(); }); await page.clock.runFor(300); await toPlace(page, 'h'); await tap(page, '#go-h'); await tap(page, '#pt-all'); await tap(page, '#b-x-incline-dumbbell-press'); await tap(page, '#tst'); await expect(page.locator('h1')).toHaveText('Find your start');
 });
 
 test('going back in the middle of a hold test gives it up and lets the screen turn off, and a reload keeps it on', async ({ page }) => {
   await page.addInitScript(() => { window.locks = 0; Object.defineProperty(navigator, 'wakeLock', { value: { request: async () => { locks++; let on = 1; return { release: async () => { if (on) locks--; on = 0; } }; } } }); });
-  await seed(page); await tap(page, '#go-h'); await page.evaluate(() => go('find/x-plank')); await tap(page, '#findgo'); expect(await page.evaluate(() => locks)).toBe(1);
+  await seed(page); await toPlace(page, 'h'); await tap(page, '#go-h'); await page.evaluate(() => go('find/x-plank')); await tap(page, '#findgo'); expect(await page.evaluate(() => locks)).toBe(1);
   await page.reload(); await page.clock.runFor(300); await expect(page.locator('#findstop')).toBeVisible(); expect(await page.evaluate(() => locks)).toBe(1);
   await page.goBack(); await page.clock.runFor(1200); expect(await page.evaluate(() => [locks, S.find])).toEqual([0, null]); expect(await today(page)).toEqual([]);
 });
@@ -79,7 +80,7 @@ test('deleting the test’s sets from a plan goes back to the start it found', a
 
 test('a test left half way is kept over a reload, and wrapped up when the workout ends or another test begins', async ({ page }) => {
   await seed(page); const half = async id => { await page.evaluate(id => A.find({ id }), id); await page.clock.runFor(900); await tap(page, '#findgo'); await tap(page, '#finddid'); await tap(page, '#ff-5'); await page.goBack(); await page.clock.runFor(1200); };
-  await tap(page, '#go-h'); await half('x-incline-dumbbell-press'); await page.reload(); await page.clock.runFor(900); expect(await page.evaluate(() => S.find.tries.length)).toBe(1);
+  await toPlace(page, 'h'); await tap(page, '#go-h'); await half('x-incline-dumbbell-press'); await page.reload(); await page.clock.runFor(900); expect(await page.evaluate(() => S.find.tries.length)).toBe(1);
   await half('x-biceps-curl'); expect((await today(page)).map(s => s[0])).toEqual(['incline-dumbbell-press']); await page.evaluate(() => A.finish()); await page.clock.runFor(1200);
   expect((await today(page)).map(s => s[0])).toEqual(['incline-dumbbell-press', 'biceps-curl']); expect(Object.keys(await starts(page)).length).toBe(2); expect(await page.evaluate(() => S.find)).toBe(null);
 });
@@ -91,7 +92,7 @@ test('on the assisted pull-up, an easy set means less help and a hard one more',
 });
 
 test('once a set is logged after the test, that is what counts', async ({ page }) => {
-  await seed(page); await tap(page, '#go-h'); await page.evaluate(() => A.find({ id: 'x-biceps-curl' })); await tap(page, '#findgo'); await tap(page, '#finddid'); await tap(page, '#ff-3'); expect(await page.evaluate(() => !!startNow('x-biceps-curl'))).toBe(true);
+  await seed(page); await toPlace(page, 'h'); await tap(page, '#go-h'); await page.evaluate(() => A.find({ id: 'x-biceps-curl' })); await tap(page, '#findgo'); await tap(page, '#finddid'); await tap(page, '#ff-3'); expect(await page.evaluate(() => !!startNow('x-biceps-curl'))).toBe(true);
   await page.clock.runFor(60000); expect(await page.evaluate(() => { addSet('x-biceps-curl', 9, 10); noMoment(); return startNow('x-biceps-curl'); })).toBe(null);
 });
 

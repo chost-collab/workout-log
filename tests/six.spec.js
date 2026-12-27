@@ -1,5 +1,6 @@
 // Saved workouts, warm-up sets, notes, the weekly goal, muscles not trained lately and supersets.
 const { test, expect } = require('@playwright/test');
+const { toPlace } = require('./places');
 const fs = require('fs');
 
 test.use({ viewport: { width: 412, height: 891 }, isMobile: true, hasTouch: true });
@@ -18,7 +19,7 @@ const seed = async (page, extra = {}) => { await page.evaluate(o => { for (const
 const get = (page, k) => page.evaluate(k => JSON.parse(localStorage.getItem('workoutlog.' + k) || '{}'), k);
 const live = async page => Object.values(await get(page, 'workouts')).find(w => !w.end), today = page => get(page, 'day.2026-06-05');
 const calm = page => page.waitForTimeout(900), tap = async (page, s) => { await page.locator(s).first().tap(); await calm(page); };
-const plan = async (page, areas = ['Chest', 'Back']) => { await tap(page, '#pl-g'); for (const a of areas) await page.tap('#ar-' + a); await tap(page, '#makeplan'); };
+const plan = async (page, areas = ['Chest', 'Back']) => { await toPlace(page, 'g'); await tap(page, '#pl-g'); for (const a of areas) await page.tap('#ar-' + a); await tap(page, '#makeplan'); };
 const names = page => page.locator('.prow .tx b').allInnerTexts(), mins = async page => Number((await page.textContent('#plansum')).match(/About (\d+)/)[1]);
 const begin = async page => { await tap(page, '#startplan'); if (page.url().endsWith('#next')) await tap(page, '.recs .rec'); };
 const next = page => page.locator('.box.next .hit').first().getAttribute('data-id'), log = async page => { await page.locator('.box.next .hit').first().tap(); await page.tap('#op1'); await page.tap('#op1'); await calm(page); };
@@ -55,7 +56,7 @@ test('cancelling after only warm-ups takes them away, and undo brings them back'
 });
 
 test('warm-ups on an exercise with no other sets still show in the workout', async ({ page }) => {
-  await seed(page); await tap(page, '#go-g'); await tap(page, '#pt-all'); await page.tap('#b-x-leg-press'); await page.tap('#ot'); await page.tap('#setwu'); await page.tap('#logother'); await calm(page);
+  await seed(page); await toPlace(page, 'g'); await tap(page, '#go-g'); await tap(page, '#pt-all'); await page.tap('#b-x-leg-press'); await page.tap('#ot'); await page.tap('#setwu'); await page.tap('#logother'); await calm(page);
   await tap(page, '#today'); await expect(page.locator('.chips.wu button')).toHaveCount(1); await expect(page.locator('h3')).toContainText('Leg press'); await page.locator('.chips.wu button').tap(); await page.tap('#setwu'); await page.tap('#saveset'); await expect(page.locator('.chips:not(.wu) button')).toHaveCount(1);
 });
 
@@ -111,16 +112,16 @@ test('a finished workout can be saved from History', async ({ page }) => {
 });
 
 test('notes belong to one place', async ({ page }) => {
-  await seed(page); await tap(page, '#go-g'); await tap(page, '#pt-all'); await tap(page, '#h-x-biceps-curl'); await page.tap('#note'); await page.fill('#notein', '<i>Bench 4</i>'); await page.tap('#savenote'); await expect(page.locator('#note')).toContainText('Your note at Gym'); await expect(page.locator('#note b')).toHaveText('<i>Bench 4</i>');
+  await seed(page); await toPlace(page, 'g'); await tap(page, '#go-g'); await tap(page, '#pt-all'); await tap(page, '#h-x-biceps-curl'); await page.tap('#note'); await page.fill('#notein', '<i>Bench 4</i>'); await page.tap('#savenote'); await expect(page.locator('#note')).toContainText('Your note at Gym'); await expect(page.locator('#note b')).toHaveText('<i>Bench 4</i>');
   await tap(page, '#back'); await page.tap('#b-x-biceps-curl'); await expect(page.locator('.box .nt')).toHaveText('<i>Bench 4</i>'); await tap(page, '#finish');
-  await tap(page, '#go-h'); await tap(page, '#pt-all'); await page.tap('#b-x-biceps-curl'); await expect(page.locator('.nt')).toHaveCount(0); expect(await get(page, 'notes')).toEqual({ 'x-biceps-curl': { g: '<i>Bench 4</i>' } });
-  await page.tap('#bk'); await tap(page, '#finish'); await tap(page, '#go-g'); await tap(page, '#pt-all'); await tap(page, '#h-x-biceps-curl'); await page.tap('#note'); await page.fill('#notein', ' '); await page.tap('#savenote'); expect(await get(page, 'notes')).toEqual({});
+  await toPlace(page, 'h'); await tap(page, '#go-h'); await tap(page, '#pt-all'); await page.tap('#b-x-biceps-curl'); await expect(page.locator('.nt')).toHaveCount(0); expect(await get(page, 'notes')).toEqual({ 'x-biceps-curl': { g: '<i>Bench 4</i>' } });
+  await page.tap('#bk'); await tap(page, '#finish'); await toPlace(page, 'g'); await tap(page, '#go-g'); await tap(page, '#pt-all'); await tap(page, '#h-x-biceps-curl'); await page.tap('#note'); await page.fill('#notein', ' '); await page.tap('#savenote'); expect(await get(page, 'notes')).toEqual({});
 });
 
 test('a weekly goal counts days trained and weeks in a row', async ({ page }) => {
   await seed(page); await tap(page, '#t-history'); await page.tap('#goal'); await page.tap('#gl-3'); await expect(page.locator('.goal')).toContainText('1 more to reach your goal'); await expect(page.locator('.goal')).toContainText('2 of 3 days');
   await page.tap('#goal'); await page.tap('#gl-2'); await expect(page.locator('.goal')).toContainText('Goal met'); await page.tap('#goal'); await page.tap('#gl-1'); await expect(page.locator('.goal')).toContainText('weeks in a row');
-  await tap(page, '#t-home'); await expect(page.locator('.top')).toContainText('2 of 1 day done this week'); await tap(page, '#t-history'); await page.tap('#goal'); await page.tap('#nogoal'); await expect(page.locator('#goal')).toHaveText('Set a weekly goal');
+  await tap(page, '#t-home'); await expect(page.locator('#wkd')).toContainText('Goal met this week'); await tap(page, '#t-history'); await page.tap('#goal'); await page.tap('#nogoal'); await expect(page.locator('#goal')).toHaveText('Set a weekly goal');
 });
 
 test('a backup holds all of it, and restoring brings it back', async ({ page }) => {

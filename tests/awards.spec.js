@@ -1,5 +1,6 @@
 // Awards: points, levels, badges, mastery and challenges.
 const { test, expect } = require('@playwright/test');
+const { toPlace } = require('./places');
 
 test.use({ viewport: { width: 412, height: 891 }, isMobile: true, hasTouch: true });
 let errors;
@@ -74,10 +75,10 @@ test('a challenge can be swapped, the swap is kept in a backup, and a done one c
 });
 
 test('finishing shows what was earned, once, and Reopen still works', async ({ page }) => {
-  await seed(page, 9); await tap(page, '#go-g'); await page.evaluate(() => { addSet('x-bench-press', 10, 110); noMoment(); }); await tap(page, '#finish'); await tap(page, '#done');
+  await seed(page, 9); await toPlace(page, 'g'); await tap(page, '#go-g'); await page.evaluate(() => { addSet('x-bench-press', 10, 110); noMoment(); }); await tap(page, '#finish'); await tap(page, '#done');
   await expect(page.locator('.earn h1')).toHaveText(/^\+\d+ points$/); await expect(page.locator('#enew')).toContainText('10 workouts'); await expect(page.locator('.tabs')).toBeHidden(); const pts = await page.locator('.earn h1').innerText();
-  await page.press('#edone', 'Enter'); await expect(page.locator('.cards')).toBeVisible(); await tap(page, '#reopen'); await tap(page, '#finish'); await tap(page, '#done'); await expect(page.locator('.earn h1')).toHaveText(pts);
-  await tap(page, '#toaw'); await expect(page.locator('h1')).toHaveText('Awards'); await tap(page, '#t-home'); await expect(page.locator('.cards')).toBeVisible();
+  await page.press('#edone', 'Enter'); await expect(page.locator('#first')).toBeVisible(); await tap(page, '#reopen'); await tap(page, '#finish'); await tap(page, '#done'); await expect(page.locator('.earn h1')).toHaveText(pts);
+  await tap(page, '#toaw'); await expect(page.locator('h1')).toHaveText('Awards'); await tap(page, '#t-home'); await expect(page.locator('#first')).toBeVisible();
 });
 
 test('every page opens without sideways scrolling, for a new app and a used one', async ({ page }) => {
@@ -103,13 +104,13 @@ test('a first go with no reps, the last day of a month, and an exercise moved to
 });
 
 test('the page after Finish: Done, Awards, Back and a reload all lead somewhere sensible', async ({ page }) => {
-  const end = async () => { await tap(page, '#go-g'); await page.evaluate(() => { addSet('x-bench-press', 10, 60); noMoment(); }); await tap(page, '#finish'); await tap(page, '#done'); await expect(page.locator('.earn')).toBeVisible(); };
-  await seed(page, 3); await end(); await tap(page, '#edone'); await expect(page.locator('.cards')).toBeVisible(); await expect(page.locator('#reopen')).toBeVisible(); expect(await page.evaluate(() => depth())).toBe(0);
-  await end(); await tap(page, '#toaw'); await expect(page.locator('h1')).toHaveText('Awards'); await page.goBack(); await page.clock.runFor(1200); await expect(page.locator('.cards')).toBeVisible();
-  await end(); await page.reload(); await page.clock.runFor(1200); await expect(page.locator('.cards')).toBeVisible(); await expect(page.locator('.tabs')).toBeVisible();
+  const end = async () => { await toPlace(page, 'g'); await tap(page, '#go-g'); await page.evaluate(() => { addSet('x-bench-press', 10, 60); noMoment(); }); await tap(page, '#finish'); await tap(page, '#done'); await expect(page.locator('.earn')).toBeVisible(); };
+  await seed(page, 3); await end(); await tap(page, '#edone'); await expect(page.locator('#first')).toBeVisible(); await expect(page.locator('#reopen')).toBeVisible(); expect(await page.evaluate(() => depth())).toBe(0);
+  await end(); await tap(page, '#toaw'); await expect(page.locator('h1')).toHaveText('Awards'); await page.goBack(); await page.clock.runFor(1200); await expect(page.locator('#first')).toBeVisible();
+  await end(); await page.reload(); await page.clock.runFor(1200); await expect(page.locator('#first')).toBeVisible(); await expect(page.locator('.tabs')).toBeVisible();
 });
 
 test('a quick double tap on Done does not open the tab underneath', async ({ page }) => {
-  await seed(page, 3); await tap(page, '#go-g'); await page.evaluate(() => { addSet('x-bench-press', 10, 60); noMoment(); }); await tap(page, '#finish'); await tap(page, '#done');
-  const b = await page.locator('#edone').boundingBox(), x = b.x + b.width / 2, y = b.y + b.height / 2; await page.touchscreen.tap(x, y); await expect(page.locator('.tabs')).toBeVisible(); await page.touchscreen.tap(x, y); await page.clock.runFor(700); await expect(page.locator('.cards')).toBeVisible();
+  await seed(page, 3); await toPlace(page, 'g'); await tap(page, '#go-g'); await page.evaluate(() => { addSet('x-bench-press', 10, 60); noMoment(); }); await tap(page, '#finish'); await tap(page, '#done');
+  const b = await page.locator('#edone').boundingBox(), x = b.x + b.width / 2, y = b.y + b.height / 2; await page.touchscreen.tap(x, y); await expect(page.locator('.tabs')).toBeVisible(); await page.touchscreen.tap(x, y); await page.clock.runFor(700); await expect(page.locator('#first')).toBeVisible();
 });

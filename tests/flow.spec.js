@@ -1,5 +1,6 @@
 // The how-to pages, place setup, bench positions and the link that adds a place.
 const { test, expect } = require('@playwright/test');
+const { toPlace } = require('./places');
 
 test.use({ viewport: { width: 412, height: 891 }, isMobile: true, hasTouch: true });
 let errors;
@@ -9,7 +10,7 @@ test.afterEach(() => expect(errors).toEqual([]));
 const data = page => page.evaluate(() => Object.fromEntries(Object.entries(localStorage).sort()));
 const put = (page, o) => page.evaluate(o => { for (const k in o) localStorage.setItem('workoutlog.' + k, JSON.stringify(o[k])); }, o);
 const kit = (...has) => ({ u: 'kg', w: { dumbbell: [1, 4.5, 10, 15] }, has });
-const go = (page, name) => page.tap(`.card:has(.nm:text-is("${name}")) [data-a=start]`);
+const go = async (page, name) => { await toPlace(page, name); await page.tap('[data-a=start]'); };
 const atHome = async (...a) => { await homeWith(...a); await go(a[0], 'Home'); };
 const homeWith = async (page, items, k, more) => { await put(page, { collections: { h: { name: 'Home', items, kit: k, at: 1, ...more } }, prefs: { main: { unit: 'kg', place: 'h' } } }); await page.reload(); };
 const names = page => page.locator('.box .nm').allTextContents();
@@ -46,19 +47,19 @@ test('the how-to page shows steps and a moving picture, and logs from there', as
 
 test('the phone’s back button closes pages one at a time', async ({ page }) => {
   await homeWith(page, ['x-biceps-curl'], kit(), { seen: 99 });
-  await page.tap('#ed-h'); await page.tap('#e-items'); await expect(page.locator('#find')).toBeVisible();
+  await toPlace(page, 'h'); await page.tap('#ed-h'); await page.tap('#e-items'); await expect(page.locator('#find')).toBeVisible();
   await page.goBack(); await expect(page.locator('#rename')).toBeVisible();
-  await page.goBack(); await expect(page.locator('.cards')).toBeVisible();
-  await page.tap('#t-history'); await page.tap('#t-settings'); await page.goBack(); await expect(page.locator('.cards')).toBeVisible();
+  await page.goBack(); await expect(page.locator('#first')).toBeVisible();
+  await page.tap('#t-history'); await page.tap('#t-settings'); await page.goBack(); await expect(page.locator('#first')).toBeVisible();
   // Finishing a new place goes to the main screen, not back through the setup.
   await page.tap('#newplace'); await page.fill('#cname', 'Park'); await page.tap('#named'); await page.tap('#kitnext'); await page.tap('#a-x-push-up'); await page.tap('#saveplace');
-  await expect(page.locator('.card .nm')).toHaveText(['Home', 'Park']);
+  await expect(page.locator('.places [aria-pressed]')).toHaveText(['Home', 'Park']);
   expect(await page.evaluate(() => history.state?.d || 0)).toBe(0);
 });
 
 test('leaving a change unsaved offers to save it', async ({ page }) => {
   await homeWith(page, ['x-biceps-curl'], kit(), { seen: 99 });
-  await page.tap('#ed-h'); await page.tap('#e-items'); await page.tap('#a-x-push-up'); await page.goBack();
+  await toPlace(page, 'h'); await page.tap('#ed-h'); await page.tap('#e-items'); await page.tap('#a-x-push-up'); await page.goBack();
   await expect(page.locator('#e-items')).toContainText('1 exercise');
   await page.tap('#toast button'); await expect(page.locator('#e-items')).toContainText('2 exercises');
 });
@@ -74,7 +75,7 @@ test('exercises from an update are offered once, and removed ones stay away', as
 
 test('only exercises the bench can be set up for are shown', async ({ page }) => {
   await homeWith(page, ['x-biceps-curl'], kit(), { seen: 99 });
-  const setKit = async (...ids) => { await page.tap('#ed-h'); await page.tap('#e-kit'); for (const id of ids) await page.tap('#' + id); await page.tap('#kitnext'); await page.waitForSelector('#rename'); await page.tap('#back'); await go(page, 'Home'); };
+  const setKit = async (...ids) => { await toPlace(page, 'h'); await page.tap('#ed-h'); await page.tap('#e-kit'); for (const id of ids) await page.tap('#' + id); await page.tap('#kitnext'); await page.waitForSelector('#rename'); await page.tap('#back'); await go(page, 'Home'); };
   await setKit('g-bench', 'g-bench-low');
   await page.tap('#addoffer');
   const low = await names(page); await page.tap('#finish');
@@ -100,12 +101,12 @@ test('a link adds a place once, and brings nothing else', async ({ page }) => {
   expect(await page.evaluate(() => location.hash)).toBe('');
   await page.tap('#x'); expect(await data(page)).toEqual(before);
   await visit(page, link(b)); await page.tap('#addplace');
-  await expect(page.locator('.card .nm')).toHaveText(['Home', 'Test Gym']); await go(page, 'Test Gym');
+  await expect(page.locator('.places [aria-pressed]')).toHaveText(['Home', 'Test Gym']); await go(page, 'Test Gym');
   expect(await names(page)).toEqual(['Lat pulldown', 'Rope climb', 'Wall ball']);
   const now = await data(page);
   expect(Object.keys(now).some(k => k.includes('2025'))).toBe(false); expect(JSON.parse(now['workoutlog.prefs']).main.unit).toBe('kg'); expect(now['workoutlog.exercises']).not.toContain('Not used');
   await visit(page, link(b)); await expect(page.locator('dialog')).toContainText('already have this place'); await page.tap('#addplace');
-  await expect(page.locator('.box')).toHaveCount(3); await page.tap('#finish'); await expect(page.locator('.card')).toHaveCount(2);
+  await expect(page.locator('.box')).toHaveCount(3); await page.tap('#finish'); await expect(page.locator('.places [aria-pressed]')).toHaveCount(2);
 });
 
 test('a broken link says so and changes nothing', async ({ page }) => {

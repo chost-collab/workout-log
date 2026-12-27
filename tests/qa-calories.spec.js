@@ -1,5 +1,6 @@
 // QA checks of favourites and calorie estimates. All body details here are made up.
 const { test, expect } = require('@playwright/test');
+const { toPlace } = require('./places');
 const fs = require('fs');
 
 test.use({ viewport: { width: 412, height: 891 }, isMobile: true, hasTouch: true });
@@ -14,7 +15,7 @@ const seed = async (page, more = {}) => { await page.evaluate(o => { for (const 
 const get = (page, k) => page.evaluate(k => JSON.parse(localStorage.getItem('workoutlog.' + k) || '{}'), k);
 const log = async page => { await page.tap('#b-x-leg-press'); await page.tap('#op1'); await page.tap('#op1'); };
 const minutes = async (page, n) => { await page.clock.fastForward(n * 60000 - 2000); await page.clock.runFor(2000); };
-const hour = async page => { await page.tap('#go-g'); await log(page); await minutes(page, 60); await log(page); };
+const hour = async page => { await toPlace(page, 'g'); await page.tap('#go-g'); await log(page); await minutes(page, 60); await log(page); };
 const openDetails = async page => { await page.tap('#t-settings'); await page.tap('#details'); };
 
 /* ---------- bugs that were fixed ---------- */
@@ -27,7 +28,7 @@ test('looking at your details, then switching to lb, does not turn 80 kg into 80
 });
 
 test('a quick double tap on a star in Favourites only takes off that one', async ({ page }) => {
-  await seed(page, { favourites }); await page.tap('#go-g');
+  await seed(page, { favourites }); await toPlace(page, 'g'); await page.tap('#go-g');
   const b = await page.locator('#st-x-leg-press').boundingBox();
   for (let i = 0; i < 2; i++) await page.touchscreen.tap(b.x + b.width / 2, b.y + b.height / 2);
   await expect(page.locator('#toast')).toBeVisible(); expect(Object.keys(await get(page, 'favourites'))).toContain('x-leg-curl');
@@ -50,18 +51,18 @@ test('a unit typed after a number does not turn the box into NaN', async ({ page
 /* ---------- working today, and must stay that way ---------- */
 
 test('starring one exercise while another asks for a weight logs nothing', async ({ page }) => {
-  await seed(page); await page.tap('#go-g'); await page.tap('#b-x-leg-press'); await page.tap('#op1'); await page.tap('#st-x-leg-curl');
+  await seed(page); await toPlace(page, 'g'); await page.tap('#go-g'); await page.tap('#b-x-leg-press'); await page.tap('#op1'); await page.tap('#st-x-leg-curl');
   await expect(page.locator('#today')).toContainText('No sets yet'); expect(Object.keys(await get(page, 'favourites'))).toEqual(['x-leg-curl']);
 });
 
 test('taking off a favourite can be undone after switching filter', async ({ page }) => {
-  await seed(page, { favourites }); await page.tap('#go-g'); await page.tap('#st-x-leg-press'); await page.tap('#pt-Legs'); await page.tap('#toast button');
+  await seed(page, { favourites }); await toPlace(page, 'g'); await page.tap('#go-g'); await page.tap('#st-x-leg-press'); await page.tap('#pt-Legs'); await page.tap('#toast button');
   await expect(page.locator('#st-x-leg-press')).toHaveAttribute('aria-pressed', 'true'); await expect(page.locator('.box')).toHaveCount(2);
 });
 
 test('favourites from a deleted place do not get in the way of another', async ({ page }) => {
   await seed(page, { collections: { g: gym, h: { name: 'Home', items: ['x-biceps-curl'], kit: null, at: 1 } }, favourites });
-  await page.tap('#ed-g'); await page.tap('#delplace'); await page.waitForSelector('.cards'); await page.tap('#go-h');
+  await toPlace(page, 'g'); await page.tap('#ed-g'); await page.tap('#delplace'); await page.waitForSelector('#first'); await toPlace(page, 'h'); await page.tap('#go-h');
   await expect(page.locator('.parts [aria-pressed=true]')).toHaveText('All'); await expect(page.locator('.box')).toHaveCount(1);
 });
 
@@ -75,5 +76,5 @@ test('a reopened workout remembers how hard it was, and one left open still coun
 test('details being typed when the workout finishes by itself are kept and can be saved', async ({ page }) => {
   await seed(page); await hour(page); await page.tap('#finish'); await page.tap('#seecal');
   await page.fill('#me-h', '180'); await page.fill('#me-w', '80'); await page.fill('#me-y', '1996'); await page.tap('#sex-m'); await minutes(page, 241);
-  await page.tap('#saveme'); await expect(page.locator('.cards')).toBeVisible(); expect(await get(page, 'me')).toEqual(me);
+  await page.tap('#saveme'); await expect(page.locator('#first')).toBeVisible(); expect(await get(page, 'me')).toEqual(me);
 });

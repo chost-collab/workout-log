@@ -1,4 +1,5 @@
 const { test, expect } = require('@playwright/test');
+const { toPlace } = require('./places');
 const fs = require('fs');
 
 let errors;
@@ -9,8 +10,8 @@ const choices = page => page.locator('.ask .o').allTextContents();
 const saved = page => page.evaluate(() => Object.fromEntries(Object.entries(localStorage)));
 const sets = async page => Object.entries(await saved(page)).filter(([k]) => k.startsWith('workoutlog.day.')).flatMap(([, v]) => Object.values(JSON.parse(v)));
 // Starts a workout at a place, or finishes the one going on.
-const go = (page, name) => page.click(`.card:has(.nm:text-is("${name}")) [data-a=start]`);
-const finish = async page => { await page.click('#finish'); await page.click('#done'); await page.press('#edone', 'Enter'); await page.waitForSelector('.cards'); };
+const go = async (page, name) => { await toPlace(page, name); await page.click('[data-a=start]'); };
+const finish = async page => { await page.click('#finish'); await page.click('#done'); await page.press('#edone', 'Enter'); await page.waitForSelector('#first'); };
 async function gym(page, ...ids) {
   await page.goto('./'); await page.click('#fg');
   for (const id of ids) await page.click('#a-x-' + id);
@@ -124,7 +125,7 @@ test('restoring after setting a place up again joins the two, and shows the back
   await page.click('#t-settings'); await page.setInputFiles('#file', { name: 'b.json', mimeType: 'application/json', buffer }); await page.click('#restore');
   await expect(page.locator('.set', { hasText: 'Backup' }).first()).toContainText('Last backup');
   await page.click('#t-home');
-  await expect(page.locator('.card')).toHaveCount(1); await expect(page.locator('.card')).toContainText('Last workout today'); await go(page, 'Gym');
+  await expect(page.locator('.places [aria-pressed]')).toHaveCount(1); await expect(page.locator('.setup')).toContainText('Last workout today'); await go(page, 'Gym');
   await expect(page.locator('#b-x-leg-press small')).toHaveText('Last 80 kg × 8');
   await expect(page.locator('#b-x-leg-curl')).toBeVisible();
 });

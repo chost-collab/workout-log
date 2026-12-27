@@ -1,5 +1,6 @@
 // Colour themes: every one listed in themes.js is complete and readable, and picking one changes everything at once.
 const { test, expect } = require('@playwright/test');
+const { toPlace } = require('./places');
 const fs = require('fs'), path = require('path');
 
 test.use({ viewport: { width: 412, height: 891 }, isMobile: true, hasTouch: true });
@@ -33,7 +34,7 @@ test('picking a theme changes buttons and pictures at once, and it is kept', asy
   await page.tap('#t-settings'); await expect(page.locator('#th-orange')).toHaveAttribute('aria-pressed', 'true'); expect(await colour(page, '#backup', 'backgroundColor')).toBe('rgb(255, 106, 19)');
   await page.tap('#th-purple'); await expect(page.locator('#th-purple')).toHaveAttribute('aria-pressed', 'true'); await expect(page.locator('#th-orange')).toHaveAttribute('aria-pressed', 'false'); expect(await colour(page, '#backup', 'backgroundColor')).toBe('rgb(176, 108, 255)');
   await page.tap('#th-pink'); expect(await colour(page, '#backup', 'backgroundColor')).toBe('rgb(255, 92, 173)'); expect(await colour(page, '#t-settings', 'color')).toBe('rgb(176, 108, 255)'); await page.tap('#th-purple');
-  await page.reload(); await page.tap('#t-home'); await page.tap('#go-g'); await page.tap('#pt-all'); await expect(page.locator('.box .pic path').first()).toBeAttached();
+  await page.reload(); await page.tap('#t-home'); await toPlace(page, 'g'); await page.tap('#go-g'); await page.tap('#pt-all'); await expect(page.locator('.box .pic path').first()).toBeAttached();
   const fills = await page.locator('.box .pic *').evaluateAll(l => l.map(e => getComputedStyle(e).fill)); expect(fills).toContain('rgb(255, 134, 195)'); expect(fills).not.toContain('rgb(255, 141, 71)');
 });
 

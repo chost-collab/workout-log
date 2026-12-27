@@ -1,5 +1,6 @@
 // The weights each machine has at each place.
 const { test, expect } = require('@playwright/test');
+const { toPlace } = require('./places');
 const fs = require('fs');
 
 test.use({ viewport: { width: 412, height: 891 }, isMobile: true, hasTouch: true });
@@ -15,7 +16,7 @@ const weigh = async (page, id) => { await page.tap('#b-x-' + id); await page.tap
 const choices = page => page.locator('.o').allTextContents();
 
 test('a machine’s gap, lightest weight and changes set the choices, only at that place', async ({ page }) => {
-  await seed(page); await page.tap('#go-g'); await weigh(page, 'lat-pulldown'); expect(await choices(page)).toEqual(['47.5 kg', '50 kg', '52.5 kg']);
+  await seed(page); await toPlace(page, 'g'); await page.tap('#go-g'); await weigh(page, 'lat-pulldown'); expect(await choices(page)).toEqual(['47.5 kg', '50 kg', '52.5 kg']);
   await page.tap('#gp'); await expect(page.locator('dialog')).toContainText('For Gym only'); await expect(page.locator('#gc-2\\.5')).toHaveAttribute('aria-pressed', 'true');
   await page.tap('#gc-5'); await expect(page.locator('#gx-min')).toHaveValue('5'); await expect(page.locator('#gprev')).toContainText('45 kg 50 kg 55 kg');
   await page.fill('#gx-gap', '7'); await expect(page.locator('#gx-min')).toHaveValue('1'); await expect(page.locator('#gprev')).toContainText('43 kg 50 kg 57 kg');
@@ -29,20 +30,20 @@ test('a machine’s gap, lightest weight and changes set the choices, only at th
   await page.tap('#h-x-lat-pulldown'); await expect(page.locator('#gapex')).toContainText('Weights at GymEvery 5 kg, from 5 kg, then every 10 kg from 50 kg'); await page.tap('#back');
   // Changing the place's exercises keeps it, and the other gym has its own.
   await page.tap('#change'); await page.tap('#a-x-leg-press'); await page.tap('#saveplace'); expect((await get(page, 'collections')).g.gaps['x-lat-pulldown']).toEqual({ min: 5, gap: 5, bands: [{ from: 50, gap: 10 }], u: 'kg' });
-  await page.tap('#finish'); await page.tap('#done'); await page.press('#edone', 'Enter'); await page.tap('#go-o'); await weigh(page, 'lat-pulldown'); expect(await choices(page)).toEqual(['67.5 kg', '70 kg', '72.5 kg']);
+  await page.tap('#finish'); await page.tap('#done'); await page.press('#edone', 'Enter'); await toPlace(page, 'o'); await page.tap('#go-o'); await weigh(page, 'lat-pulldown'); expect(await choices(page)).toEqual(['67.5 kg', '70 kg', '72.5 kg']);
   expect(Object.values(await get(page, 'day.2026-06-01'))[0].w).toBe(50);
 });
 
 test('gaps are not offered for owned weights or body weight, and an old gap still counts', async ({ page }) => {
   await seed(page, { exercises: { 'x-leg-press': { name: 'Leg press', body: 0, kit: '', inc: 10 } } });
-  await page.tap('#go-g'); await weigh(page, 'leg-press'); expect(await choices(page)).toEqual(['10 kg', '20 kg', '30 kg']); await page.tap('#gp'); await expect(page.locator('#gx-gap')).toHaveValue('10'); await page.tap('#x');
+  await toPlace(page, 'g'); await page.tap('#go-g'); await weigh(page, 'leg-press'); expect(await choices(page)).toEqual(['10 kg', '20 kg', '30 kg']); await page.tap('#gp'); await expect(page.locator('#gx-gap')).toHaveValue('10'); await page.tap('#x');
   await page.tap('#bk'); await page.tap('#bk'); await weigh(page, 'push-up'); await expect(page.locator('#gp')).toHaveCount(0); await page.tap('#ot'); await expect(page.locator('#gapsheet')).toHaveCount(0); await page.tap('#x');
-  await page.tap('#bk'); await page.tap('#bk'); await page.tap('#finish'); await page.tap('#go-h'); await page.tap('#h-x-biceps-curl'); await expect(page.locator('#gapex')).toHaveCount(0); await expect(page.locator('#gapsheet')).toHaveCount(0);
+  await page.tap('#bk'); await page.tap('#bk'); await page.tap('#finish'); await toPlace(page, 'h'); await page.tap('#go-h'); await page.tap('#h-x-biceps-curl'); await expect(page.locator('#gapex')).toHaveCount(0); await expect(page.locator('#gapsheet')).toHaveCount(0);
 });
 
 test('plan suggestions follow the machine, also when it is set midway', async ({ page }) => {
   await seed(page, { 'day.2026-06-01': { a: set('g', 'x-lat-pulldown', 50, 12), b: set('g', 'x-lat-pulldown', 50, 12, 1), c: set('g', 'x-assisted-pull-up', 30, 12), d: set('g', 'x-assisted-pull-up', 30, 12, 1) }, collections: { ...places, g: { ...places.g, gaps: { 'x-assisted-pull-up': { min: 6, gap: 6, bands: [], u: 'kg' } } } } });
-  await page.tap('#pl-g'); await page.waitForTimeout(900); await page.tap('#ar-Back'); await page.tap('#makeplan'); await page.waitForTimeout(900); await expect(page.locator('#p-x-lat-pulldown')).toContainText('52.5 kg');
+  await toPlace(page, 'g'); await page.tap('#pl-g'); await page.waitForTimeout(900); await page.tap('#ar-Back'); await page.tap('#makeplan'); await page.waitForTimeout(900); await expect(page.locator('#p-x-lat-pulldown')).toContainText('52.5 kg');
   expect(await page.evaluate(() => planItem('x-assisted-pull-up', 3).w)).toBe(30); // 24 is a big jump from 30, so more reps first
   await page.tap('#startplan'); await page.waitForTimeout(900); await page.tap('.rec'); await page.waitForTimeout(900); await weigh(page, 'lat-pulldown'); await page.tap('#gp'); await page.tap('#gc-10'); await page.tap('#savegaps');
   expect(await choices(page)).toEqual(['40 kg', '50 kg', '60 kg']); await page.tap('#bk'); await page.tap('#bk'); await expect(page.locator('#b-x-lat-pulldown')).toContainText('Try 50 kg');
@@ -50,7 +51,7 @@ test('plan suggestions follow the machine, also when it is set midway', async ({
 
 test('gaps convert between kg and lb', async ({ page }) => {
   await seed(page, { collections: { ...places, g: { ...places.g, gaps: { 'x-lat-pulldown': { min: 5, gap: 5, bands: [], u: 'kg' } } } }, prefs: { main: { unit: 'lb', place: 'g' } } });
-  await page.tap('#go-g'); await weigh(page, 'lat-pulldown'); expect(await choices(page)).toEqual(['99 lb', '110 lb', '121.5 lb']);
+  await toPlace(page, 'g'); await page.tap('#go-g'); await weigh(page, 'lat-pulldown'); expect(await choices(page)).toEqual(['99 lb', '110 lb', '121.5 lb']);
   await page.tap('#gp'); await expect(page.locator('#gx-gap')).toHaveValue('11'); await page.tap('#gc-10'); await page.fill('#gx-min', '10'); await page.tap('#savegaps'); expect(await choices(page)).toEqual(['100 lb', '110 lb', '120 lb']);
 });
 

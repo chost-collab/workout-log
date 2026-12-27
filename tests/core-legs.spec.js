@@ -1,5 +1,6 @@
 // The 19 core and legs exercises added after the first 98, and plans that run out of exercises.
 const { test, expect } = require('@playwright/test');
+const { toPlace } = require('./places');
 
 test.use({ viewport: { width: 412, height: 891 }, isMobile: true, hasTouch: true });
 let errors;
@@ -9,7 +10,7 @@ test.afterEach(() => expect(errors).toEqual([]));
 const kit = { u: 'kg', w: { dumbbell: [5, 10, 15] }, has: ['bench', 'bench-flat', 'bench-mid'] };
 const seed = async (page, items) => { await page.evaluate(([items, kit]) => { const h = { name: 'Home', items: items || LIB.filter(x => canDo(x, kit)).map(x => x.id), kit, at: 1, seen: 99 }; localStorage.setItem('workoutlog.collections', JSON.stringify({ h })); localStorage.setItem('workoutlog.prefs', JSON.stringify({ main: { unit: 'kg', place: 'h' } })); }, [items, kit]); await page.reload(); };
 const calm = page => page.waitForTimeout(900), tap = async (page, s) => { await page.locator(s).first().tap(); await calm(page); };
-const plan = async (page, area, min) => { await tap(page, '#pl-h'); await page.tap('#ar-' + area); await page.tap('#li-' + min); await tap(page, '#makeplan'); };
+const plan = async (page, area, min) => { await toPlace(page, 'h'); await tap(page, '#pl-h'); await page.tap('#ar-' + area); await page.tap('#li-' + min); await tap(page, '#makeplan'); };
 const mins = async page => Number((await page.textContent('#plansum')).match(/About (\d+)/)[1]);
 
 for (const area of ['Core', 'Legs']) test(`an hour of ${area.toLowerCase()} fills at home`, async ({ page }) => {
@@ -37,15 +38,15 @@ test('every exercise has steps, a drawing, a movement and muscles, and draws all
 });
 
 test('the new ones are offered once at a place with equipment', async ({ page }) => {
-  await seed(page, ['x-biceps-curl']); await page.evaluate(() => { const { id, ...c } = places()[0]; put('collections', id, { ...c, seen: 2 }); render(); }); await tap(page, '#go-h');
+  await seed(page, ['x-biceps-curl']); await page.evaluate(() => { const { id, ...c } = places()[0]; put('collections', id, { ...c, seen: 2 }); render(); }); await toPlace(page, 'h'); await tap(page, '#go-h');
   await expect(page.locator('#offer')).toContainText('26 more exercises'); await page.tap('#addoffer'); await page.reload(); await expect(page.locator('#offer')).toHaveCount(0); expect(await page.evaluate(() => here().items.length)).toBe(27);
 });
 
 test('a place with no equipment list is offered new ones that need no equipment, so core can be picked', async ({ page }) => {
   const gym = ['x-chest-press-machine', 'x-lat-pulldown']; await page.evaluate(items => { localStorage.setItem('workoutlog.collections', JSON.stringify({ h: { name: 'Gym', items, kit: null, at: 1, seen: 2 } })); localStorage.setItem('workoutlog.prefs', JSON.stringify({ main: { unit: 'kg', place: 'h' } })); }, gym); await page.reload();
-  await tap(page, '#go-h'); await expect(page.locator('#offer')).toContainText('that need no equipment'); await page.tap('#addoffer'); await calm(page);
+  await toPlace(page, 'h'); await tap(page, '#go-h'); await expect(page.locator('#offer')).toContainText('that need no equipment'); await page.tap('#addoffer'); await calm(page);
   const added = await page.evaluate(() => here().items.slice(2).map(id => [ex(id).part, needOf(ex(id))])); expect(added.length).toBeGreaterThan(8); expect(added.every(([, n]) => !n)).toBe(true); expect(added.filter(([p]) => p === 'Core').length).toBeGreaterThan(5);
-  await tap(page, '#finish'); await tap(page, '#pl-h'); await expect(page.locator('#ar-Core')).toBeVisible();
+  await tap(page, '#finish'); await toPlace(page, 'h'); await tap(page, '#pl-h'); await expect(page.locator('#ar-Core')).toBeVisible();
 });
 
 test('plans use the time asked for, and never go over it with supersets on', async ({ page }) => {

@@ -1,5 +1,6 @@
 // Until failure: the random pick in plans, high scores, medals and how these sets fit in with everything else.
 const { test, expect } = require('@playwright/test');
+const { toPlace } = require('./places');
 
 test.use({ viewport: { width: 412, height: 891 }, isMobile: true, hasTouch: true });
 let errors;
@@ -75,7 +76,7 @@ test('levels: fitted to the person, harder each time, and none for a heavy singl
 });
 
 test('a hold is timed after 5 seconds to get ready, and survives a reload', async ({ page }) => {
-  await seed(page); await tap(page, '#go-h'); await page.evaluate(() => go('fail/x-plank')); await tap(page, '#failtime'); await expect(page.locator('#flsay')).toHaveText('Get ready'); await tap(page, '#failstop'); await expect(page.locator('#flr')).toHaveValue('30'); expect(await today(page)).toEqual([]);
+  await seed(page); await toPlace(page, 'h'); await tap(page, '#go-h'); await page.evaluate(() => go('fail/x-plank')); await tap(page, '#failtime'); await expect(page.locator('#flsay')).toHaveText('Get ready'); await tap(page, '#failstop'); await expect(page.locator('#flr')).toHaveValue('30'); expect(await today(page)).toEqual([]);
   await tap(page, '#failtime'); await page.clock.runFor(34200); await page.reload(); await page.clock.runFor(30000); await expect(page.locator('#flsay')).toHaveText('Hold on'); await expect(page.locator('#flclock')).toHaveText(/^1:0\d$/); await expect(page.locator('#flmed .on').first()).toBeVisible();
   await tap(page, '#failstop'); expect(+await page.locator('#flr').inputValue()).toBeGreaterThan(59); await tap(page, '#failsave'); expect((await today(page))[0][3]).toBe(1);
   await page.evaluate(() => go('fail/x-plank')); await tap(page, '#failtime'); await tap(page, '#back'); expect(await page.evaluate(() => [S.fail, timing()])).toEqual([null, false]);

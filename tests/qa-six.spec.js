@@ -1,5 +1,6 @@
 // QA checks of the rest timer, week, body weight, saved workouts, warm-ups, notes, goal and supersets, in the corners the other tests leave out.
 const { test, expect } = require('@playwright/test');
+const { toPlace } = require('./places');
 const fs = require('fs');
 
 test.use({ viewport: { width: 412, height: 891 }, isMobile: true, hasTouch: true });
@@ -18,7 +19,7 @@ const seed = async (page, extra = {}) => { await page.evaluate(o => { for (const
 const get = (page, k) => page.evaluate(k => JSON.parse(localStorage.getItem('workoutlog.' + k) || '{}'), k);
 const live = async page => Object.values(await get(page, 'workouts')).find(w => !w.end), today = page => get(page, 'day.2026-06-05');
 const calm = page => page.waitForTimeout(900), tap = async (page, s) => { await page.locator(s).first().tap(); await calm(page); };
-const plan = async (page, areas = ['Chest', 'Back']) => { await tap(page, '#pl-g'); for (const a of areas) await page.tap('#ar-' + a); await tap(page, '#makeplan'); };
+const plan = async (page, areas = ['Chest', 'Back']) => { await toPlace(page, 'g'); await tap(page, '#pl-g'); for (const a of areas) await page.tap('#ar-' + a); await tap(page, '#makeplan'); };
 const names = page => page.locator('.prow .tx b').allInnerTexts(), mins = async page => Number((await page.textContent('#plansum')).match(/About (\d+)/)[1]);
 const begin = async page => { await tap(page, '#startplan'); if (page.url().endsWith('#next')) await tap(page, '.recs .rec'); };
 const next = page => page.locator('.box.next .hit').first().getAttribute('data-id'), log = async page => { await page.locator('.box.next .hit').first().tap(); await page.tap('#op1'); await page.tap('#op1'); await calm(page); };
@@ -32,7 +33,7 @@ test('warm-ups before midnight stay with a workout that carries on after it', as
   await page.clock.fastForward(20 * 6e4); await expect(page.locator('#warm')).toContainText('Warmed up'); await log(page);
   await tap(page, '#finish'); await expect(page.locator('.chips.wu button')).toHaveCount(2); await tap(page, '#done'); await page.press('#edone', 'Enter'); await tap(page, '#t-history');
   await expect(page.locator('.day').first()).toContainText('Warm-up'); await expect(page.locator('.day').first()).toContainText('1 set');
-  await page.locator('.day').first().tap(); await calm(page); await page.locator('.chips:not(.wu) button').first().tap(); await page.tap('#delset'); await page.goto('./'); await tap(page, '#go-g');
+  await page.locator('.day').first().tap(); await calm(page); await page.locator('.chips:not(.wu) button').first().tap(); await page.tap('#delset'); await page.goto('./'); await toPlace(page, 'g'); await tap(page, '#go-g');
   expect(Object.values(await get(page, 'day.2026-06-05')).filter(s => s.wu && s.s && !s.s.startsWith('w'))).toEqual([]);
 });
 
@@ -77,7 +78,7 @@ test('adding an exercise by tapping after supersets, with uneven sets in a pair'
 });
 
 test('deleting or changing the last set while resting', async ({ page }) => {
-  await seed(page); await tap(page, '#go-g'); await tap(page, '#pt-all'); const one = async () => { await page.tap('#b-x-leg-press'); await page.tap('#op1'); await page.tap('#op1'); await calm(page); };
+  await seed(page); await toPlace(page, 'g'); await tap(page, '#go-g'); await tap(page, '#pt-all'); const one = async () => { await page.tap('#b-x-leg-press'); await page.tap('#op1'); await page.tap('#op1'); await calm(page); };
   await one(); await expect(page.locator('#restsay')).toContainText('rest left'); await page.tap('#restmore'); await page.clock.runFor(2e4); expect(await page.textContent('#restleft')).toMatch(/^1:2\d$/);
   await tap(page, '#today'); await page.locator('.chips button').first().tap(); await page.tap('#setwu'); await page.tap('#saveset'); await tap(page, '#keep'); await expect(page.locator('#resting')).toBeHidden();
   await one(); await expect(page.locator('#resting')).toBeVisible(); await tap(page, '#today'); await page.locator('.chips:not(.wu) button').first().tap(); await page.tap('#delset'); await tap(page, '#keep'); await expect(page.locator('#resting')).toBeHidden();

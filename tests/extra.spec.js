@@ -1,5 +1,6 @@
 // Adding another exercise at the end of a planned workout.
 const { test, expect } = require('@playwright/test');
+const { toPlace } = require('./places');
 const fs = require('fs');
 
 test.use({ viewport: { width: 412, height: 891 }, isMobile: true, hasTouch: true });
@@ -19,7 +20,7 @@ const live = async page => Object.values(await get(page, 'workouts')).find(w => 
 // Buttons that bring up another page ignore quick extra taps, so wait like a person would.
 const calm = page => page.waitForTimeout(900);
 const tap = async (page, s) => { await page.tap(s); await calm(page); };
-const plan = async (page, place, areas, min = 0) => { await tap(page, '#pl-' + place); for (const a of areas) await page.tap('#ar-' + a); await page.tap('#li-' + min); await tap(page, '#makeplan'); };
+const plan = async (page, place, areas, min = 0) => { await toPlace(page, place); await tap(page, '#pl-' + place); for (const a of areas) await page.tap('#ar-' + a); await page.tap('#li-' + min); await tap(page, '#makeplan'); };
 const log = async (page, id, r = 1, w = 1) => { await page.tap('#b-x-' + id); await page.tap('#op' + r); await page.tap('#op' + w); await calm(page); };
 
 // Finishes one planned exercise after another, taking the plan's own next one, until the offer shows.

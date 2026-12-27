@@ -1,5 +1,6 @@
 // QA checks on Awards. The sums are worked out here a second way, from made-up workouts.
 const { test, expect } = require('@playwright/test');
+const { toPlace } = require('./places');
 
 test.use({ viewport: { width: 412, height: 891 }, isMobile: true, hasTouch: true });
 let errors;
@@ -41,8 +42,8 @@ test('no challenge asks for a best on an exercise that has been deleted', async 
 });
 
 test('Back on the page after Finish goes to the start screen, not out of the app', async ({ page }) => {
-  await seed(page, 3); await tap(page, '#go-g'); await page.evaluate(() => { addSet('x-bench-press', 10, 70); noMoment(); }); await tap(page, '#finish'); await tap(page, '#done'); await expect(page.locator('.earn')).toBeVisible();
-  await page.goBack(); await page.clock.runFor(1200); await expect(page.locator('.cards')).toBeVisible({ timeout: 2000 }); await expect(page.locator('.earn')).toHaveCount(0);
+  await seed(page, 3); await toPlace(page, 'g'); await tap(page, '#go-g'); await page.evaluate(() => { addSet('x-bench-press', 10, 70); noMoment(); }); await tap(page, '#finish'); await tap(page, '#done'); await expect(page.locator('.earn')).toBeVisible();
+  await page.goBack(); await page.clock.runFor(1200); await expect(page.locator('#first')).toBeVisible({ timeout: 2000 }); await expect(page.locator('.earn')).toHaveCount(0);
 });
 
 test('restoring an older backup keeps this week’s swaps, and a new phone gets them', async ({ page }) => {
@@ -53,6 +54,6 @@ test('restoring an older backup keeps this week’s swaps, and a new phone gets 
 });
 
 test('a workout that ends by itself still counts', async ({ page }) => {
-  await seed(page, 9); await tap(page, '#go-g'); await page.evaluate(() => { addSet('x-bench-press', 10, 70); noMoment(); }); await page.clock.fastForward(5 * 36e5); await page.reload();
+  await seed(page, 9); await toPlace(page, 'g'); await tap(page, '#go-g'); await page.evaluate(() => { addSet('x-bench-press', 10, 70); noMoment(); }); await page.clock.fastForward(5 * 36e5); await page.reload();
   expect(await page.evaluate(() => { const l = awardsNow().log; return [l.length, l.at(-1).sets, l.at(-1).pts > 0]; })).toEqual([10, 1, true]);
 });

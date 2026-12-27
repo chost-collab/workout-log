@@ -1,5 +1,6 @@
 // QA checks: everyday use, awkward input, and bugs found by hand.
 const { test, expect } = require('@playwright/test');
+const { toPlace } = require('./places');
 const fs = require('fs');
 
 test.use({ viewport: { width: 412, height: 891 }, isMobile: true, hasTouch: true });
@@ -13,15 +14,15 @@ const data = page => page.evaluate(() => Object.fromEntries(Object.entries(local
 const upload = (page, text) => page.setInputFiles('#file', { name: 'b.json', mimeType: 'application/json', buffer: Buffer.from(text) });
 const ready = page => page.evaluate(async () => { await navigator.serviceWorker.ready; while (!navigator.serviceWorker.controller) await new Promise(r => setTimeout(r, 50)); });
 // Starts a workout at a place, or finishes the one going on.
-const go = (page, name) => page.tap(`.card:has(.nm:text-is("${name}")) [data-a=start]`);
-const finish = async page => { await page.tap('#finish'); if (await page.locator('.cards').count()) return; await page.tap('#done'); await page.press('#edone', 'Enter'); await page.waitForSelector('.cards'); };
+const go = async (page, name) => { await toPlace(page, name); await page.tap('[data-a=start]'); };
+const finish = async page => { await page.tap('#finish'); if (await page.locator('#first').count()) return; await page.tap('#done'); await page.press('#edone', 'Enter'); await page.waitForSelector('#first'); };
 async function gym(page, ...ids) { await page.tap('#fg'); for (const id of ids) await page.tap('#a-x-' + id); await page.tap('#saveplace'); await go(page, 'Gym'); }
 async function log(page, id, w, r) { await page.tap('#b-x-' + id); await page.tap('#ot'); await page.fill('#vw', w); await page.fill('#vr', r); await page.tap('#logother'); }
 // Sets shown on the Today page. Leaves that page open.
 const todays = async (page, texts) => { await page.tap('#today'); await expect(chips(page)).toHaveText(texts); };
 const openDay = async page => { await page.tap('#t-history'); await page.tap('.day'); };
 const kitPage = async page => { await page.tap('#t-home'); await page.tap('[data-a=editplace]'); await page.tap('#e-kit'); await page.waitForSelector('#kitnext'); };
-const toLog = async page => { await page.waitForSelector('#rename'); await page.tap('#back'); await page.waitForSelector('.cards'); };
+const toLog = async page => { await page.waitForSelector('#rename'); await page.tap('#back'); await page.waitForSelector('#first'); };
 async function own4(page, w) { await page.tap('#ko-dumbbell'); await page.fill('#kit-dumbbell', w); await page.tap('#kb-dumbbell'); }
 async function addPlace(page, name, id) { await page.tap('#newplace'); await page.fill('#cname', name); await page.tap('#named'); await page.tap('#skipkit'); await page.tap('#a-x-' + id); await page.tap('#saveplace'); }
 async function saveBackup(page) { await page.tap('#t-settings'); const [d] = await Promise.all([page.waitForEvent('download'), page.tap('#backup')]); return fs.readFileSync(await d.path(), 'utf8'); }
@@ -60,7 +61,7 @@ test('editing a gym set while Home is selected steps by gym weights', async ({ p
 test('every place has a card when there are several', async ({ page }) => {
   await gym(page, 'leg-press'); await finish(page);
   for (const n of ['Home', 'Hotel', 'Work gym', 'Parents']) await addPlace(page, n, 'leg-press');
-  await expect(page.locator('.card .nm')).toHaveText(['Gym', 'Home', 'Hotel', 'Work gym', 'Parents']);
+  await expect(page.locator('.places [aria-pressed]')).toHaveText(['Gym', 'Home', 'Hotel', 'Work gym', 'Parents']);
   await go(page, 'Parents'); await expect(page.locator('h1')).toHaveText('Parents');
 });
 
@@ -111,7 +112,7 @@ test('deleting a place keeps its sets, and undo brings the place back', async ({
   await gym(page, 'leg-press'); await log(page, 'leg-press', '80', '8');
   await finish(page);
   await page.tap('[data-a=editplace]'); await page.tap('#delplace'); await page.tap('#toast button');
-  await expect(page.locator('.card')).toContainText('Last workout today');
+  await expect(page.locator('.setup')).toContainText('Last workout today');
   await page.tap('[data-a=editplace]'); await page.tap('#delplace');
   await openDay(page); await expect(chips(page)).toHaveText(['80 kg × 8']);
 });

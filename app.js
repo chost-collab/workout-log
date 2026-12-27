@@ -1176,7 +1176,7 @@ const A={...SHOP_ACTS,...FIND_ACTS,...FAIL_ACTS,
 let guard=null;const extraTap=e=>guard&&e.timeStamp-guard.t<600&&Math.hypot(e.clientX-guard.x,e.clientY-guard.y)<40;
 addEventListener('click',e=>{if(e.detail&&extraTap(e)){guard.t=e.timeStamp;return}const b=e.target.closest('[data-a]');guard=null;if(b){if(b.matches('#done,#edone,.once')||b.matches('.fav')&&S.part==='fav'||b.matches('.o')&&going()&&(b.dataset.a==='log'||weights(b.dataset.id,base(b.dataset.id)).o.length===1))guard={t:e.timeStamp,x:e.clientX,y:e.clientY};A[b.dataset.a](b.dataset);keepDraft()}});
 addEventListener('submit',e=>{e.preventDefault();addKit(e.target.dataset.k);render()});
-addEventListener('keydown',e=>{if(e.key!=='Enter')return;const b={'gx-gap':'savegaps','gx-min':'savegaps',cname:'named',rname:S.sheet?.t==='savew'?'savesaved':'saverename',ename:'saveex',bwin:'savew'}[e.target.id];if(b)A[b]();else if(/^(find|flr)$/.test(e.target.id))e.target.blur()});
+addEventListener('keydown',e=>{if(e.key!=='Enter')return;const b={'gx-gap':'savegaps','gx-min':'savegaps',cname:'named',rname:S.sheet?.t==='savew'?'savesaved':'saverename',ename:'saveex',bwin:'savew'}[e.target.id];if(b){e.preventDefault();A[b]()}else if(/^(find|flr)$/.test(e.target.id))e.target.blur()});
 addEventListener('input',e=>{const t=e.target,d=t.dataset;if(t.id==='flr')return failTyped(t);if(t.id.startsWith('kit-')){D.typed[t.id.slice(4)]=t.value;return keepDraft()}
   if(d.k){const n=parse(d.k,t.value);if(n!=null)vals()[d.k]=n}
   else if(t.id.startsWith('gx-')){const s=S.sheet,[,k,i]=t.id.split('-');if(k==='gap')setGap(s,t.value);else if(k==='min'){s.min=t.value;s.touched=1}else s.bands[i][k==='from'?'from':'gap']=t.value;

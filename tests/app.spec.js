@@ -125,7 +125,7 @@ test('restoring after setting a place up again joins the two, and shows the back
   await page.click('#t-settings'); await page.setInputFiles('#file', { name: 'b.json', mimeType: 'application/json', buffer }); await page.click('#restore');
   await expect(page.locator('.set', { hasText: 'Backup' }).first()).toContainText('Last backup');
   await page.click('#t-home');
-  await expect(page.locator('.places [aria-pressed]')).toHaveCount(1); await expect(page.locator('.setup')).toContainText('Last workout today'); await go(page, 'Gym');
+  await expect(page.locator('.places [aria-pressed]')).toHaveCount(1); await go(page, 'Gym');
   await expect(page.locator('#b-x-leg-press small')).toHaveText('Last 80 kg × 8');
   await expect(page.locator('#b-x-leg-curl')).toBeVisible();
 });

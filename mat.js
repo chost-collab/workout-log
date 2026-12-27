@@ -84,12 +84,13 @@ function matPlan(m) {
 /* ---------- pages ---------- */
 const optRow = (label, act, l, on, cls) => `<h2 id="h-${act}">${label}</h2><div class="opt mopt ${cls}" role="group" aria-labelledby="h-${act}">${l.map(([k, n]) => `<button data-a="${act}" data-k="${k}" id="${act}-${String(k).replace(/ /g, '-')}" aria-pressed="${on === k}">${n || k}</button>`).join('')}</div>`;
 const matCard = () => `<button class="matc" data-a="go" data-v="mat" id="matgo">${pic('pi-teaser')}<span class="tx"><b>On the mat</b><small>Mat workouts, Pilates and stretching</small></span><span aria-hidden="true">›</span></button>`;
-const endSwitch = (on, act) => swRow(act, on, 'Finish with stretches', on ? 'For the muscles you work, inside the time you picked' : 'Off unless you turn it on');
+// ends: the stretches turning it on would give, inside the same time.
+const endSwitch = (on, act, ends, mins) => swRow(act, on, 'Finish with stretches', on ? 'For the muscles you work, inside the time you picked' : `${stN(ends.length)}, taking ${stMins(ends)}${mins ? ' of your ' + mins : ''} min`);
 const stRow = (id, more = '') => { const s = stOf(id); return `<div class="prow"><button class="row" data-a="go" data-v="stretch/${id}" id="s-${id}" aria-label="How to do ${s.name}"><span class="th">${pic(id)}</span><span class="tx"><b>${s.name}</b><span>${STRETCH} seconds${s.sides ? ' each side' : ''}</span><small>Feel it in ${s.feel}</small></span></button>${more}</div>`; };
 const swapSt = (from, id) => `<button class="fill once" data-a="go" data-v="stswap/${from}/${id}" id="ws-${id}" aria-label="Swap ${stOf(id).name}">Swap</button>`;
 const pilTag = id => isPilates(id) ? '<i class="pil">Pilates</i> ' : '';
 // On the plan page, under the exercises.
-const planEnds = p => p.mat ? `<section class="mend">${endSwitch(p.ends.length, 'planends')}</section>${p.ends.map(id => stRow(id, swapSt('plan', id))).join('')}` : '';
+const planEnds = p => p.mat ? `<section class="mend">${endSwitch(p.ends.length, 'planends', endsFor(p.list, p.limit), p.limit)}</section>${p.ends.map(id => stRow(id, swapSt('plan', id))).join('')}` : '';
 const planShort = p => p.mat && p.from && !p.swaps.length && tuned(1, () => planMins(p.list)) + (p.ends.length ? stMins(p.ends) : 0) < p.limit * .75 ? `<p class="pad small" style="padding-top:14px" id="matshort">That’s everything there is for this. Pick a mix or the whole body for a longer one.</p>` : '';
 // In the workout: the stretches it finishes with, on the last exercise and after it.
 const endRecord = id => Object.values(all('stretches')).find(r => r.s === id);
@@ -116,7 +117,7 @@ function matPage(r) {
   const hint = stretchHint(), pics = { 'Whole body': 'st-side-reach', Legs: 'st-hamstring', Hips: 'st-hip-flexor', Back: 'st-lying-twist', 'Upper body': 'st-shoulder' };
   return `<div class="head2">${backBar()}<div class="top"><h1>On the mat</h1></div><div class="seg">${tab('work', 'Workout')}${tab('st', 'Stretch')}</div></div>${notice()}<div class="pad ex mat1">${m.tab === 'work' ?
     `${optRow('What kind?', 'matkind', Object.keys(KINDS).map(k => [k]), m.kind, 'g3')}<p class="small soft">${KINDS[m.kind]}</p>
-    ${optRow('What do you want to work?', 'matarea', matAreas(m).map(k => [k]), m.area, matAreas(m).length === 3 ? 'g3' : 'g2')}${optRow('How long have you got?', 'matmins', MATMINS.map(n => [n, n + ' min']), m.mins, 'g5')}<div class="mend in">${endSwitch(m.end, 'matend')}</div></div><div class="foot"><button class="go once" data-a="matmake" id="matmake">Make my workout</button></div>` :
+    ${optRow('What do you want to work?', 'matarea', matAreas(m).map(k => [k]), m.area, matAreas(m).length === 3 ? 'g3' : 'g2')}${optRow('How long have you got?', 'matmins', MATMINS.map(n => [n, n + ' min']), m.mins, 'g5')}<div class="mend in">${endSwitch(m.end, 'matend', m.end ? [] : matPlan({ ...m, end: 1 }).ends, m.mins)}</div></div><div class="foot"><button class="go once" data-a="matmake" id="matmake">Make my workout</button></div>` :
     `${hint ? `<button class="matc sug once" data-a="stsug" data-k="${hint.what}" id="stsug">${pic(pics[hint.what])}<span class="tx"><small>Suggested today</small><b>${hint.what}</b><small>You trained ${hint.what === 'Legs' ? 'them' : 'it'} ${hint.when}</small></span><span aria-hidden="true">›</span></button>` : ''}
     <h2 id="h-stw">What do you want to stretch?</h2><div class="have stw" role="group" aria-labelledby="h-stw">${Object.entries(pics).map(([k, i]) => `<button data-a="matwhat" data-k="${k}" id="mw-${k.replace(' ', '-')}" aria-pressed="${m.what === k}">${pic(i)}${k}</button>`).join('')}</div>
     ${optRow('How long have you got?', 'stmins', [5, 10, 15].map(n => [n, n + ' min']), m.smins, 'g3')}</div><div class="foot"><button class="go once" data-a="stmake" id="stmake">See the stretches</button></div>`}`;

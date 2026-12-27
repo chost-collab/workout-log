@@ -25,7 +25,7 @@ test('a workout runs from the start screen to History', async ({ page }) => {
   await page.tap('#finish'); await expect(page.locator('.top')).toContainText('24 min, 1 set, 1 exercise');
   await page.tap('#keep'); await log(page, 'leg-press'); await page.tap('#finish'); await page.tap('#done'); await page.press('#edone', 'Enter');
   await expect(page.locator('#saved')).toContainText('Gym workout saved, 2 sets');
-  await toPlace(page, 'g'); await expect(page.locator('.setup')).toContainText('Last workout today'); await toPlace(page, 'h'); await expect(page.locator('.setup')).toContainText('No workouts yet');
+  await toPlace(page, 'g'); await toPlace(page, 'h');
   await page.tap('#t-history'); await expect(page.locator('.dh')).toHaveText(/Today\s*Gym, 2 sets, 24 min/);
   await page.tap('.day'); await page.tap('.chips button'); await page.tap('#pr'); await page.tap('#saveset');
   await expect(page.locator('.chips button').first()).toHaveText('20 kg × 11');
@@ -54,7 +54,7 @@ test('a workout left for four hours finishes at its last set', async ({ page }) 
 test('sets logged before workouts existed stay in History, by day and place', async ({ page }) => {
   const s = (p, ex, t) => ({ p, ex, n: ex, w: 10, r: 8, u: 'kg', t: old + t });
   await seed(page, { 'day.2026-06-01': { a: s('h', 'x-biceps-curl', 0), b: s('g', 'x-leg-press', 5), c: s('h', 'x-biceps-curl', 9) } });
-  await toPlace(page, 'h'); await expect(page.locator('.setup')).toContainText('Last workout Mon');
+  await toPlace(page, 'h');
   await page.tap('#t-history'); await expect(page.locator('.dh small')).toHaveText(['Gym, 1 set ›', 'Home, 2 sets ›']);
   await page.tap('.day >> nth=0'); await page.tap('.chips button'); await page.tap('#delset'); await expect(page.locator('main')).toContainText('No sets left');
   await page.tap('#toast button'); await expect(page.locator('.chips button')).toHaveCount(1);

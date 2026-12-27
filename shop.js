@@ -52,7 +52,10 @@ function dumbbells(c, can, u) {
 const planAt = (id, c) => { const was = here(); return was?.id === c.id ? planItem(id, 3) : { w: conv(last(id).w, last(id).u) } };
 
 /* ---------- pages ---------- */
-const shopLine = c => { const [a] = shopFor(c); return a ? 'First pick: ' + a.name.replace(/^A pair/, 'a pair').replace(/^[B-Z]/, m => m.toLowerCase()) : 'You’re well set up' };
+const buyName = g => g.name.replace(/^A pair/, 'a pair').replace(/^[B-Z]/, m => m.toLowerCase());
+const shopLine = c => { const [a] = shopFor(c); return a ? 'First pick: ' + buyName(a) : 'You’re well set up' };
+// The end of the set-up line on the first screen: the best thing to buy next, where there is one.
+const buyNext = c => { const [a] = c.kit ? shopFor(c) : []; return a ? '. Best buy: ' + esc(buyName(a)) : ''; };
 const shopRow = c => c?.kit ? `<button class="row" data-a="shop" data-id="${esc(c.id)}" id="shoprow"><span class="tx"><b>What to buy next</b><small>${esc(shopLine(c))}</small></span><span aria-hidden="true">›</span></button>` : '';
 function shopPage(c) {
   const l = shopFor(c), open = S.buy === undefined ? l[0]?.key : S.buy, dbs = l.filter(g => g.kind === 'dumbbell').length;

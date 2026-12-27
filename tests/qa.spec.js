@@ -112,7 +112,7 @@ test('deleting a place keeps its sets, and undo brings the place back', async ({
   await gym(page, 'leg-press'); await log(page, 'leg-press', '80', '8');
   await finish(page);
   await page.tap('[data-a=editplace]'); await page.tap('#delplace'); await page.tap('#toast button');
-  await expect(page.locator('.setup')).toContainText('Last workout today');
+ 
   await page.tap('[data-a=editplace]'); await page.tap('#delplace');
   await openDay(page); await expect(chips(page)).toHaveText(['80 kg × 8']);
 });

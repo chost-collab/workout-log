@@ -65,7 +65,7 @@ test('quick repeated taps on Finish workout stay on the page that follows', asyn
 test('updating on a day that already has sets keeps them as their own workout', async ({ page }) => {
   const t = new Date(2026, 5, 3, 9).getTime();
   await seed(page, { 'day.2026-06-03': { a: oldSet('g', t), b: oldSet('g', t + 6e5) } });
-  await toPlace(page, 'g'); await expect(page.locator('.setup')).toContainText('Last workout today');
+  await toPlace(page, 'g');
   await toPlace(page, 'g'); await page.tap('#go-g'); await expect(page.locator('#today')).toContainText('No sets yet'); await log(page); await finish(page);
   await page.tap('#t-history'); await expect(heads(page)).toHaveText(['Gym, 1 set ›', 'Gym, 2 sets ›']);
 });

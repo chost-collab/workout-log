@@ -443,9 +443,10 @@ function nextPage(g){
   const row=(id,tag,first)=>{const q=g.left.find(q=>q.ex===id);return `<button class="row once ${first?'rec':'alt'}" data-a="choosenext" data-id="${esc(id)}" id="nx-${esc(id)}"><span class="th">${pic(picKey(ex(id)))}</span><span class="tx">${tag?`<span class="tag${first?'':' did'}">${tag}</span>`:''}<b>${esc(nameOf(id))}</b><small>${q.w?`${plural(q.sets-q.done,'set')}${q.done?' left':''} at ${weightText(q.w,q.u)}`:q.done?plural(q.sets-q.done,'set')+' left':plansets(q)}</small></span></button>`};
   return `${backBar()}${notice()}<div class="pad ex"><h1>${l?'What’s next?':'Where do you want to start?'}</h1><p class="soft">${was?esc(nameOf(was.ex))+' done.':(canBeBusy(here())?'If it’s busy, pick another. ':'')+'Nothing drops out of your plan.'}</p><div class="recs">${row(c.first,'Next in your plan',1)}</div>
   ${c.more.length?`<h2>Or do one of these first</h2><div class="recs">${c.more.map(q=>row(q.id,q.best?'Best alternative':'')).join('')}</div>`:''}</div>${restBar()}`}
-// Which of the areas that can be added here had the fewest sets in the last 7 days, today's included.
-function leastTrained(e){
+// Which of the areas that can be added here had the fewest sets in the last 7 days, today's included. left: what is still to do in this workout, whose areas are about to be trained.
+function leastTrained(e,left=[]){
   const n={},from=Date.now()-7*DAY;for(const x of[...e.rec,...e.same,...e.other,...e.move])if(AREAS[x.part])n[x.part]=0;
+  for(const q of left)delete n[ex(q.ex)?.part];
   for(const g of groups())for(const q of g.sets)if(q.t>from&&ex(q.ex)?.part in n)n[ex(q.ex).part]++;
   const l=Object.keys(AREAS).filter(a=>a in n),none=l.filter(a=>!n[a]),low=Math.min(...l.map(a=>n[a]));
   return !l.length?'':none.length?`Not trained in the last 7 days: ${listOf(none.map(a=>a.toLowerCase()))}.`:`Least trained in the last 7 days: ${l.find(a=>n[a]===low).toLowerCase()}, ${plural(low,'set')}.`}
@@ -453,7 +454,7 @@ function leastTrained(e){
 function addPage(g,c){
   const e=extrasOf(g,c),row=(x,rec)=>{const n=planItem(x.id,3),mv=moveTo(x.id,g.bench,c);return `<button class="row once add${rec?' rec':''}" data-a="addto" data-id="${esc(x.id)}" id="ad-${esc(x.id)}"><span class="th">${pic(picKey(ex(x.id)))}</span><span class="tx">${rec?'<span class="tag">Recommended</span>':''}<b>${esc(nameOf(x.id))}</b><span>${plansets(n)}${n.w?', '+weightText(n.w,n.u):''}</span><small>${mv?`Bench to ${benchName(mv)}. `:''}About ${extraMins(g.list,x.id,n.sets)} min more</small></span></button>`};
   const near=listOf(g.areas.map(a=>a.toLowerCase())),all=g.areas.length>3;
-  return `${backBar()}${notice()}<div class="pad ex"><h1>Add another exercise</h1><p class="soft">${leastTrained(e)}${g.bench&&!g.list.some(q=>moveTo(q.ex,g.bench,c))?` The bench stays at ${benchName(g.bench)}.`:''}</p>${e.rec.length?`<div class="recs">${e.rec.map(x=>row(x,1)).join('')}</div>`:`<p style="margin-top:14px" id="norec">${e.same.length+e.other.length+e.move.length?`Nothing else here to recommend for ${near}${g.bench?' without moving the bench':''}.`:`Every exercise at ${esc(c.name)} is already in this workout.`}</p>`}</div>
+  return `${backBar()}${notice()}<div class="pad ex"><h1>Add another exercise</h1><p class="soft">${leastTrained(e,g.left)}${g.bench&&!g.list.some(q=>moveTo(q.ex,g.bench,c))?` The bench stays at ${benchName(g.bench)}.`:''}</p>${e.rec.length?`<div class="recs">${e.rec.map(x=>row(x,1)).join('')}</div>`:`<p style="margin-top:14px" id="norec">${e.same.length+e.other.length+e.move.length?`Nothing else here to recommend for ${near}${g.bench?' without moving the bench':''}.`:`Every exercise at ${esc(c.name)} is already in this workout.`}</p>`}</div>
   ${[[all?'More for this workout':`More for ${near}`,e.same],['Other exercises',e.other],['Means moving the bench',e.move]].filter(([,l])=>l.length).map(([n,l])=>`<h2 class="pad gh">${n}</h2>${l.map(x=>row(x)).join('')}`).join('')}`}
 const extrasOf=(g,c)=>{const have=haveAt(c),mine=doneNow(),part=id=>have.find(e=>e.id===id)?.part,sets={};for(const q of g.list)sets[part(q.ex)]=(sets[part(q.ex)]||0)+q.sets;
   return extrasFor(g.areas,have,uniq([...g.list.map(q=>q.ex),...mine.map(s=>s.ex)]),sets,favIds(),have.map(e=>e.id).filter(last),g.bench)};

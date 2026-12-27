@@ -405,7 +405,7 @@ const OWN={plan:'M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01',log:'M12 5v1
 function start(){
   const sv=S.saved&&group(S.saved),fresh=sv&&Date.now()-sv.sets.at(-1).t<LIMIT,c=here(),id=c&&esc(c.id),g=c&&groups().find(g=>g.p===c.id),own=(a,p,i,b,s,label)=>`<button class="once" data-a="${a}" data-id="${id}" id="${p}-${id}" aria-label="${label} at ${esc(c.name)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${OWN[i]}"/></svg><span><b>${b}</b><small>${s}</small></span></button>`;
   return `<div id="first"><div class="top"><h1>${c?'Where are you today?':'Where do you work out?'}</h1></div>${notice()}<div class="places" role="group" aria-label="Places">${places().map(q=>`<button data-a="atplace" data-id="${esc(q.id)}" id="at-${esc(q.id)}" aria-pressed="${q.id===c.id}">${esc(q.name)}</button>`).join('')}<button class="add" data-a="go" data-v="new" id="newplace"${c?' aria-label="Add a place">+':'>Add a place'}</button></div>${recapCard()}
-  ${c?`${recBox(c)}<div class="own">${own('plan','pl','plan','Plan my own','Pick what to work','Plan your own workout')}${own('start','go','log','Just log sets','No plan','Just log sets')}</div>${savedCards(c)}`:''}${weekCard()}${c?`<button class="row setup" data-a="editplace" data-id="${id}" id="ed-${id}" aria-label="Edit ${esc(c.name)}"><span class="tx"><b>${esc(c.name)} set-up</b><small>${plural(boxes(c).length,'exercise')}${c.kit?', equipment and what to buy next':' and equipment'}. ${g?'Last workout '+(g.d===dayId()?'today':esc(dayName(g.d))):'No workouts yet'}</small></span><span aria-hidden="true">›</span></button>`:''}
+  ${c?`${recBox(c)}<div class="own">${own('plan','pl','plan','Plan my own','Pick what to work','Plan your own workout')}${own('start','go','log','Just log sets','No plan','Just log sets')}</div>${matCard()}${savedCards(c)}`:''}${weekCard()}${c?`<button class="row setup" data-a="editplace" data-id="${id}" id="ed-${id}" aria-label="Edit ${esc(c.name)}"><span class="tx"><b>${esc(c.name)} set-up</b><small>${plural(boxes(c).length,'exercise')}${c.kit?', equipment and what to buy next':' and equipment'}. ${g?'Last workout '+(g.d===dayId()?'today':esc(dayName(g.d))):'No workouts yet'}</small></span><span aria-hidden="true">›</span></button>`:''}
   ${sv?`<div class="today saved" id="saved" role="status"><span>${esc((placeName(sv)+' workout').trim())} saved, ${calOf(sv)?'about '+calOf(sv)+' calories':plural(sv.sets.length,'set')}</span>${fresh?'<button data-a="reopen" id="reopen">Reopen</button>':''}</div>`:''}</div>`}
 
 const plansets=q=>`${plural(q.sets,'set')} of ${repsFor(q.ex)}${oneSide(q.ex)?' each side':''}`;
@@ -893,6 +893,7 @@ const view=()=>{
   if(a==='ex'&&(ex(b)||last(b)))return exercise(b);
   if(r==='workout'&&cur())return workout(group(cur().id)||{...cur(),live:true,sets:[]});
   if(c&&r==='place')return place(c);if(c&&a==='find'&&ex(b)&&(isNew(b)&&boxes(c).some(x=>x.id===b)||S.find?.id===b))return findPage(b);if(c&&a==='fail'&&ex(b))return failPage(b);if(r==='failed'&&S.failed)return failedPage();if(a==='shop'){const at=places().find(c=>c.id===b);if(at?.kit)return shopPage(at)}
+  if(a==='mat')return matPage(r);
   if(c&&!cur()&&S.plan?.p===c.id){if(r==='plan')return planAsk(c);if(r==='plan/list'&&S.plan.list)return planList(c)}
   if(r==='next'&&going()?.left.length)return nextPage(going());
   if(c&&r==='add'&&going()?.list.length&&going().left.length<2)return addPage(going(),c);
@@ -991,7 +992,7 @@ function drawHold(){
   const key=on+H.side+extra;if(H.key!==key){H.key=key;$('hb').innerHTML=on==='ready'?`<button class="go" data-a="holdgo" id="holdgo">Start now</button>${H.side<2?`<button class="quiet" data-a="holdlog" id="holdlog">I’ve already done it, log ${secs(r)}</button>`:''}`:on==='go'?'<button class="fill" data-a="holdstop" id="holdstop">Stop</button>':`<button class="go" data-a="holdok" id="holdok">Done</button>${extra?'<button class="fill" data-a="holdmore" id="holdmore"></button>':''}`}
   if(extra)text('holdmore',`I kept going, log ${secs(H.got+n)}`)}
 
-const A={...SHOP_ACTS,...FIND_ACTS,...FAIL_ACTS,
+const A={...MAT_ACTS,...SHOP_ACTS,...FIND_ACTS,...FAIL_ACTS,
  month(b){if(!b.m)return;S.allBests=0;swap('month/'+b.m)},
  allbests(){S.allBests=!S.allBests;render()},
  seerecap(b){setPref({recap:b.m});go('month/'+b.m)},

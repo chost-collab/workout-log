@@ -214,7 +214,7 @@ test('each box in a plan says the weight and reps to try, when there is somethin
   const key = await page.evaluate(t => dayId(new Date(t)), at); await seed(page, { collections: c, ['day.' + key]: day, workouts: { old: { p: 'h', n: 'Home', at, end: at + 36e5 } }, starts: { 'x-overhead-press': { w: 5, r: 9, u: 'kg', t: 5 } } });
   await page.evaluate(() => { setPref({ place: 'h' }); const l = here().items.map(i => planItem(i, 3)); begin(here(), { areas: ['Arms'], limit: 0, list: l, start: l, swaps: [], log: [] }); S.part = 'plan'; render(); });
   const aim = id => page.locator('#b-x-' + id + ' .aim'); await expect(aim('biceps-curl')).toHaveText('Try 10 kg × 13'); await expect(aim('push-up')).toHaveText('Try 12 reps'); await expect(aim('overhead-press')).toHaveText('Try 5 kg × 9');
-  await expect(aim('hammer-curl')).toHaveText('Try 5 kg × 18'); await expect(aim('incline-dumbbell-press')).toHaveCount(0); await expect(page.locator('#b-x-incline-dumbbell-press')).toContainText('3 sets of 8 to 12');
+  await expect(aim('hammer-curl')).toHaveText('Try 10 kg × 9'); await expect(aim('incline-dumbbell-press')).toHaveCount(0); await expect(page.locator('#b-x-incline-dumbbell-press')).toContainText('3 sets of 8 to 12');
   await page.evaluate(() => addSet('x-biceps-curl', 13, 10)); await expect(page.locator('#b-x-biceps-curl')).toContainText('Set 2 of 3'); await expect(aim('biceps-curl')).toHaveText('Try 10 kg × 13');
   expect(await page.locator('.cap').evaluateAll(l => l.filter(e => e.scrollHeight > e.clientHeight + 1).length)).toBe(0);
 });

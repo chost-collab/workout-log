@@ -87,3 +87,47 @@ test('with only a far lighter weight below, the weight and the set stay and reps
   await page.evaluate(() => { const l = [planItem('x-biceps-curl', 3)]; begin(here(), { areas: ['Arms'], limit: 0, list: l, start: l, swaps: [], log: [] }); show(); for (const i of [1, 2]) { addSet('x-biceps-curl', 8, 10); noMoment(); } });
   await expect(page.locator('#b-x-biceps-curl')).toContainText('Set 3 of 3'); await expect(page.locator('#b-x-biceps-curl .aim')).toHaveText('Try 10 kg × 8');
 });
+
+/* ---------- easing for tired muscles ---------- */
+const OLD = [['overhead-press', 5, 12, 10], ['dumbbell-bench-press', 5, 18, 10], ['goblet-squat', 5, 20, 10], ['biceps-curl', 5, 10, 12]];
+const begun = (page, ids = ['x-overhead-press', BENCH, 'x-goblet-squat']) => page.evaluate(ids => { const l = ids.map(i => planItem(i, 3)); begin(here(), { areas: ['Chest'], limit: 0, list: l, start: l, swaps: [], log: [] }); show(); }, ids);
+const say = (page, id, ...sets) => page.evaluate(([id, sets]) => { for (const [r, w] of sets) { addSet(id, r, w); noMoment(); } render(); }, [id, sets]);
+const at = (page, id) => page.evaluate(id => { const q = going().list.find(q => q.ex === id); return [q.w, q.aim, q.eased || 0, q.sets]; }, id);
+
+test('falling short eases the ones that use the same muscles, and nothing else', async ({ page }) => {
+  await seed(page, OLD); await begun(page); expect(await at(page, BENCH)).toEqual([18, 11, 0, 3]); await expect(page.locator('#tired')).toHaveCount(0);
+  await say(page, 'x-overhead-press', [8, 12]); expect((await at(page, BENCH))[2]).toBe(0); // one short set is not enough
+  await say(page, 'x-overhead-press', [8, 12], [7, 12]); expect(await at(page, BENCH)).toEqual([18, 9, 2, 3]); expect((await at(page, 'x-goblet-squat'))[2]).toBe(0);
+  await expect(page.locator('#tired')).toContainText('1 exercise eased'); await expect(page.locator('#tired')).toContainText('about 3 reps a set under on overhead press, so one that uses the same muscles asks for fewer.');
+  await expect(page.locator('#b-' + BENCH)).toContainText('3 sets, 2 reps fewer'); await expect(page.locator('#b-' + BENCH + ' .aim')).toHaveText('Try 18 kg × 9'); await expect(page.locator('#b-x-goblet-squat')).not.toContainText('fewer');
+  // Kept over a reload, and one tap goes back.
+  await page.reload(); await expect(page.locator('#b-' + BENCH + ' .aim')).toHaveText('Try 18 kg × 9');
+  await tap(page, '#fulltargets'); await expect(page.locator('#tired')).toHaveCount(0); await expect(page.locator('#b-' + BENCH + ' .aim')).toHaveText('Try 18 kg × 11'); await page.reload(); expect((await at(page, BENCH))[2]).toBe(0);
+});
+
+test('normal tiredness, a lighter weight for more reps, or a first try change nothing', async ({ page }) => {
+  await seed(page, OLD); await begun(page); await say(page, 'x-overhead-press', [11, 12], [10, 12], [9, 12]); expect((await at(page, BENCH))[2]).toBe(0);
+  await seed(page, OLD); await begun(page); await say(page, 'x-overhead-press', [18, 10], [18, 10], [18, 10]); expect((await at(page, BENCH))[2]).toBe(0);
+  await seed(page, OLD); await begun(page, ['x-incline-dumbbell-press', BENCH]); await say(page, 'x-incline-dumbbell-press', [4, 14], [4, 14], [4, 14]); expect((await at(page, BENCH))[2]).toBe(0);
+});
+
+test('correcting a mistyped set takes the easing away again', async ({ page }) => {
+  await seed(page, OLD); await begun(page); await say(page, 'x-overhead-press', [6, 12], [6, 12]); expect((await at(page, BENCH))[2]).toBeGreaterThan(0);
+  await page.evaluate(() => { for (const s of doneNow()) { const { id, d, ...o } = s; changeSet(d, id, { ...o, r: 11 }); } render(); }); expect(await at(page, BENCH)).toEqual([18, 11, 0, 3]); await expect(page.locator('#tired')).toHaveCount(0);
+});
+
+test('getting the eased reps counts as doing it: same weight, all the sets, and next time is no lower', async ({ page }) => {
+  await seed(page, [...OLD.filter(o => o[0] !== 'dumbbell-bench-press'), ['dumbbell-bench-press', 5, 18, 8]]); await begun(page); await say(page, 'x-overhead-press', [6, 12], [6, 12], [6, 12]);
+  const [w, aim, by] = await at(page, BENCH); expect([w, aim + by]).toEqual([18, 9]); expect(aim).toBeLessThan(8); // under its range of 8 to 12
+  await say(page, BENCH, [aim, w]); expect(await at(page, BENCH)).toEqual([18, aim, by, 3]); await expect(page.locator('#b-' + BENCH)).toContainText('Set 2 of 3');
+  await say(page, BENCH, [aim, w]); expect(await at(page, BENCH)).toEqual([18, aim, by, 3]);
+  // Deleting them all starts it again, still eased.
+  await page.evaluate(id => { for (const s of doneNow().filter(s => s.ex === id)) changeSet(s.d, s.id, null); render(); }, BENCH); expect(await at(page, BENCH)).toEqual([18, aim, by, 3]);
+  await say(page, BENCH, [aim, w], [aim, w], [aim, w]); await page.evaluate(() => A.finish()); await page.clock.runFor(1000);
+  const q = await item(page, BENCH); expect([q.w, q.sets, q.aim]).toEqual([18, 3, 9]);
+  expect(await page.evaluate(id => Object.values(readBackup(backupText()).workouts).find(w => w.plan).plan.list.find(q => q.ex === id), BENCH)).toMatchObject({ eased: by, goal: 9 });
+});
+
+test('far under even the eased reps still goes down', async ({ page }) => {
+  await seed(page, OLD); await begun(page); await say(page, 'x-overhead-press', [6, 12], [6, 12], [6, 12]); await say(page, BENCH, [3, 18]); expect((await at(page, BENCH))[0]).toBeLessThan(18);
+});

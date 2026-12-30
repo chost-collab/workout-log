@@ -42,3 +42,31 @@ function rusty(id, g, q) {
   const power = o => strength({ id, w: o.w || 0, r: o.aim }); if (f < 1 ? power(n) >= power(q) : power(n) <= power(q)) return null;
   return { ...n, why: 'rusty', days, f: Math.round(f * 100) / 100, like: l.map(o => o.id) } }
 const nameList = l => listOf(l.map(i => nameOf(i).toLowerCase()));
+
+/* Easing for tired muscles. When an exercise comes in short of its target, the ones not started yet that use the same muscles ask for 1 to 3
+   fewer reps at the same weight. It is worked out from the sets each time, so correcting a set corrects it, and kept with an exercise once it
+   is started: eased is how many fewer, and goal the reps it would have asked for. */
+const FEWEST = 5; // reps an exercise is never eased below
+// Exercises in the workout going on that came in short, as { id, by: reps a set }. Sets at another weight are turned into reps at the planned one.
+function shortOnes(p) {
+  if (!p || p.full) return []; const l = doneNow(), by = new Map();
+  for (const o of p.log) { const s = l.find(s => s.id === o.s); if (s && !holds(s.ex)) by.set(s.ex, [...(by.get(s.ex) || []), { ...o, s }]) }
+  return [...by].flatMap(([id, l]) => {
+    // Falling short on one never done before says the target was a guess, not that anyone is tired.
+    const w = l[0].w ? conv(l[0].w, l[0].u) : 0, aim = l[0].aim, sets = l.filter(o => !o.s.f); if (sets.length < 2 || helps(id) || !groups().some(g => !g.live && g.sets.some(s => s.ex === id))) return [];
+    const reps = sets.map(({ s }) => { const k = conv(s.w, s.u); return k === w ? s.r : w && k ? Math.max(0, (k * (1 + s.r / 30) / w - 1) * 30) : null }).filter(r => r !== null), short = aim - sum(reps) / (reps.length || 1);
+    return reps.length > 1 && short >= 1.5 ? [{ id, by: short }] : [] }) }
+const sharedBy = (a, b) => { const x = trainsOf(a), y = trainsOf(b); return Math.max(0, ...Object.keys(x).map(k => Math.min(x[k], y[k] || 0))) };
+// How many fewer reps to ask for on one not started yet: more the shorter those sets were, and the more it shares with them.
+const easeBy = (id, aim, short) => holds(id) || helps(id) ? 0 : Math.max(0, Math.min(3, aim - FEWEST, Math.round(Math.max(0, ...short.map(o => o.id === id ? 0 : o.by * sharedBy(o.id, id))))));
+// afterMax for an eased exercise: getting the reps it was eased to isn't falling short.
+function afterEased(id, done, q) {
+  const s = done.at(-1), [lo] = rangeFor(id); if (!q.eased || s.f) return afterMax(id, done, q);
+  const a = afterMax(id, done.map(s => s.f || s.r >= lo ? s : { ...s, r: Math.min(lo, s.r + q.eased) }), q);
+  return s.r < lo && a.w === s.w ? { ...a, aim: a.why === 'hard' ? Math.max(1, lo - q.eased) : s.r } : a }
+// An eased exercise's sets as they count towards next time: the reps left out on purpose don't lower the next target.
+const uneased = (id, l, q) => q?.eased && q.goal ? l.map(s => ({ ...s, r: Math.max(s.r, Math.min(s.r + q.eased, Math.max(rangeFor(id)[0], q.goal - 1))) })) : l;
+function easeCard(pl) {
+  const l = pl?.left.filter(q => q.eased && !q.done) || []; if (!l.length || pl.left[0].done) return '';
+  const o = shortOnes(pl).sort((a, b) => b.by - a.by).find(o => l.some(q => sharedBy(o.id, q.ex))); if (!o) return '';
+  return `<section class="offer warm" id="tired"><p>${plural(l.length, 'exercise')} eased</p><small>You were about ${plural(Math.round(o.by), 'rep')} a set under on ${esc(nameList([o.id]))}, so ${l.length === 1 ? 'one that uses' : 'the ones that use'} the same muscles ask${l.length === 1 ? 's' : ''} for fewer.</small><div><button class="more" data-a="fulltargets" id="fulltargets">Keep the full targets</button></div></section>` }

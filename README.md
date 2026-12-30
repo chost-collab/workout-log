@@ -15,6 +15,7 @@ Plain HTML, CSS and JavaScript, with no build step.
 - `figures.js`: the how-to pictures, a jointed figure posed in 3D and drawn from any side
 - `plan.js`: planned workouts: which exercises to pick, swaps, suggested weights, and the muscle pictures
 - `mat.js`: mat workouts, Pilates moves, and stretching with its hands-free player
+- `like.js`: weights and reps for an exercise that is new or not done for weeks, from similar ones
 - `#add=` links: open the app at `#add=` plus a backup file as base64url to offer a place to add. What follows `#` never reaches a server
 - `sw.js`: the offline copy and updates
 - `tools/stamp.js`: run `node tools/stamp.js` after any change, so phones notice the new release

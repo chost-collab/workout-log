@@ -101,11 +101,12 @@ function stepsAt(id){
   return w=>{const down=l?l.findLast(q=>q<w)??null:w-n>0?Math.round((w-n)*100)/100:body&&w?0:null,up=body&&!w?null:l?l.find(q=>q>w)??null:Math.round((w+n)*100)/100;return flip?{down:up,up:down}:{down,up}}}
 const setsAs=(id,l)=>{const have=ladder(id);return l.filter(s=>s.ex===id).map(s=>{const w=conv(s.w,s.u);return{w:have?near(have,w):w,r:s.r,...(s.f?{f:1}:{})}})};
 // One exercise for a plan, with the weight, reps and sets to start on. Goes by workouts at this place, or anywhere if there are none.
+// One that is new, or not done for weeks, goes by similar exercises (like.js): like has which, days how long ago, and f how much of last time.
 function planItem(id,sets){
   const st=startNow(id);if(st){const l=ladder(id),w=conv(st.w,st.u);return{ex:id,sets,first:sets,w:ex(id)?.body?null:l?near(l,w):w,u:unit(),aim:st.r,why:'found'}}
   const l=groups().filter(g=>!g.live&&g.sets.some(s=>s.ex===id)),same=l.filter(g=>g.p===here().id);
-  const past=(same.length?same:l).map(g=>{const s=setsAs(id,g.sets),was=own(all('workouts'),g.id)?.plan?.list.find(q=>q.ex===id)?.first;return{sets:withoutMax(id,s),planned:was&&Math.max(1,was-maxOf(s))}}),q=startFor(id,past,stepsAt(id),sets);
-  return{ex:id,sets:q.sets,first:q.sets,w:q.w,u:unit(),aim:q.aim,why:q.why,...(q.was==null?{}:{was:q.was})}}
+  const past=(same.length?same:l).map(g=>{const s=setsAs(id,g.sets),was=own(all('workouts'),g.id)?.plan?.list.find(q=>q.ex===id)?.first;return{sets:withoutMax(id,s),planned:was&&Math.max(1,was-maxOf(s))}}),q0=startFor(id,past,stepsAt(id),sets),q1=l.length?rusty(id,l[0],q0):borrow(id),q=q1?{sets,...q1}:q0;
+  return{ex:id,sets:q.sets,first:q.sets,w:q.w,u:unit(),aim:q.aim,why:q.why,...(q.like?.length?{like:q.like}:{}),...(q.why==='rusty'?{days:q.days,f:q.f}:{}),...(q.was==null?{}:{was:q.was})}}
 // Suggestions for a new plan. An extra set only stays if the plan still fits the time.
 function suggest(list,limit){const l=list.map(q=>planItem(q.ex,q.sets));if(limit)for(let i=l.length;i--;)if(l[i].sets>list[i].sets&&planTime(l)>limit*60)l[i]={...l[i],sets:list[i].sets,first:list[i].sets,why:'more'};return l}
 // Works a planned exercise out again from the sets there are now, after one was changed, deleted or put back.
@@ -181,7 +182,7 @@ const secs=n=>[n>=60&&Math.floor(n/60)+' min',(n%60||n<60)&&n%60+' sec'].filter(
 const amount=(id,n)=>holds(id)?secs(n):plural(n,'rep');
 const fmt=s=>s.w?`${conv(s.w,s.u)} ${unit()} × ${holds(s.ex||s.id)?secs(s.r):s.r}`:amount(s.ex||s.id,s.r);
 // Three rep choices and three weight choices, centred on what the plan suggests, or else on the last set logged.
-function base(id){const x=ex(id),p=beforeMax(last(id)),q=going()?.list.find(q=>q.ex===id);if(q?.w!=null)return{r:q.aim,w:conv(q.w,q.u)};if(q&&!p)return{r:q.aim,w:x?.body?0:unit()==='kg'?20:45,...(startNow(id)?{}:{none:1})};const st=startNow(id);if(st)return{r:st.r,w:conv(st.w,st.u)};return p?{r:p.r,w:conv(p.w,p.u)}:{r:holds(id)?newAim(id):10,w:x?.body?0:unit()==='kg'?20:45,none:1}}
+function base(id){const x=ex(id),p=beforeMax(last(id)),q=going()?.list.find(q=>q.ex===id);if(q?.w!=null)return{r:q.aim,w:conv(q.w,q.u)};if(q&&!p)return{r:q.aim,w:x?.body?0:unit()==='kg'?20:45,...(startNow(id)||q.why==='like'?{}:{none:1})};const st=startNow(id);if(st)return{r:st.r,w:conv(st.w,st.u)};return p?{r:p.r,w:conv(p.w,p.u)}:{r:holds(id)?newAim(id):10,w:x?.body?0:unit()==='kg'?20:45,none:1}}
 // One step lower, the same, one step higher. The lower one stops at min; if v is already there, go up instead.
 const three=(v,step,min)=>{const lo=Math.max(min,v-step);return(lo<v?[lo,v,v+step]:[v,v+step,v+2*step]).map(x=>Math.round(x*100)/100)};
 // A kit's weights as [value, unit]. Plain numbers are in the kit's own unit; ones added in another unit keep theirs.
@@ -417,7 +418,8 @@ function start(){
 const plansets=q=>`${plural(q.sets,'set')} of ${repsFor(q.ex)}${oneSide(q.ex)?' each side':''}`;
 // Why the plan starts where it does.
 function whyText(q){const hit=holds(q.ex)?'held the full time':'hit every rep',aim=amount(q.ex,q.aim),was=q.was?weightText(q.was,q.u):'no weight',from=(q.w>q.was?'Up':'Down')+' from '+was;
-  return{found:'From your test',new:ex(q.ex)?.body?'New to you':'New to you, so start light',up:from+`: you ${hit} last time`,down:from+': last time was heavy',set:`One more set: you ${hit} last time`,fewer:'One set fewer, like your last two workouts'}[q.why]||(q.w?`Same weight as last time, aim for ${aim}`:`Aim for ${aim}`)}
+  const as=q.like?.length?nameList(q.like.slice(0,1)):'';
+  return{like:as?'From your '+as:'From similar exercises',rusty:(q.days?`Last done ${plural(Math.round(q.days/7),'week')} ago`:'Not done for a while')+(q.f>1&&as?`. Your ${as} has gone up since`:', so a bit easier'),found:'From your test',new:ex(q.ex)?.body?'New to you':'New to you, so start light',up:from+`: you ${hit} last time`,down:from+': last time was heavy',set:`One more set: you ${hit} last time`,fewer:'One set fewer, like your last two workouts'}[q.why]||(q.w?`Same weight as last time, aim for ${aim}`:`Aim for ${aim}`)}
 const listOf=l=>l.length<2?l.join(''):l.slice(0,-1).join(', ')+' and '+l.at(-1);
 const muscles=a=>{const m=MUSCLES[a];return `<svg class="mus" viewBox="0 0 100 100" aria-hidden="true"><path class="sk" d="${m.head}${m.skin}"/><path class="re" d="${m.rest}"/><path class="hot" d="${m.hot}"/></svg>`};
 const worksOf=id=>{const h=libOf(id)&&HOW[slug(id)];return h?`Works ${/^(the|your) /.test(h.works)?'':'your '}${esc(h.works)}`:esc(ex(id)?.part||'')};
@@ -824,7 +826,7 @@ function readBackup(text){
   const str=(v,n)=>String(v??'').slice(0,n),num=(v,m)=>Math.min(m,Math.max(0,Number(v)||0)),u=v=>v==='lb'?'lb':'kg',okId=k=>/^[\w-]{1,80}$/.test(k)&&!(k in {}),ents=x=>Object.entries(isObj(x)?x:{}).filter(([k,v])=>okId(k)&&isObj(v));
   const plan=o=>{if(!isObj(o))return null;const id=v=>typeof v==='string'&&okId(v),n=v=>Math.min(20,Math.max(0,Math.round(num(v,20))));
     const why=v=>WHYS.includes(v)?v:'same',kg=v=>v==null?null:num(v,9999),reps=v=>Math.round(num(v,3600))||10;
-    const items=l=>{const seen=new Set();return(Array.isArray(l)?l:[]).filter(q=>isObj(q)&&id(q.ex)&&!seen.has(q.ex)&&seen.add(q.ex)).slice(0,200).map(q=>({ex:q.ex,sets:n(q.sets)||1,first:n(q.first)||n(q.sets)||1,w:kg(q.w),u:u(q.u),aim:reps(q.aim),why:why(q.why),...(q.was==null?{}:{was:kg(q.was)}),...(isObj(q.from)?{from:{w:kg(q.from.w),u:u(q.from.u),aim:reps(q.from.aim)}}:{})}))},some=l=>(Array.isArray(l)?l:[]).filter(isObj).slice(0,1000),list=items(o.list);
+    const items=l=>{const seen=new Set();return(Array.isArray(l)?l:[]).filter(q=>isObj(q)&&id(q.ex)&&!seen.has(q.ex)&&seen.add(q.ex)).slice(0,200).map(q=>({ex:q.ex,sets:n(q.sets)||1,first:n(q.first)||n(q.sets)||1,w:kg(q.w),u:u(q.u),aim:reps(q.aim),why:why(q.why),...(Array.isArray(q.like)&&q.like.some(id)?{like:q.like.filter(id).slice(0,3)}:{}),...(num(q.days,9999)?{days:Math.round(num(q.days,9999)),f:num(q.f,2)}:{}),...(q.was==null?{}:{was:kg(q.was)}),...(isObj(q.from)?{from:{w:kg(q.from.w),u:u(q.from.u),aim:reps(q.from.aim)}}:{})}))},some=l=>(Array.isArray(l)?l:[]).filter(isObj).slice(0,1000),list=items(o.list);
     return list.length?{...(o.mat?{mat:1,ends:okStretches(o.ends)}:{}),...(str(o.title,60)?{title:str(o.title,60)}:{}),...pairsOf(o.pairs,list),areas:Object.keys(AREAS).filter(a=>Array.isArray(o.areas)&&o.areas.includes(a)),limit:TIMES.some(([t])=>t===o.limit)||o.mat&&MATMINS.includes(o.limit)?o.limit:0,...(Object.hasOwn(ANGLES,String(o.bench))?{bench:o.bench}:{}),...(o.fail===''||id(o.fail)?{fail:o.fail}:{}),list,start:items(o.start),
       swaps:some(o.swaps).filter(w=>id(w.from)).map(w=>({from:w.from,to:id(w.to)?w.to:'',i:n(w.i),sets:n(w.sets),done:n(w.done),at:num(w.at,1e15)})),
       log:some(o.log).filter(l=>id(l.s)).map(l=>({s:l.s,w:kg(l.w),u:u(l.u),aim:reps(l.aim),to:kg(l.to),next:reps(l.next),sets:n(l.sets),why:why(l.why)}))}:null};

@@ -32,7 +32,7 @@ test('a plan is made, swapped, started and carried through to History', async ({
   await expect(page.locator('#p-x-chest-press-machine')).toContainText('4 sets of 8 to 12, 42.5 kgUp from 40 kg: you hit every rep last time');
   await expect(page.locator('#p-x-lat-pulldown')).toContainText('50 kgSame weight as last time, aim for 9 reps');
   await expect(page.locator('#p-x-seated-cable-row')).toContainText('37.5 kgDown from 40 kg: last time was heavy');
-  await expect(page.locator('#p-x-pec-fly-machine')).toContainText('3 sets of 10 to 15New to you, so start light');
+  await expect(page.locator('#p-x-pec-fly-machine')).toContainText('3 sets of 10 to 15, 22.5 kgFrom your chest press machine');
   // Looking at an exercise, or a reload, keeps the plan.
   await page.tap('#p-x-pec-fly-machine'); await page.reload(); await page.tap('#back'); await expect(page.locator('.prow')).toHaveCount(5);
   await tap(page, '#sx-x-lat-pulldown'); await expect(page.locator('.rec')).toHaveCount(2); await expect(page.locator('.rec').first()).toContainText('RecommendedAssisted pull-up');
@@ -214,7 +214,7 @@ test('each box in a plan says the weight and reps to try, when there is somethin
   const key = await page.evaluate(t => dayId(new Date(t)), at); await seed(page, { collections: c, ['day.' + key]: day, workouts: { old: { p: 'h', n: 'Home', at, end: at + 36e5 } }, starts: { 'x-overhead-press': { w: 5, r: 9, u: 'kg', t: 5 } } });
   await page.evaluate(() => { setPref({ place: 'h' }); const l = here().items.map(i => planItem(i, 3)); begin(here(), { areas: ['Arms'], limit: 0, list: l, start: l, swaps: [], log: [] }); S.part = 'plan'; render(); });
   const aim = id => page.locator('#b-x-' + id + ' .aim'); await expect(aim('biceps-curl')).toHaveText('Try 10 kg × 13'); await expect(aim('push-up')).toHaveText('Try 12 reps'); await expect(aim('overhead-press')).toHaveText('Try 5 kg × 9');
-  await expect(aim('hammer-curl')).toHaveCount(0); await expect(page.locator('#b-x-hammer-curl')).toContainText('3 sets of 10 to 15');
+  await expect(aim('hammer-curl')).toHaveText('Try 5 kg × 18'); await expect(aim('incline-dumbbell-press')).toHaveCount(0); await expect(page.locator('#b-x-incline-dumbbell-press')).toContainText('3 sets of 8 to 12');
   await page.evaluate(() => addSet('x-biceps-curl', 13, 10)); await expect(page.locator('#b-x-biceps-curl')).toContainText('Set 2 of 3'); await expect(aim('biceps-curl')).toHaveText('Try 10 kg × 13');
   expect(await page.locator('.cap').evaluateAll(l => l.filter(e => e.scrollHeight > e.clientHeight + 1).length)).toBe(0);
 });
@@ -241,7 +241,7 @@ test('a plan keeps to a test of 4 push-ups, and asks for 5 next time', async ({ 
 });
 
 test('a dropped set says heavy for a weight and hard for a body weight move', async ({ page }) => {
-  await page.goto('./'); await page.evaluate(() => { const s = (k, v) => localStorage.setItem('workoutlog.' + k, JSON.stringify(v)); s('collections', { h: { name: 'Home', items: ['x-push-up', 'x-biceps-curl'], kit: { u: 'kg', w: { dumbbell: [5, 10] }, has: [] }, at: 1, seen: 99 } }); s('prefs', { main: { unit: 'kg', place: 'h' } }); }); await page.reload();
+  await page.goto('./'); await page.evaluate(() => { const s = (k, v) => localStorage.setItem('workoutlog.' + k, JSON.stringify(v)); s('collections', { h: { name: 'Home', items: ['x-push-up', 'x-biceps-curl'], kit: { u: 'kg', w: { dumbbell: [8, 10] }, has: [] }, at: 1, seen: 99 } }); s('prefs', { main: { unit: 'kg', place: 'h' } }); }); await page.reload();
   const told = await page.evaluate(() => { const l = ['x-push-up', 'x-biceps-curl'].map(i => planItem(i, 3)); begin(here(), { areas: ['Chest'], limit: 0, list: l, start: l, swaps: [], log: [] }); const go = (id, r, w) => { const i = uid(); putSet(dayId(), i, { p: 'h', s: cur().id, ex: id, n: '', w, r, u: 'kg', t: Date.now() }); return adjust(i, id).told; }; return [go('x-push-up', 6, 0), go('x-push-up', 3, 0), go('x-biceps-curl', 9, 10), go('x-biceps-curl', 9, 10)]; });
   expect(told[1]).toContain('That was hard, so there’s one set fewer'); expect(told[3]).toContain('That was heavy, so there’s one set fewer');
 });

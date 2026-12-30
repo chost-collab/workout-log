@@ -152,8 +152,11 @@ function swapsFor(id, have, inPlan, favs = [], bench = '') {
 const gap = (a, b) => Math.abs(a - b) / a;
 const bigStep = (w, up) => !w || gap(w, up) > 0.1; // a jump of more than 10% needs more reps in hand first
 const farDown = (w, down) => gap(w, down) > 0.2; // going from 10 to 4.5 kg is only worth it after a really short set
+// Whether there is nothing worth going down to: no lighter weight, or one so light it would take over 30 reps to be work, like 4 kg after 8 reps
+// with 10 kg. Going down to no weight at all is always fine, and so is any step after a set of 1 or 2.
+const noEasier = (w, r, down) => down === null || down > 0 && down < w && r > 2 && (w * (1 + r / 30) / down - 1) * 30 > 30;
 const usual = sets => { const n = new Map(); for (const s of sets) n.set(s.w, (n.get(s.w) || 0) + 1); return [...n].sort((a, b) => b[1] - a[1] || b[0] - a[0])[0][0]; };
-const WHYS = ['new', 'found', 'up', 'down', 'set', 'fewer', 'more', 'same', 'hard'];
+const WHYS = ['new', 'found', 'up', 'down', 'set', 'fewer', 'more', 'same', 'hard', 'like', 'rusty'];
 // Where to start today. past: this exercise's earlier workouts, newest first: [{ sets: [{ w, r }], planned }].
 // why: new, up, down, set (one more), fewer, more (same weight, more reps).
 function startFor(id, past, steps, sets) {
@@ -162,8 +165,8 @@ function startFor(id, past, steps, sets) {
   const w = usual(last.sets), at = last.sets.filter(s => s.w === w), low = Math.min(...at.map(s => s.r)), { up, down } = steps(w), need = up !== null && bigStep(w, up) ? hi + 3 : hi;
   const short = past.slice(0, 2).filter(p => p.planned && p.sets.length < p.planned).length === 2;
   const more = Math.min(4, Math.max(sets, last.sets.length) + 1), fewer = Math.max(2, sets - 1);
-  // Too few reps, and nothing easier to go down to, such as a first few push-ups: build up one at a time from what was done.
-  if (at.filter(s => s.r < lo).length * 2 > at.length && down === null) return { w, aim: Math.min(lo, low + 1), sets, why: 'more', was: w };
+  // Too few reps, and nothing easier worth going down to, such as a first few push-ups: build up one at a time from what was done.
+  if (at.filter(s => s.r < lo).length * 2 > at.length && noEasier(w, low, down)) return { w, aim: Math.min(lo, low + 1), sets, why: 'more', was: w };
   if (at.filter(s => s.r < lo).length * 2 > at.length) { const drop = down !== null && (!farDown(w, down) || low <= lo - 5); return { w: drop ? down : w, aim: drop ? lo + 2 : lo, sets, why: drop ? 'down' : 'more', was: w }; }
   if (at.length > 1 && low >= need) return up !== null ? { w: up, aim: lo, sets, why: 'up', was: w } : { w, aim: hi, sets: more, why: more > last.sets.length ? 'set' : 'more', was: w };
   if (short) return { w, aim: Math.min(need, Math.max(lo, low)), sets: Math.min(sets, fewer), why: fewer < sets ? 'fewer' : 'more', was: w };
@@ -180,8 +183,8 @@ function holdStart(last, steps, sets, [lo, hi]) {
 function afterSet(id, done, planned, steps) {
   const [lo, hi] = rangeFor(id), { w, r } = done.at(-1), { up, down } = steps(w), left = planned - done.length;
   if (holds(id)) return { w, aim: Math.min(hi, by5(r)), drop: false, why: 'same' };
-  // Nothing easier to go down to, and fewer than the range from the first set: more of the same is right. A set is dropped only after a big fall.
-  if (r < lo && down === null && done[0].r < lo) return { w, aim: Math.max(1, r), drop: done.length > 1 && left > 0 && planned > 2 && r <= done[0].r - Math.max(2, Math.ceil(done[0].r * 0.3)), why: 'same' };
+  // Nothing easier worth going down to: more of the same is right. A set is dropped only after a big fall.
+  if (r < lo && noEasier(w, r, down) && (down !== null || done[0].r < lo)) return { w, aim: Math.max(1, r), drop: done.length > 1 && left > 0 && planned > 2 && r <= done[0].r - Math.max(2, Math.ceil(done[0].r * 0.3)), why: 'same' };
   if (r < lo) {
     const misses = done.slice(-2).filter(s => s.r < lo).length, drop = misses === 2 && left > 0 && planned > 2;
     let to = down !== null && (!farDown(w, down) || r <= lo - 5) ? down : w; if (down !== null && r <= lo - 4 && !bigStep(down, w)) to = steps(down).down ?? down;

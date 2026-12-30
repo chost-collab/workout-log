@@ -17,8 +17,10 @@ function alike(a, b) {
     // Kinds of push-up, and the like, are close whichever muscle comes first.
     : ex(a)?.body && ex(b)?.body && Object.keys(x).some(k => y[k]) && tableOf(a)?.k === tableOf(b)?.k ? .5 : 0;
   return near * (kindOf(a) === kindOf(b) ? 1 : .6) }
+// The sets of an exercise in one workout, with the reps left out by easing put back.
+const fullSets = (id, g) => uneased(id, g.sets.filter(s => s.ex === id), own(all('workouts'), g.id)?.plan?.list.find(q => q.ex === id));
 // The best set of an exercise between two times, as an estimated one-rep best, or as reps without a weight. Sets with a barbell are left out.
-const maxIn = (id, from, to = Infinity) => Math.max(0, ...groups().filter(g => !g.live || to === Infinity).flatMap(g => g.sets).filter(s => s.ex === id && s.t >= from && s.t < to && !isBar(s) && !(ex(id)?.body && s.w)).map(s => strength({ id, w: conv(s.w, s.u), r: s.r })));
+const maxIn = (id, from, to = Infinity) => Math.max(0, ...groups().filter(g => !g.live || to === Infinity).flatMap(g => fullSets(id, g)).filter(s => s.t >= from && s.t < to && !isBar(s) && !(ex(id)?.body && s.w)).map(s => strength({ id, w: conv(s.w, s.u), r: s.r })));
 // The weight and reps for an estimated best, with about 2 reps to spare. full: the same before it was made lighter to be safe.
 function fromMax(id, e, full = e) {
   const [lo, hi] = rangeFor(id); if (ex(id).body) return { w: null, aim: Math.max(1, Math.min(hi, Math.floor(e))) };
@@ -43,7 +45,7 @@ function borrow(id) {
 // Null when the break makes no difference.
 function rusty(id, g, at, q) {
   const days = Math.floor((Date.now() - at) / DAY); if (days < RUSTY || holds(id) || helps(id) || ex(id).body && q.was) return null;
-  const mine = g.sets.filter(s => s.ex === id), bar = isBar(mine.at(-1)), old = Math.max(0, ...mine.filter(s => isBar(s) === bar && !(ex(id).body && s.w)).map(s => strength({ id, w: conv(s.w, s.u), r: s.r }))); if (!old) return null;
+  const mine = fullSets(id, g), bar = isBar(mine.at(-1)), old = Math.max(0, ...mine.filter(s => isBar(s) === bar && !(ex(id).body && s.w)).map(s => strength({ id, w: conv(s.w, s.u), r: s.r }))); if (!old) return null;
   const l = bar ? [] : likes(id, RUSTY).map(o => ({ ...o, was: maxIn(o.id, g.at - 14 * DAY, g.at + 7 * DAY) })).filter(o => o.was), f = l.length ? Math.max(.85, Math.min(1.1, sum(l.map(o => o.e / o.was * o.a)) / sum(l.map(o => o.a)))) : 1 - Math.min(.2, (days / 7 - 3) * .03);
   const low = Math.min(...mine.map(s => s.r)); let n = fromMax(id, old * f); if (ex(id).body) n.w = q.w;
   // Never down to a far lighter weight: the same one for a rep or so less.
@@ -74,7 +76,7 @@ function afterEased(id, done, q) {
   const a = afterMax(id, done.map(s => s.f || s.r >= lo ? s : { ...s, r: Math.min(lo, s.r + q.eased) }), q);
   return s.r < lo && a.w === s.w ? { ...a, aim: a.why === 'hard' ? Math.max(1, lo - q.eased) : s.r } : a }
 // An eased exercise's sets as they count towards next time: the reps left out on purpose don't lower the next target.
-const uneased = (id, l, q) => q?.eased && q.goal ? l.map(s => ({ ...s, r: Math.max(s.r, Math.min(s.r + q.eased, Math.max(rangeFor(id)[0], q.goal - 1))) })) : l;
+const uneased = (id, l, q) => q?.eased && q.goal ? l.map(s => s.f ? s : ({ ...s, r: Math.max(s.r, Math.min(s.r + q.eased, Math.max(rangeFor(id)[0], q.goal - 1))) })) : l;
 function easeCard(pl) {
   const l = pl?.left.filter(q => q.eased && !q.done) || []; if (!l.length || pl.left[0].done) return '';
   const o = shortOnes(pl).sort((a, b) => b.by - a.by).find(o => l.some(q => sharedBy(o.id, q.ex))); if (!o) return '';

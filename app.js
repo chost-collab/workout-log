@@ -417,7 +417,7 @@ function start(){
   ${c?`${recBox(c)}<div class="own">${own('plan','pl','plan','Plan my own','Pick what to work','Plan your own workout')}${own('start','go','log','Just log sets','No plan','Just log sets')}</div>${matCard()}${savedCards(c)}`:''}${weekCard()}${c?`<button class="row setup" data-a="editplace" data-id="${id}" id="ed-${id}" aria-label="Edit ${esc(c.name)}"><span class="tx"><b>${esc(c.name)} set-up</b><small>${plural(boxes(c).length,'exercise')} and ${c.kit?'your ':''}equipment${buyNext(c)}</small></span><span aria-hidden="true">›</span></button>`:''}
   ${sv?`<div class="today saved" id="saved" role="status"><span>${esc((placeName(sv)+' workout').trim())} saved, ${calOf(sv)?'about '+calOf(sv)+' calories':plural(sv.sets.length,'set')}</span>${fresh?'<button data-a="reopen" id="reopen">Reopen</button>':''}</div>`:''}</div>`}
 
-const plansets=q=>`${plural(q.sets,'set')} of ${q.why==='max'?topReps(q.ex):q.why==='climb'?rangeFor(q.ex)[1]+' to '+topReps(q.ex):repsFor(q.ex)}${oneSide(q.ex)?' each side':''}`;
+const plansets=q=>`${plural(q.sets,'set')} of ${q.why==='max'?topReps(q.ex):q.why==='climb'||q.why==='rusty'&&q.aim>rangeFor(q.ex)[1]+3?rangeFor(q.ex)[1]+' to '+topReps(q.ex):repsFor(q.ex)}${oneSide(q.ex)?' each side':''}`;
 // Why the plan starts where it does.
 function whyText(q){const hit=holds(q.ex)?'held the full time':'hit every rep',aim=amount(q.ex,q.aim),was=q.was?weightText(q.was,q.u):'no weight',from=(q.w>q.was?'Up':'Down')+' from '+was;
   const as=q.like?.length?nameList(q.like.slice(0,1)):'';

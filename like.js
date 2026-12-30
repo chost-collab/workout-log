@@ -46,20 +46,31 @@ function borrow(id) {
 function rusty(id, g, at, q) {
   const days = Math.floor((Date.now() - at) / DAY); if (days < RUSTY || holds(id) || helps(id) || ex(id).body && q.was) return null;
   const mine = fullSets(id, g), bar = isBar(mine.at(-1)), old = Math.max(0, ...mine.filter(s => isBar(s) === bar && !(ex(id).body && s.w)).map(s => strength({ id, w: conv(s.w, s.u), r: s.r }))); if (!old) return null;
+  // Building up reps past the range: the same weight, and fewer of them.
+  const past = /^(climb|max)$/.test(q.why);
   const l = bar ? [] : likes(id, RUSTY).map(o => ({ ...o, was: maxIn(o.id, g.at - 14 * DAY, g.at + 7 * DAY) })).filter(o => o.was), f = l.length ? Math.max(.85, Math.min(1.1, sum(l.map(o => o.e / o.was * o.a)) / sum(l.map(o => o.a)))) : 1 - Math.min(.2, (days / 7 - 3) * .03);
-  const low = Math.min(...mine.map(s => s.r)); let n = fromMax(id, old * f); if (ex(id).body) n.w = q.w;
+  const low = Math.min(...mine.map(s => s.r)); const mean = sum(mine.map(s => s.r)) / mine.length, eased = Math.floor(ex(id).body ? mean * f : ((1 + mean / 30) * f - 1) * 30);
+  if (past && (f > 1 || eased >= rangeFor(id)[0])) return f <= 1 && eased < q.aim ? { w: q.w, aim: eased, why: 'rusty', days, f: Math.round(f * 100) / 100, was: q.was, like: l.map(o => o.id) } : null;
+  let n = fromMax(id, old * f); if (ex(id).body) n.w = q.w;
   // Never down to a far lighter weight: the same one for a rep or so less.
   else if (n.w < q.was && noEasier(q.was, low, n.w)) n = { w: q.was, aim: Math.max(1, Math.min(low, Math.floor((old * f / q.was - 1) * 30) - 1)) };
   const power = o => strength({ id, w: o.w || 0, r: o.aim }); if (f <= 1 ? power(n) >= power(q) : power(n) <= power(q)) return null;
   return { ...n, why: 'rusty', days, f: Math.round(f * 100) / 100, was: q.was, like: (f > 1 ? l.filter(o => o.e > o.was) : l).map(o => o.id) } }
-// Something harder that works the same muscles, for an exercise that is maxed out, or '': one the tables put at 85% of it or less, as close to it
-// as there is here, and not in the plan already or maxed out itself.
+// The next step up from each exercise once it is maxed out, best first. Picked by hand: the strength tables alone sent a glute bridge to a donkey kick
+// and a press to a row. One that isn't here, such as a lateral raise, has no harder version worth offering, only heavier dumbbells.
+const NEXT = {
+  'push-up': ['diamond-push-up', 'pike-push-up'], 'diamond-push-up': ['pike-push-up', 'dip'], 'bench-dip': ['dip', 'diamond-push-up'], 'inverted-row': ['pull-up', 'chin-up'], 'chin-up': ['pull-up'],
+  'incline-dumbbell-press': ['incline-fly', 'bench-fly', 'floor-fly'], 'dumbbell-bench-press': ['bench-fly', 'incline-fly', 'floor-fly'], 'decline-dumbbell-press': ['bench-fly', 'floor-fly'], 'dumbbell-floor-press': ['floor-fly', 'bench-fly'], 'squeeze-press': ['floor-fly', 'bench-fly'], 'single-arm-floor-press': ['floor-fly', 'bench-fly'], 'bridge-floor-press': ['floor-fly', 'bench-fly'], 'floor-fly': ['bench-fly'], 'floor-pullover': ['bench-pullover'],
+  'overhead-press': ['lateral-raise', 'seated-lateral-raise', 'pike-push-up'], 'arnold-press': ['lateral-raise', 'seated-lateral-raise', 'pike-push-up'], 'seated-shoulder-press': ['seated-lateral-raise', 'lateral-raise', 'pike-push-up'], 'half-kneeling-press': ['lateral-raise', 'seated-lateral-raise', 'pike-push-up'], 'upright-row': ['lateral-raise', 'seated-lateral-raise'],
+  'dumbbell-row': ['renegade-row'], 'bent-over-row': ['renegade-row'], 'chest-supported-row': ['renegade-row'], 'wide-elbow-row': ['reverse-fly', 'chest-supported-reverse-fly'], 'reverse-fly': ['incline-y-raise'], 'chest-supported-reverse-fly': ['incline-y-raise'], 'band-pull-apart': ['reverse-fly'],
+  'biceps-curl': ['incline-curl', 'concentration-curl', 'reverse-curl'], 'hammer-curl': ['reverse-curl'], 'cross-body-curl': ['reverse-curl'], 'overhead-triceps-extension': ['lying-triceps-extension', 'bench-triceps-extension'],
+  'goblet-squat': ['bulgarian-split-squat', 'dumbbell-split-squat'], 'sumo-squat': ['bulgarian-split-squat', 'dumbbell-split-squat'], 'dumbbell-split-squat': ['bulgarian-split-squat'], 'bodyweight-squat': ['step-up', 'reverse-lunge', 'side-lunge'], 'step-up': ['reverse-lunge', 'dumbbell-split-squat'], 'reverse-lunge': ['dumbbell-split-squat', 'bulgarian-split-squat'], 'side-lunge': ['dumbbell-split-squat', 'bulgarian-split-squat'],
+  'romanian-deadlift': ['single-leg-romanian-deadlift'], 'dumbbell-deadlift': ['single-leg-romanian-deadlift'], 'dumbbell-hip-thrust': ['single-leg-romanian-deadlift'], 'glute-bridge': ['single-leg-glute-bridge', 'dumbbell-hip-thrust'], 'donkey-kick': ['single-leg-glute-bridge'], 'single-leg-glute-bridge': ['dumbbell-hip-thrust'], 'calf-raise': ['single-leg-calf-raise'], 'seated-calf-raise': ['single-leg-calf-raise'],
+  crunch: ['sit-up', 'reverse-crunch'], 'sit-up': ['reverse-crunch', 'leg-raise'], 'reverse-crunch': ['leg-raise'], 'dead-bug': ['leg-raise'], 'bicycle-crunch': ['side-plank-lift'], 'russian-twist': ['side-plank-lift'] };
+// The first of those that is here, fits the bench, and isn't in the plan already or maxed out itself, or ''.
 function harder(id, p = planOpen()) {
-  const t = tableOf(id), c = here(); if (!t || !c) return ''; const have = haveAt(c, p?.mat), mine = have.find(e => e.id === id)?.bench;
-  const at = e => { const o = tableOf(e.id); return o?.k === t.k && moveOf(e.id)[0] !== 'whole' && kindOf(id) === kindOf(e.id) && o.v <= t.v * .85 ? alike(id, e.id) : 0 }, near = ex(id).body ? .5 : .7;
-  // The bench where it is now, then the smallest step up.
-  const stays = e => mine && e.bench ? mine.some(b => e.bench.includes(b)) ? 2 : 0 : e.bench ? 0 : mine ? 1 : 2;
-  return have.filter(e => at(e) >= near && benchOk(e, p?.bench) && !p?.list.some(q => q.ex === e.id)).sort((a, b) => at(b) - at(a) || stays(b) - stays(a) || tableOf(b.id).v - tableOf(a.id).v || (moveOf(b.id)[2] || 0) - (moveOf(a.id)[2] || 0)).find(e => planItem(e.id, 3).why !== 'max')?.id || '' }
+  const c = here(), l = c && NEXT[bare(id)]; if (!l) return ''; const have = haveAt(c, p?.mat);
+  return l.map(n => have.find(e => bare(e.id) === n)).find(e => e && benchOk(e, p?.bench) && !p?.list.some(q => q.ex === e.id) && planItem(e.id, 3).why !== 'max')?.id || '' }
 const startsAt = q => q.w ? `Starts at ${weightText(q.w, q.u)}. ` : q.why === 'new' ? '' : `Starts at ${plural(q.aim, 'rep')}. `;
 const nameList = l => listOf(l.map(i => nameOf(i).toLowerCase()));
 
@@ -81,12 +92,12 @@ const sharedBy = (a, b) => { const x = trainsOf(a), y = trainsOf(b); return Math
 const easeBy = (id, aim, short) => holds(id) || helps(id) ? 0 : Math.max(0, Math.min(3, aim - FEWEST, Math.round(Math.max(0, ...short.map(o => o.id === id ? 0 : o.by * sharedBy(o.id, id))))));
 // afterMax for an eased exercise: getting the reps it was eased to isn't falling short.
 function afterEased(id, done, q) {
-  const s = done.at(-1), [lo, hi] = rangeFor(id), high = a => /^(climb|max)$/.test(q.why) && a.why === 'same' && s.r > hi ? { ...a, aim: Math.min(topReps(id), s.r) } : a; // building up past the range
+  const s = done.at(-1), [lo, hi] = rangeFor(id), high = a => (/^(climb|max)$/.test(q.why) || q.why === 'rusty' && stepsAt(id)(s.w).up === null) && a.why === 'same' && s.r > hi ? { ...a, aim: Math.min(topReps(id), s.r) } : a; // building up past the range
   if (!q.eased || s.f) return s.f ? afterMax(id, done, q) : high(afterMax(id, done, q));
   const a = afterMax(id, done.map(s => s.f || s.r >= lo ? s : { ...s, r: Math.min(lo, s.r + q.eased) }), q);
   return s.r < lo && a.w === s.w ? { ...a, aim: a.why === 'hard' ? Math.max(1, lo - q.eased) : s.r } : high(a) }
 // An eased exercise's sets as they count towards next time: the reps left out on purpose don't lower the next target.
-const uneased = (id, l, q) => q?.eased && q.goal ? l.map(s => s.f ? s : ({ ...s, r: Math.max(s.r, Math.min(s.r + q.eased, Math.max(rangeFor(id)[0], q.goal - (q.why === 'max' ? 0 : 1)))) })) : l;
+const uneased = (id, l, q) => q?.eased && q.goal ? l.map(s => s.f ? s : ({ ...s, r: Math.max(s.r, Math.min(s.r + q.eased, Math.max(rangeFor(id)[0], q.goal - ({ max: 0, climb: 2 }[q.why] ?? 1)))) })) : l;
 function easeCard(pl) {
   const l = pl?.left.filter(q => q.eased && !q.done) || []; if (!l.length || pl.left[0].done) return '';
   const o = shortOnes(pl).sort((a, b) => b.by - a.by).find(o => l.some(q => sharedBy(o.id, q.ex))); if (!o) return '';

@@ -164,7 +164,7 @@ const topReps = id => Math.max(20, rangeFor(id)[1]);
 // keep: true when there is no time for another set.
 function startFor(id, past, steps, sets, keep) {
   const [lo, hi] = rangeFor(id), last = past.find(p => p.sets.length); if (!last) return { w: null, aim: newAim(id), sets, why: 'new' };
-  if (holds(id)) return holdStart(last, steps, sets, [lo, hi]);
+  if (holds(id)) return holdStart(last, steps, sets, [lo, hi], keep);
   const w = usual(last.sets), at = last.sets.filter(s => s.w === w), low = Math.min(...at.map(s => s.r)), { up, down } = steps(w), need = up !== null && bigStep(w, up) ? hi + 3 : hi;
   const short = past.slice(0, 2).filter(p => p.planned && p.sets.length < p.planned).length === 2;
   const more = Math.min(4, Math.max(sets, last.sets.length) + 1), fewer = Math.max(2, sets - 1);
@@ -176,13 +176,15 @@ function startFor(id, past, steps, sets, keep) {
     if (low < topReps(id) && more > last.sets.length && !keep) return { w, aim: hi, sets: more, why: 'set', was: w };
     const top = topReps(id); return { w, aim: Math.min(top, low + 2), sets: keep ? sets : Math.min(4, Math.max(sets, last.sets.length)), why: low >= top ? 'max' : 'climb', was: w };
   }
+  // One poor set among sets well past the range: stay near what was done, not back at the start of the climb.
+  const mean = Math.floor(at.reduce((n, s) => n + s.r, 0) / at.length); if (up === null && at.length > 2 && mean > hi) return { w, aim: Math.min(topReps(id), mean), sets, why: 'climb', was: w };
   if (short) return { w, aim: Math.min(need, Math.max(lo, low)), sets: Math.min(sets, fewer), why: fewer < sets ? 'fewer' : 'more', was: w };
   return { w, aim: Math.max(lo, Math.min(need, low + 1)), sets, why: 'more', was: w };
 }
 // Holds go up 5 seconds at a time, then in weight if they use one, or by a set.
 const by5 = n => Math.max(5, Math.round(n / 5) * 5);
-function holdStart(last, steps, sets, [lo, hi]) {
-  const w = usual(last.sets), at = last.sets.filter(s => s.w === w), low = Math.min(...at.map(s => s.r)), { up } = steps(w), more = Math.min(4, Math.max(sets, last.sets.length) + 1);
+function holdStart(last, steps, sets, [lo, hi], keep) {
+  const w = usual(last.sets), at = last.sets.filter(s => s.w === w), low = Math.min(...at.map(s => s.r)), { up } = steps(w), more = keep ? sets : Math.min(4, Math.max(sets, last.sets.length) + 1);
   if (at.length > 1 && low >= hi) return up !== null ? { w: up, aim: lo, sets, why: 'up', was: w } : { w, aim: hi, sets: more, why: more > last.sets.length ? 'set' : 'more', was: w };
   return { w, aim: Math.min(hi, by5(low) + 5), sets, why: 'more', was: w };
 }

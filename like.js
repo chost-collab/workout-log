@@ -16,10 +16,12 @@ function alike(a, b) {
   return near * (kindOf(a) === kindOf(b) ? 1 : .6) }
 // The best set of an exercise between two times, as an estimated one-rep best, or as reps without a weight. Sets with a barbell are left out.
 const maxIn = (id, from, to = Infinity) => Math.max(0, ...groups().filter(g => !g.live || to === Infinity).flatMap(g => g.sets).filter(s => s.ex === id && s.t >= from && s.t < to && !isBar(s) && !(ex(id)?.body && s.w)).map(s => strength({ id, w: conv(s.w, s.u), r: s.r })));
-// The weight and reps for an estimated best, with about 2 reps to spare.
-function fromMax(id, e) {
+// The weight and reps for an estimated best, with about 2 reps to spare. full: the same before it was made lighter to be safe.
+function fromMax(id, e, full = e) {
   const [lo, hi] = rangeFor(id); if (ex(id).body) return { w: null, aim: Math.max(1, Math.min(hi, Math.floor(e))) };
   const want = e / (1 + (lo + 4) / 30), l = ladder(id)?.filter(Boolean), inc = incOf(id), w = l?.length ? lightest(l, want) : Math.max(inc, Math.floor(want / inc + 1e-9) * inc), { up } = stepsAt(id)(w), can = Math.floor((e / w - 1) * 30) - 2;
+  // This one is far too light to be work (over 30 reps, as in noEasier) and the next one up can be done for a few: fewer reps with that, as with 4 and 10 kg.
+  const few = up === null ? 0 : Math.floor((full / up - 1) * 30) - 2; if ((e / w - 1) * 30 > 30 && few >= 4) return { w: up, aim: Math.min(few, hi) };
   // Even the lightest one here is on the heavy side: fewer reps with it.
   if (w > want * 1.15) return { w, aim: Math.max(3, Math.min(lo, can)) };
   return { w, aim: Math.max(lo, Math.min(up !== null && bigStep(w, up) ? hi + 3 : hi, can)) } }
@@ -28,7 +30,7 @@ const likes = (id, days) => { const t = tableOf(id); return t ? uniq(listDayAll(
 // Where to start an exercise never done before, or null when nothing similar has been done lately.
 function borrow(id) {
   const l = likes(id, RECENT), t = tableOf(id); if (!l.length) return null;
-  const at = sum(l.map(o => o.e / tableOf(o.id).v * o.a)) / sum(l.map(o => o.a)), q = fromMax(id, at * t.v * (.75 + .15 * l[0].a));
+  const at = sum(l.map(o => o.e / tableOf(o.id).v * o.a)) / sum(l.map(o => o.a)), best = at * t.v, safe = best * (.75 + .15 * l[0].a), q = fromMax(id, safe, l[0].a >= .7 ? best : safe);
   return q.w && isBar({ ex: id, p: here()?.id, w: q.w, u: unit() }) ? null : { ...q, why: 'like', like: l.map(o => o.id) } }
 // After a few weeks away: by what similar exercises have done since, or else about 3% less for each week past the third, 20% at most.
 // g: the last workout with it. q: what would be suggested without the break. Null when the break makes no difference.

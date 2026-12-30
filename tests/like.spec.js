@@ -87,3 +87,12 @@ test('with only a far lighter weight below, the weight and the set stay and reps
   await page.evaluate(() => { const l = [planItem('x-biceps-curl', 3)]; begin(here(), { areas: ['Arms'], limit: 0, list: l, start: l, swaps: [], log: [] }); show(); for (const i of [1, 2]) { addSet('x-biceps-curl', 8, 10); noMoment(); } });
   await expect(page.locator('#b-x-biceps-curl')).toContainText('Set 3 of 3'); await expect(page.locator('#b-x-biceps-curl .aim')).toHaveText('Try 10 kg × 8');
 });
+
+test('a new exercise does not start on a far lighter weight when the next one up can be done for a few reps', async ({ page }) => {
+  const w = { dumbbell: [2, 4, 10, 15] };
+  await seed(page, [['biceps-curl', 3, 10, 12]], { w }); const q = await item(page, 'x-hammer-curl'); expect(q.why).toBe('like'); expect(q.w).toBe(10); expect(q.aim).toBeGreaterThanOrEqual(4); expect(q.aim).toBeLessThan(12);
+  // Not strong enough for 10 kg yet, so the lighter one and more reps.
+  await seed(page, [['biceps-curl', 3, 4, 15]], { w }); expect((await item(page, 'x-hammer-curl')).w).toBe(4);
+  // With weights close together it is the lighter one, as before.
+  await seed(page, [['biceps-curl', 3, 10, 12]]); const near = await item(page, 'x-hammer-curl'); expect(near.w).toBeLessThanOrEqual(10); expect(near.aim).toBeGreaterThanOrEqual(10);
+});

@@ -107,7 +107,7 @@ const setsAs=(id,l)=>{const have=ladder(id);return l.filter(s=>s.ex===id).map(s=
 function planItem(id,sets){
   const st=startNow(id);if(st){const l=ladder(id),w=conv(st.w,st.u);return{ex:id,sets,first:sets,w:ex(id)?.body?null:l?near(l,w):w,u:unit(),aim:st.r,why:'found'}}
   const l=groups().filter(g=>!g.live&&g.sets.some(s=>s.ex===id)),same=l.filter(g=>g.p===here().id);
-  const past=(same.length?same:l).map(g=>{const s=setsAs(id,g.sets),o=own(all('workouts'),g.id)?.plan?.list.find(q=>q.ex===id),was=o?.first;return{sets:uneased(id,withoutMax(id,s),o),planned:was&&Math.max(1,was-maxOf(s))}}),q0=startFor(id,past,stepsAt(id),sets),q1=l.length?rusty(id,l[0],q0):borrow(id),q=q1?{sets,...q1}:q0;
+  const past=(same.length?same:l).map(g=>{const s=setsAs(id,g.sets),o=own(all('workouts'),g.id)?.plan?.list.find(q=>q.ex===id),was=o?.first;return{sets:uneased(id,withoutMax(id,s),o),planned:was&&Math.max(1,was-maxOf(s))}}),q0=startFor(id,past,stepsAt(id),sets),q1=l.length?rusty(id,same[0]||l[0],l[0].at,q0):borrow(id),q=q1?{sets,...q1}:q0;
   return{ex:id,sets:q.sets,first:q.sets,w:q.w,u:unit(),aim:q.aim,why:q.why,...(q.like?.length?{like:q.like}:{}),...(q.why==='rusty'?{days:q.days,f:q.f}:{}),...(q.was==null?{}:{was:q.was})}}
 // Suggestions for a new plan. An extra set only stays if the plan still fits the time.
 function suggest(list,limit){const l=list.map(q=>planItem(q.ex,q.sets));if(limit)for(let i=l.length;i--;)if(l[i].sets>list[i].sets&&planTime(l)>limit*60)l[i]={...l[i],sets:list[i].sets,first:list[i].sets,why:'more'};return l}

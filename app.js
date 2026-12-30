@@ -136,7 +136,7 @@ function adjust(setId,id){
 // The plan with one exercise swapped, or left out when there is no "to". Only the sets still to do move over.
 function swapped(p,from,to){
   const i=p.list.findIndex(q=>q.ex===from);if(i<0||p.list.some(q=>q.ex===to))return null;const mine=doneNow(),q=p.list[i],done=doneOf(mine,from);
-  let n=null;if(to){const had=doneOf(mine,to),sets=Math.max(1,q.sets-done)+had;n=planItem(to,sets);n={...n,sets,first:sets,why:/^(set|fewer)$/.test(n.why)?'more':n.why,from:{w:n.w,u:n.u,aim:n.aim}};if(had){const a=afterMax(to,setsAs(to,mine),n);n={...n,w:a.w,aim:a.aim,why:a.why}}}
+  let n=null;if(to){const had=doneOf(mine,to),sets=Math.max(1,q.sets-done)+had;n=planItem(to,sets);n={...n,sets,first:sets,why:/^(set|fewer)$/.test(n.why)?'more':n.why,from:{w:n.w,u:n.u,aim:n.aim}};if(had){const e=easeBy(to,n.aim,shortOnes(p));if(e)n={...n,aim:n.aim-e,eased:e,goal:n.aim};const a=afterEased(to,setsAs(to,mine),n);n={...n,w:a.w,aim:a.aim,why:a.why}}}
   const list=p.list.toSpliced(i,1,...(n?[n]:[]));
   return{...p,list,...(p.fail===from&&cur()?{fail:failNext(p,list,to)}:{}),...(p.pairs?{pairs:p.pairs.map(l=>l.map(e=>e===from&&to?to:e))}:{}),...(p.loose?{loose:p.loose.flatMap(o=>o.ex===(p.freed?.[from]||from)?n?[n]:[]:[o]),freed:p.freed&&Object.fromEntries(Object.entries(p.freed).filter(([k])=>k!==from))}:{}),swaps:[...p.swaps,{from,to:to||'',i,sets:q.sets,done,at:Date.now()}]}}
 

@@ -156,10 +156,13 @@ const farDown = (w, down) => gap(w, down) > 0.2; // going from 10 to 4.5 kg is o
 // with 10 kg. Going down to no weight at all is always fine, and so is any step after a set of 1 or 2.
 const noEasier = (w, r, down) => down === null || down > 0 && down < w && r > 2 && (w * (1 + r / 30) / down - 1) * 30 > 30;
 const usual = sets => { const n = new Map(); for (const s of sets) n.set(s.w, (n.get(s.w) || 0) + 1); return [...n].sort((a, b) => b[1] - a[1] || b[0] - a[0])[0][0]; };
-const WHYS = ['new', 'found', 'up', 'down', 'set', 'fewer', 'more', 'same', 'hard', 'like', 'rusty'];
+const WHYS = ['new', 'found', 'up', 'down', 'set', 'fewer', 'more', 'same', 'hard', 'like', 'rusty', 'climb', 'max'];
+// With nothing heavier to go to, reps go on up to here, and then it takes a harder exercise.
+const topReps = id => Math.max(20, rangeFor(id)[1]);
 // Where to start today. past: this exercise's earlier workouts, newest first: [{ sets: [{ w, r }], planned }].
-// why: new, up, down, set (one more), fewer, more (same weight, more reps).
-function startFor(id, past, steps, sets) {
+// why: new, up, down, set (one more), fewer, more (same weight, more reps), climb (reps past the range, as there is no heavier weight), max (at the top of that too).
+// keep: true when there is no time for another set.
+function startFor(id, past, steps, sets, keep) {
   const [lo, hi] = rangeFor(id), last = past.find(p => p.sets.length); if (!last) return { w: null, aim: newAim(id), sets, why: 'new' };
   if (holds(id)) return holdStart(last, steps, sets, [lo, hi]);
   const w = usual(last.sets), at = last.sets.filter(s => s.w === w), low = Math.min(...at.map(s => s.r)), { up, down } = steps(w), need = up !== null && bigStep(w, up) ? hi + 3 : hi;
@@ -168,7 +171,11 @@ function startFor(id, past, steps, sets) {
   // Too few reps, and nothing easier worth going down to, such as a first few push-ups: build up one at a time from what was done.
   if (at.filter(s => s.r < lo).length * 2 > at.length && noEasier(w, low, down)) return { w, aim: Math.min(lo, low + 1), sets, why: 'more', was: w };
   if (at.filter(s => s.r < lo).length * 2 > at.length) { const drop = down !== null && (!farDown(w, down) || low <= lo - 5); return { w: drop ? down : w, aim: drop ? lo + 2 : lo, sets, why: drop ? 'down' : 'more', was: w }; }
-  if (at.length > 1 && low >= need) return up !== null ? { w: up, aim: lo, sets, why: 'up', was: w } : { w, aim: hi, sets: more, why: more > last.sets.length ? 'set' : 'more', was: w };
+  if (at.length > 1 && low >= need) {
+    if (up !== null) return { w: up, aim: lo, sets, why: 'up', was: w };
+    if (low < topReps(id) && more > last.sets.length && !keep) return { w, aim: hi, sets: more, why: 'set', was: w };
+    const top = topReps(id); return { w, aim: Math.min(top, low + 2), sets: keep ? sets : Math.min(4, Math.max(sets, last.sets.length)), why: low >= top ? 'max' : 'climb', was: w };
+  }
   if (short) return { w, aim: Math.min(need, Math.max(lo, low)), sets: Math.min(sets, fewer), why: fewer < sets ? 'fewer' : 'more', was: w };
   return { w, aim: Math.max(lo, Math.min(need, low + 1)), sets, why: 'more', was: w };
 }

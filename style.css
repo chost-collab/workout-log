@@ -312,3 +312,4 @@ dialog::backdrop{background:#0009}
 .rrow{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:10px 0 2px}.rrow button{padding:0 4px;background:var(--fill);font-size:15.5px}.rrow [aria-pressed=true]{background:var(--ink);color:var(--deep)}
 .go.hard{flex:none;width:auto;white-space:nowrap;padding:0 14px;min-height:48px;font-size:16px}
 .duo{display:flex;gap:8px;margin-top:10px}.duo .wide{flex:1;margin:0}
+.resting.paused b{color:var(--soft)}.resting.paused #restpause{background:var(--main);color:var(--on-main);padding:0 18px}.resting.paused i{opacity:.45}

@@ -12,7 +12,7 @@ const places = { h: { name: 'Home', items: ['x-biceps-curl'], kit: null, at: 1 }
 const old = new Date(2026, 5, 1, 9).getTime();
 const seed = async (page, more = {}) => { await page.evaluate(o => { for (const k in o) localStorage.setItem('workoutlog.' + k, JSON.stringify(o[k])); }, { collections: places, prefs: { main: { unit: 'kg', place: 'h' } }, ...more }); await page.reload(); };
 const get = (page, k) => page.evaluate(k => JSON.parse(localStorage.getItem('workoutlog.' + k) || '{}'), k);
-const log = async (page, id) => { await page.tap('#b-x-' + id); await page.tap('#op1'); await page.tap('#op1'); };
+const log = async (page, id) => { await page.tap('#b-x-' + id); await page.tap('#setgo'); await page.tap('#op1'); await page.tap('#op1'); };
 const minutes = async (page, n) => { await page.clock.fastForward(n * 60000 - 2000); await page.clock.runFor(2000); };
 
 test('a workout runs from the start screen to History', async ({ page }) => {

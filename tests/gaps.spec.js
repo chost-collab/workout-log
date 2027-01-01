@@ -12,7 +12,7 @@ const old = new Date(2026, 5, 1, 9).getTime(), set = (p, ex, w, r, t = 0) => ({ 
 const places = { g: { name: 'Gym', items: ['x-lat-pulldown', 'x-leg-press', 'x-seated-cable-row', 'x-push-up', 'x-assisted-pull-up'], kit: null, at: 1 }, o: { name: 'Other gym', items: ['x-lat-pulldown'], kit: null, at: 2 }, h: { name: 'Home', items: ['x-biceps-curl'], kit: { u: 'kg', w: { dumbbell: [5, 10] }, has: [] }, at: 3, seen: 99 } };
 const seed = async (page, more = {}) => { await page.evaluate(o => { for (const k in o) localStorage.setItem('workoutlog.' + k, JSON.stringify(o[k])); }, { collections: places, prefs: { main: { unit: 'kg', place: 'g' } }, 'day.2026-06-01': { a: set('g', 'x-lat-pulldown', 50, 8) }, ...more }); await page.reload(); };
 const get = (page, k) => page.evaluate(k => JSON.parse(localStorage.getItem('workoutlog.' + k) || '{}'), k);
-const weigh = async (page, id) => { await page.tap('#b-x-' + id); await page.tap('#op1'); };
+const weigh = async (page, id) => { await page.tap('#b-x-' + id); await page.tap('#setgo'); await page.tap('#op1'); };
 const choices = page => page.locator('.o').allTextContents();
 
 test('a machine’s gap, lightest weight and changes set the choices, only at that place', async ({ page }) => {

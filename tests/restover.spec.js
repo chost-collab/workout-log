@@ -13,11 +13,11 @@ const name = page => page.locator('#restnext b'), what = page => page.locator('#
 
 test('the next set is named once the rest is over, and the time carries on', async ({ page }) => {
   await seed(page); await start(page, [G, R]); await set(page, G, 12, 16); await page.clock.runFor(1000); await expect(page.locator('#restnext')).toBeHidden(); await expect(num(page)).toHaveText(/^(1:00|0:5\d)$/);
-  await over(page); await expect(name(page)).toHaveText('Goblet squat'); await expect(what(page)).toHaveText(/^Set 2 of \d, 16 kg × \d+$/); await expect(num(page)).toHaveText(/^\+0:1\d$/); await expect(page.locator('#restskip')).toHaveText('Hide');
+  await over(page); await expect(name(page)).toHaveText('Goblet squat'); await expect(what(page)).toHaveText(/^Set 2 of \d, 16 kg × \d+$/); await expect(num(page)).toHaveText(/^\+0:1\d$/); await expect(page.locator('#restskip')).toBeHidden();
   const box = await page.locator('.box.next').textContent(); expect(box).toContain((await what(page).textContent()).split(', ')[1]); // the same target as on the box
   await page.clock.runFor(60000); await expect(num(page)).toHaveText(/^\+1:1\d$/); await page.reload(); await expect(name(page)).toHaveText('Goblet squat');
   await page.evaluate(() => { const w = cur(); setPlan(w.id, { ...w.plan, list: w.plan.list.slice(1) }); render(); }); await expect(name(page)).toHaveText('Dumbbell row'); await expect(what(page)).toHaveText(/^Set 1 of/);
-  await page.tap('#restskip'); await expect(page.locator('#resting')).toBeHidden();
+  await page.tap('#setgo'); await expect(page.locator('#restsay')).toHaveText('Timing your set');
 });
 
 test('no plan: the last exercise again, with holds in seconds and body weight in reps', async ({ page }) => {
@@ -41,7 +41,7 @@ test('a long name fits beside a long count, on a narrow screen or with large tex
   await seed(page); await start(page, [LONG, G]); await set(page, LONG, 12, 16); await page.clock.fastForward(10 * 6e4); await page.clock.runFor(1500); await expect(name(page)).toHaveText(/Single-leg/);
   for (const [w, big] of [[412, 100], [330, 100], [412, 150], [340, 130]]) {
     await page.setViewportSize({ width: w, height: 800 }); await page.addStyleTag({ content: `html{-webkit-text-size-adjust:${big}%!important}` });
-    const r = await page.evaluate(() => { const b = e => $(e).getBoundingClientRect(), [a, n, h] = [b('restleft'), b('restnext'), b('restskip')]; return [a.right <= n.left, n.right <= h.left, h.right <= innerWidth, n.width > 60, $('restleft').scrollWidth <= $('restleft').clientWidth + 1, document.documentElement.scrollWidth <= innerWidth]; });
+    const r = await page.evaluate(() => { const b = e => $(e).getBoundingClientRect(), [a, n, h] = [b('restleft'), b('restnext'), b('setgo')]; return [a.right <= n.left, n.right <= h.left, h.right <= innerWidth, n.width > 60, $('restleft').scrollWidth <= $('restleft').clientWidth + 1, document.documentElement.scrollWidth <= innerWidth]; });
     expect(r, `${w} ${big}`).toEqual(Array(6).fill(true));
   }
 });

@@ -47,7 +47,7 @@ test('it is only for places with an equipment list, and works during a workout s
 test('a plan at your own place never asks what is busy, and a gym still does', async ({ page }) => {
   await seed(page, mine, { 'biceps-curl': [10, 10], 'overhead-press': [10, 10] }); const plan = id => page.evaluate(id => { const c = places().find(c => c.id === id); setPref({ place: id }); S.plan = { p: id, areas: ['Arms'], limit: 0, swaps: [], list: c.items.slice(-2).map(i => planItem(i, 1)) }; history.replaceState(null, '', '#'); go('plan/list'); }, id);
   await plan('h'); await page.tap('#startplan'); await expect(page.locator('#finish')).toBeVisible(); await page.waitForTimeout(400); expect(await page.evaluate(() => route())).toBe('');
-  const first = page.locator('.box.next .hit'); const was = await first.getAttribute('id'); await first.tap(); await page.tap('#op1'); await page.waitForTimeout(900); await page.tap('#op1'); await page.waitForTimeout(400);
+  const first = page.locator('.box.next .hit'); const was = await first.getAttribute('id'); await first.tap(); await page.tap('#setgo'); await page.tap('#op1'); await page.waitForTimeout(900); await page.tap('#op1'); await page.waitForTimeout(400);
   expect(await page.evaluate(() => route())).toBe(''); await expect(page.locator('.box.next .hit')).not.toHaveId(was);
   await page.evaluate(() => { const w = cur(); putWorkout(w.id, { ...w, end: Date.now() }); const c = places().find(c => c.id === 'g'), { id, ...o } = c; put('collections', id, { ...o, items: ['x-leg-press', 'x-chest-press-machine'] }); }); await plan('g'); await page.tap('#startplan'); await expect(page.locator('h1')).toHaveText('Where do you want to start?'); await expect(page.locator('main')).toContainText('If it’s busy');
 });

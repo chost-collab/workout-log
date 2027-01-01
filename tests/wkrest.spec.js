@@ -26,7 +26,7 @@ test('a new length changes this rest and the ones after it, and only for this wo
 test('it works before the first set, replaces −15 and +15, and leaves a skipped rest skipped', async ({ page }) => {
   await seed(page); await tap(page, '#go-h'); await tap(page, '#oc-wkrest'); await tap(page, '#wr-60'); await log(page); expect(await left(page)).toBe(60);
   await tap(page, '#restmore'); expect(await left(page)).toBeGreaterThan(70); await tap(page, '#oc-wkrest'); await tap(page, '#wr-90'); expect(await left(page)).toBeLessThanOrEqual(90); expect(await left(page)).toBeGreaterThan(80);
-  await tap(page, '#restskip'); await expect(page.locator('#resting')).toBeHidden(); await tap(page, '#oc-wkrest'); await tap(page, '#wr-120'); await expect(page.locator('#resting')).toBeHidden(); await log(page); await expect(page.locator('#resting')).toBeVisible(); expect(await left(page)).toBe(120);
+  await tap(page, '#restskip'); await expect(page.locator('#restsay')).toHaveText('Ready'); await tap(page, '#oc-wkrest'); await tap(page, '#wr-120'); await expect(page.locator('#restsay')).toHaveText('Ready'); await log(page); await expect(page.locator('#resting')).toBeVisible(); expect(await left(page)).toBe(120);
 });
 
 test('switching to Count up and back, and to a length that has already passed', async ({ page }) => {

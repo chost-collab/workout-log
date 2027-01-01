@@ -13,7 +13,7 @@ const favourites = { 'x-leg-press': { at: 1 }, 'x-leg-curl': { at: 2 }, 'x-lat-p
 const gym = { name: 'Gym', items: ['x-leg-press', 'x-leg-curl', 'x-lat-pulldown', 'x-push-up'], kit: null, at: 2 };
 const seed = async (page, more = {}) => { await page.evaluate(o => { for (const k in o) localStorage.setItem('workoutlog.' + k, JSON.stringify(o[k])); }, { collections: { g: gym }, prefs: { main: { unit: 'kg', place: 'g' } }, ...more }); await page.reload(); };
 const get = (page, k) => page.evaluate(k => JSON.parse(localStorage.getItem('workoutlog.' + k) || '{}'), k);
-const log = async page => { await page.tap('#b-x-leg-press'); await page.tap('#op1'); await page.tap('#op1'); };
+const log = async page => { await page.tap('#b-x-leg-press'); await page.tap('#setgo'); await page.tap('#op1'); await page.tap('#op1'); };
 const minutes = async (page, n) => { await page.clock.fastForward(n * 60000 - 2000); await page.clock.runFor(2000); };
 const hour = async page => { await toPlace(page, 'g'); await page.tap('#go-g'); await log(page); await minutes(page, 60); await log(page); };
 const openDetails = async page => { await page.tap('#t-settings'); await page.tap('#details'); };
@@ -51,7 +51,7 @@ test('a unit typed after a number does not turn the box into NaN', async ({ page
 /* ---------- working today, and must stay that way ---------- */
 
 test('starring one exercise while another asks for a weight logs nothing', async ({ page }) => {
-  await seed(page); await toPlace(page, 'g'); await page.tap('#go-g'); await page.tap('#b-x-leg-press'); await page.tap('#op1'); await page.tap('#st-x-leg-curl');
+  await seed(page); await toPlace(page, 'g'); await page.tap('#go-g'); await page.tap('#b-x-leg-press'); await page.tap('#setgo'); await page.tap('#op1'); await page.tap('#st-x-leg-curl');
   await expect(page.locator('#today')).toContainText('No sets yet'); expect(Object.keys(await get(page, 'favourites'))).toEqual(['x-leg-curl']);
 });
 

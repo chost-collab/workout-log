@@ -17,7 +17,7 @@ const seed = async (page, log, more = {}) => {
   await page.evaluate(o => { for (const k in o) localStorage.setItem('workoutlog.' + k, JSON.stringify(o[k])); }, { collections: { g: gym }, prefs: { main: { unit: 'kg', place: 'g' } }, ...days, ...more }); await page.reload();
 };
 const gaps = page => page.evaluate(() => JSON.parse(localStorage.getItem('workoutlog.collections')).g.gaps);
-const openGaps = async page => { await toPlace(page, 'g'); await page.tap('#go-g'); await page.tap('#b-' + chest); await page.tap('#op1'); await page.tap('#gp'); };
+const openGaps = async page => { await toPlace(page, 'g'); await page.tap('#go-g'); await page.tap('#b-' + chest); await page.tap('#setgo'); await page.tap('#op1'); await page.tap('#gp'); };
 
 /* ---------- found and fixed ---------- */
 
@@ -27,7 +27,7 @@ test('doing more reps each time past 15 is not called stuck', async ({ page }) =
 });
 
 test('more reps than ever at the same weight is a personal best, also past 15', async ({ page }) => {
-  await seed(page, [[5, curl, 10, 16]]); await toPlace(page, 'g'); await page.tap('#go-g'); await page.tap('#b-' + curl); await page.tap('#ot'); await page.fill('#vr', '18'); await page.tap('#logother'); await page.tap('#finish');
+  await seed(page, [[5, curl, 10, 16]]); await toPlace(page, 'g'); await page.tap('#go-g'); await page.tap('#b-' + curl); await page.tap('#setgo'); await page.tap('#ot'); await page.fill('#vr', '18'); await page.tap('#logother'); await page.tap('#finish');
   await expect(page.locator('#done')).toBeVisible(); await expect(page.locator('#newbest')).toContainText('10 kg × 18', { timeout: 1000 });
 });
 

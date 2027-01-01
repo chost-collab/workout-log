@@ -12,7 +12,7 @@ const seed = async (page, collections) => { await page.evaluate(c => { localStor
 const home = (page, k = kit(), items = ['x-biceps-curl']) => seed(page, { h: { name: 'Home', items, kit: k, at: 1, seen: 99 } });
 const go = async (page, name) => { await toPlace(page, name); await page.tap('[data-a=start]'); };
 const finish = async page => { await page.tap('#finish'); await page.tap('#done'); await page.press('#edone', 'Enter'); await page.waitForSelector('#first'); };
-const log = async page => { await page.tap('#b-x-biceps-curl'); await page.tap('#op1'); await page.tap('#op1'); await page.clock.runFor(7000); };
+const log = async page => { await page.tap('#b-x-biceps-curl'); await page.tap('#setgo'); await page.tap('#op1'); await page.tap('#op1'); await page.clock.runFor(7000); };
 const openLink = async (page, b) => { await page.goto('about:blank'); await page.goto('./#add=' + Buffer.from(JSON.stringify({ format: 'workout-log-backup', v: 1, ...b })).toString('base64url')); };
 
 /* ---------- bugs that were fixed ---------- */
@@ -61,10 +61,10 @@ test('a day with two places and a workout past midnight stay sorted', async ({ p
   await expect(page.locator('.dh')).toHaveText([/^Mon.*Gym, 2 sets, 15 min/, /^Mon.*Home, 1 set/]);
 });
 
-test('a set started before midnight and finished after counts for the new day', async ({ page }) => {
+test('a set stopped before midnight counts for that day, even if its weight is picked after', async ({ page }) => {
   await page.clock.install({ time: new Date(2026, 5, 1, 23, 58) }); await home(page); await go(page, 'Home');
-  await page.tap('#b-x-biceps-curl'); await page.tap('#op1'); await page.clock.runFor(5 * 60000); await page.tap('#op1');
-  expect(await page.evaluate(() => Object.keys(localStorage).filter(k => k.includes('day.')))).toEqual(['workoutlog.day.2026-06-02']);
+  await page.tap('#b-x-biceps-curl'); await page.tap('#setgo'); await page.tap('#op1'); await page.clock.runFor(5 * 60000); await page.tap('#op1');
+  expect(await page.evaluate(() => Object.keys(localStorage).filter(k => k.includes('day.')))).toEqual(['workoutlog.day.2026-06-01']);
 });
 
 test('editing exercises while the bench hides some does not remove the hidden ones', async ({ page }) => {

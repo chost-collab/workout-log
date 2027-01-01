@@ -22,13 +22,13 @@ async function home(page) {
   await page.click('#ko-dumbbell'); await page.fill('#kit-dumbbell', '1, 4.5 10 and 15kg'); await page.click('#kb-dumbbell');
   await page.click('#kitnext'); await page.click('#tickall'); await page.click('#saveplace'); await go(page, 'Home');
 }
-const other = async (page, id, w, r) => { await page.click('#b-x-' + id); await page.click('#ot'); await page.fill('#vw', w); await page.fill('#vr', r); await page.click('#logother'); };
+const other = async (page, id, w, r) => { await page.click('#b-x-' + id); await page.tap('#setgo'); await page.click('#ot'); await page.fill('#vw', w); await page.fill('#vr', r); await page.click('#logother'); };
 
 test('logs a set from three rep and three weight choices, and keeps it after a reload', async ({ page }) => {
   await gym(page, 'lat-pulldown', 'leg-press');
   await expect(page.locator('.box')).toHaveCount(2);
   await other(page, 'lat-pulldown', '50', '8');
-  await page.click('#b-x-lat-pulldown');
+  await page.click('#b-x-lat-pulldown'); await page.tap('#setgo');
   expect(await choices(page)).toEqual(['6 reps', '8 reps', '10 reps']);
   await page.click('#op2');
   expect(await choices(page)).toEqual(['47.5 kg', '50 kg', '52.5 kg']);
@@ -41,17 +41,17 @@ test('logs a set from three rep and three weight choices, and keeps it after a r
 
 test('home offers only the dumbbells you own', async ({ page }) => {
   await home(page);
-  await page.click('#b-x-hammer-curl'); await page.click('#op1');
+  await page.click('#b-x-hammer-curl'); await page.tap('#setgo'); await page.click('#op1');
   expect(await choices(page)).toEqual(['1 kg', '4.5 kg', '10 kg']);
   await page.click('#op2');
-  await page.click('#b-x-hammer-curl'); await page.click('#op1');
+  await page.click('#b-x-hammer-curl'); await page.tap('#setgo'); await page.click('#op1');
   expect(await choices(page)).toEqual(['4.5 kg', '10 kg', '15 kg']);
   await page.click('#ot'); await page.click('#pw');
   await expect(page.locator('#vw')).toHaveValue('15');
   await page.click('#x');
   await expect(page.locator('#b-x-back-squat')).toHaveCount(0);
   await page.click('#bk'); await page.click('#bk');
-  await page.click('#b-x-push-up'); await page.click('#op1');
+  await page.click('#b-x-push-up'); await page.tap('#setgo'); await page.click('#op1');
   expect(await choices(page)).toEqual(['No weight', '1 kg', '4.5 kg']);
 });
 
@@ -61,7 +61,7 @@ test('each place has its own exercises, sets and last weights', async ({ page })
   await expect(page.locator('#today')).toContainText('No sets yet');
   await other(page, 'biceps-curl', '12', '8');
   await finish(page); await go(page, 'Gym');
-  await page.click('#b-x-biceps-curl'); await page.click('#op1');
+  await page.click('#b-x-biceps-curl'); await page.tap('#setgo'); await page.click('#op1');
   await expect(page.locator('.same')).toHaveText('30 kg');
   await page.reload();
   await expect(page.locator('h1')).toHaveText('Gym');
@@ -231,7 +231,7 @@ test('stays quick with three years of workouts', async ({ page }) => {
   await gym(page, 'lat-pulldown', 'leg-press', 'leg-curl', 'cable-fly', 'face-pull');
   await page.evaluate(() => { for (let d = 1; d < 600; d++) { const o = {}, t = Date.now() - d * 1.8 * 864e5, x = new Date(t); for (let i = 0; i < 25; i++) o['s' + i] = { p: 'g', ex: 'x-leg-press', n: 'Leg press', w: 80, r: 10, u: 'kg', t: t + i }; localStorage.setItem('workoutlog.day.' + x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0'), JSON.stringify(o)); } });
   await page.reload();
-  await page.click('#b-x-leg-press'); await page.click('#op1');
+  await page.click('#b-x-leg-press'); await page.tap('#setgo'); await page.click('#op1');
   const ms = await page.evaluate(() => { const t = performance.now(); document.querySelector('#op1').click(); return performance.now() - t; });
   expect(ms).toBeLessThan(400);
 });

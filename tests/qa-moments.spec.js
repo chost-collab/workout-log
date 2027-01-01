@@ -18,7 +18,7 @@ const seed = async (page, n, items = ['bench-press', 'goblet-squat']) => {
   }, [n, items]);
   await page.reload(); await toPlace(page, 'g'); await tap(page, '#go-g'); await tap(page, '#pt-all');
 };
-const log = async (page, id, r, w) => { await tap(page, '#b-x-' + id); await tap(page, '#op' + r); await tap(page, '#op' + w); };
+const log = async (page, id, r, w) => { await tap(page, '#b-x-' + id); await page.tap('#setgo'); await tap(page, '#op' + r); await tap(page, '#op' + w); };
 
 // Earlier workouts: sets is a list of days, each { ago, l: [[exercise, weight, reps]] }.
 const past = (page, days, items, prefs = {}) => page.evaluate(([days, items, prefs]) => {

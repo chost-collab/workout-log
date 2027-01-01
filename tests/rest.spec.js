@@ -17,7 +17,7 @@ const seed = async (page, log = [], more = {}) => {
 };
 const get = (page, k) => page.evaluate(k => JSON.parse(localStorage.getItem('workoutlog.' + k) || '{}'), k);
 const calm = page => page.waitForTimeout(900), tap = async (page, s) => { await page.tap(s); await calm(page); };
-const log = async page => { await page.tap('#b-' + C); await page.tap('#op1'); await tap(page, '#op1'); };
+const log = async page => { await page.tap('#b-' + C); await page.tap('#setgo'); await page.tap('#op1'); await tap(page, '#op1'); };
 const bar = page => page.locator('#resting'), left = page => page.locator('#restleft');
 
 /* ---------- rest timer ---------- */
@@ -25,11 +25,11 @@ const bar = page => page.locator('#resting'), left = page => page.locator('#rest
 const rest = async (page, n) => { await page.tap('#oc-rest'); await page.tap('#rl-' + n); await expect(page.locator('#rl-' + n)).toHaveCount(0); };
 
 test('the rest counts down, can be changed or skipped, and turns orange when it is over', async ({ page }) => {
-  await seed(page); await rest(page, 60); await toPlace(page, 'g'); await tap(page, '#go-g'); await expect(bar(page)).toBeHidden(); await log(page);
+  await seed(page); await rest(page, 60); await toPlace(page, 'g'); await tap(page, '#go-g'); await expect(page.locator('#restsay')).toHaveText('Ready'); await log(page);
   await expect(left(page)).toHaveText(/^(1:00|0:5\d)$/); await expect(bar(page)).toContainText('rest left'); await page.tap('#restmore'); await expect(left(page)).toHaveText(/^1:1\d$/); await page.tap('#restless'); await page.tap('#restless'); await expect(left(page)).toHaveText(/^0:[34]\d$/);
   await page.reload(); await expect(left(page)).toHaveText(/^0:[34]\d$/); // the change is kept too
   await page.clock.runFor(60000); await expect(bar(page)).toHaveClass(/over/); await expect(bar(page)).toContainText('Rest over'); await expect(page.locator('#restmore')).toBeHidden();
-  await page.tap('#restskip'); await expect(bar(page)).toBeHidden(); await page.reload(); await expect(page.locator('#finish')).toBeVisible(); await expect(bar(page)).toBeHidden();
+  await expect(page.locator('#setgo')).toHaveText('Start');
   await log(page); await expect(bar(page)).toBeVisible(); await expect(bar(page)).not.toHaveClass(/over/); await expect(left(page)).toHaveText(/^(1:00|0:5\d)$/); // the next set starts afresh
 });
 

@@ -18,7 +18,7 @@ const seed = async (page, n, items = ['bench-press', 'goblet-squat']) => {
   }, [n, items]);
   await page.reload(); await toPlace(page, 'g'); await tap(page, '#go-g'); await tap(page, '#pt-all');
 };
-const log = async (page, id, r, w) => { await tap(page, '#b-x-' + id); await tap(page, '#op' + r); await tap(page, '#op' + w); };
+const log = async (page, id, r, w) => { await tap(page, '#b-x-' + id); await page.tap('#setgo'); await tap(page, '#op' + r); await tap(page, '#op' + w); };
 
 test('a new best says so as it is logged, goes by itself, and undo takes it back', async ({ page }) => {
   await seed(page, 2); const m = page.locator('#moment');
@@ -30,7 +30,7 @@ test('a new best says so as it is logged, goes by itself, and undo takes it back
 
 test('a first go at an exercise and a warm-up are not bests', async ({ page }) => {
   await seed(page, 2); await log(page, 'goblet-squat', 1, 1); await expect(page.locator('#moment')).toBeHidden();
-  await tap(page, '#b-x-bench-press'); await tap(page, '#ot'); await tap(page, '#pw'); await tap(page, '#setwu'); await tap(page, '#logother'); await expect(page.locator('#moment')).toBeHidden();
+  await tap(page, '#b-x-bench-press'); await page.tap('#setgo'); await tap(page, '#ot'); await tap(page, '#pw'); await tap(page, '#setwu'); await tap(page, '#logother'); await expect(page.locator('#moment')).toBeHidden();
 });
 
 test('a hold says so once its screen closes, extra time counts, and a small card never hides Finish', async ({ page }) => {

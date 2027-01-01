@@ -11,7 +11,7 @@ test.afterEach(() => expect(errors).toEqual([]));
 const me = { main: { h: 180, w: 80, u: 'kg', y: 1996, sex: 'm' } }; // rests at 10*80 + 6.25*180 - 5*30 + 5 = 1780 a day
 const seed = async (page, more = {}) => { await page.evaluate(o => { for (const k in o) localStorage.setItem('workoutlog.' + k, JSON.stringify(o[k])); }, { collections: { g: { name: 'Gym', items: ['x-leg-press'], kit: null, at: 2 } }, prefs: { main: { unit: 'kg', place: 'g' } }, ...more }); await page.reload(); };
 const get = (page, k) => page.evaluate(k => JSON.parse(localStorage.getItem('workoutlog.' + k) || '{}'), k);
-const log = async page => { await page.tap('#b-x-leg-press'); await page.tap('#op1'); await page.tap('#op1'); };
+const log = async page => { await page.tap('#b-x-leg-press'); await page.tap('#setgo'); await page.tap('#op1'); await page.tap('#op1'); };
 const minutes = async (page, n) => { await page.clock.fastForward(n * 60000 - 2000); await page.clock.runFor(2000); };
 const type = async (page, h, w, y) => { await page.fill('#me-h', h); await page.fill('#me-w', w); await page.fill('#me-y', y); };
 

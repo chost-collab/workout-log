@@ -11,7 +11,7 @@ test.afterEach(() => expect(errors).toEqual([]));
 const places = { h: { name: 'Home', items: ['x-biceps-curl'], kit: null, at: 1 }, g: { name: 'Gym', items: ['x-leg-press', 'x-leg-curl'], kit: null, at: 2 } };
 const seed = async (page, more = {}) => { await page.evaluate(o => { for (const k in o) localStorage.setItem('workoutlog.' + k, JSON.stringify(o[k])); }, { collections: places, prefs: { main: { unit: 'kg', place: 'h' } }, ...more }); await page.reload(); };
 const get = (page, k) => page.evaluate(k => JSON.parse(localStorage.getItem('workoutlog.' + k) || '{}'), k);
-const log = async page => { await page.tap('#b-x-leg-press'); await page.tap('#op1'); await page.tap('#op1'); };
+const log = async page => { await page.tap('#b-x-leg-press'); await page.tap('#setgo'); await page.tap('#op1'); await page.tap('#op1'); };
 const finish = async page => { await page.tap('#finish'); await page.tap('#done'); await page.press('#edone', 'Enter'); await page.waitForSelector('#first'); };
 const minutes = async (page, n) => { await page.clock.fastForward(n * 60000 - 2000); await page.clock.runFor(2000); };
 const file = b => ({ name: 'b.json', mimeType: 'application/json', buffer: Buffer.from(typeof b === 'string' ? b : JSON.stringify({ format: 'workout-log-backup', v: 1, ...b })) });
@@ -34,7 +34,7 @@ test('letters such as g, p and y are not cut off in names', async ({ page }) => 
 
 test('a set being typed when the workout finishes by itself is not silently dropped', async ({ page }) => {
   await seed(page); await toPlace(page, 'g'); await page.tap('#go-g'); await log(page);
-  await page.tap('#b-x-leg-press'); await page.tap('#ot'); await page.fill('#vw', '55');
+  await page.tap('#b-x-leg-press'); await page.tap('#setgo'); await page.tap('#ot'); await page.fill('#vw', '55');
   await minutes(page, 241);
   // Either the sheet has closed, or its button must still log the set or say why not.
   if (!await page.locator('#logother').isVisible()) return;
@@ -101,7 +101,7 @@ test('renaming or deleting a place keeps its workouts in History', async ({ page
 
 test('a renamed and then deleted place keeps its new name in History', async ({ page }) => {
   await page.goto('./'); await page.tap('#fg'); await page.tap('#a-x-leg-press'); await page.tap('#saveplace'); await page.tap('[data-a=start]');
-  await page.tap('#b-x-leg-press'); await page.tap('#op1'); await page.tap('#op1'); await page.tap('#finish'); await page.tap('#done'); await page.press('#edone', 'Enter');
+  await page.tap('#b-x-leg-press'); await page.tap('#setgo'); await page.tap('#op1'); await page.tap('#op1'); await page.tap('#finish'); await page.tap('#done'); await page.press('#edone', 'Enter');
   await page.tap('[data-a=editplace]'); await page.tap('#rename'); await page.fill('#rname', 'Old gym'); await page.tap('#saverename'); await page.tap('#delplace');
   await page.tap('#t-history'); await expect(page.locator('.dh')).toContainText('Old gym, 1 set');
 });

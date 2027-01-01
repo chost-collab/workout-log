@@ -22,7 +22,7 @@ const calm = page => page.waitForTimeout(900), tap = async (page, s) => { await 
 const plan = async (page, areas = ['Chest', 'Back']) => { await toPlace(page, 'g'); await tap(page, '#pl-g'); for (const a of areas) await page.tap('#ar-' + a); await tap(page, '#makeplan'); };
 const names = page => page.locator('.prow .tx b').allInnerTexts(), mins = async page => Number((await page.textContent('#plansum')).match(/About (\d+)/)[1]);
 const begin = async page => { await tap(page, '#startplan'); if (page.url().endsWith('#next')) await tap(page, '.recs .rec'); };
-const next = page => page.locator('.box.next .hit').first().getAttribute('data-id'), log = async page => { await page.locator('.box.next .hit').first().tap(); await page.tap('#op1'); await page.tap('#op1'); await calm(page); };
+const next = page => page.locator('.box.next .hit').first().getAttribute('data-id'), log = async page => { await page.locator('.box.next .hit').first().tap(); await page.tap('#setgo'); await page.tap('#op1'); await page.tap('#op1'); await calm(page); };
 const backup = async page => { await page.tap('#t-settings'); const [d] = await Promise.all([page.waitForEvent('download'), page.tap('#backup')]); return JSON.parse(fs.readFileSync(await d.path(), 'utf8')); };
 const load = async (page, o) => { await page.setInputFiles('#file', { name: 'b.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(o)) }); await expect(page.locator('dialog')).toContainText('Restore this backup?'); };
 
@@ -55,8 +55,8 @@ test('long and odd names and notes fit and are shown as typed', async ({ page })
   const n = '<b>Heavy Wednesday & shoulders 1', note = '<i>' + 'Seatonfourhandlesforwardpinatthebottomslow'.repeat(3).slice(0, 117);
   await seed(page, { plans: { s1: { n, p: 'g', list: push.map(ex => ({ ex, sets: 3 })), areas: [], bench: '', pairs: [], at: 1, used: 1 } }, notes: { [push[0]]: { g: note } } });
   await expect(page.locator('#sv-s1 b')).toHaveText(n); expect(await wide(page)).toBeLessThanOrEqual(0); await tap(page, '#sv-s1'); expect(await wide(page)).toBeLessThanOrEqual(0);
-  await begin(page); await page.locator('.box.next .hit').first().tap(); await expect(page.locator('.box.ask .nt')).toHaveText(note); expect(await wide(page)).toBeLessThanOrEqual(0); await page.tap('#ot'); expect(await wide(page)).toBeLessThanOrEqual(0);
-  await page.reload(); await log(page); await tap(page, '#finish'); await tap(page, '#done'); await page.press('#edone', 'Enter'); await tap(page, '#t-history'); await expect(page.locator('.day').first()).toContainText(n); expect(await wide(page)).toBeLessThanOrEqual(0);
+  await begin(page); await page.locator('.box.next .hit').first().tap(); await page.tap('#setgo'); await expect(page.locator('.box.ask .nt')).toHaveText(note); expect(await wide(page)).toBeLessThanOrEqual(0); await page.tap('#ot'); expect(await wide(page)).toBeLessThanOrEqual(0);
+  await page.reload(); await page.tap('#bk'); await page.tap('#setcancel'); await log(page); await tap(page, '#finish'); await tap(page, '#done'); await page.press('#edone', 'Enter'); await tap(page, '#t-history'); await expect(page.locator('.day').first()).toContainText(n); expect(await wide(page)).toBeLessThanOrEqual(0);
 });
 
 test('a long name without spaces does not push the page wider than the phone', async ({ page }) => {
@@ -78,10 +78,10 @@ test('adding an exercise by tapping after supersets, with uneven sets in a pair'
 });
 
 test('deleting or changing the last set while resting', async ({ page }) => {
-  await seed(page); await toPlace(page, 'g'); await tap(page, '#go-g'); await tap(page, '#pt-all'); const one = async () => { await page.tap('#b-x-leg-press'); await page.tap('#op1'); await page.tap('#op1'); await calm(page); };
+  await seed(page); await toPlace(page, 'g'); await tap(page, '#go-g'); await tap(page, '#pt-all'); const one = async () => { await page.tap('#b-x-leg-press'); await page.tap('#setgo'); await page.tap('#op1'); await page.tap('#op1'); await calm(page); };
   await one(); await expect(page.locator('#restsay')).toContainText('rest left'); await page.tap('#restmore'); await page.clock.runFor(2e4); expect(await page.textContent('#restleft')).toMatch(/^1:2\d$/);
-  await tap(page, '#today'); await page.locator('.chips button').first().tap(); await page.tap('#setwu'); await page.tap('#saveset'); await tap(page, '#keep'); await expect(page.locator('#resting')).toBeHidden();
-  await one(); await expect(page.locator('#resting')).toBeVisible(); await tap(page, '#today'); await page.locator('.chips:not(.wu) button').first().tap(); await page.tap('#delset'); await tap(page, '#keep'); await expect(page.locator('#resting')).toBeHidden();
+  await tap(page, '#today'); await page.locator('.chips button').first().tap(); await page.tap('#setwu'); await page.tap('#saveset'); await tap(page, '#keep'); await expect(page.locator('#restsay')).toHaveText('Ready');
+  await one(); await expect(page.locator('#resting')).toBeVisible(); await tap(page, '#today'); await page.locator('.chips:not(.wu) button').first().tap(); await page.tap('#delset'); await tap(page, '#keep'); await expect(page.locator('#restsay')).toHaveText('Ready');
 });
 
 test('the week and goal over a new year, and weighing in leaves old calories alone', async ({ page }) => {
@@ -124,7 +124,7 @@ test('a workout begun before midnight with every set after it opens from the day
 
 test('long notes and names without spaces wrap on every page that shows them', async ({ page }) => {
   const long = 'W'.repeat(32); await seed(page, { notes: { [push[0]]: { g: 'W'.repeat(120) } }, plans: { s1: { n: long, p: 'g', list: [{ ex: push[0], sets: 3 }], areas: [], bench: '', pairs: [], at: 1, used: 1 } } });
-  await tap(page, '#ss-s1'); await page.locator('.box.next .hit').tap(); expect(await wide(page)).toBeLessThanOrEqual(0); await page.tap('#ot');
+  await tap(page, '#ss-s1'); await page.locator('.box.next .hit').tap(); await page.tap('#setgo'); expect(await wide(page)).toBeLessThanOrEqual(0); await page.tap('#ot');
   expect(await page.locator('dialog').evaluate(d => d.scrollWidth - d.clientWidth)).toBeLessThanOrEqual(0); await page.tap('#logother'); await calm(page); await tap(page, '#finish'); await tap(page, '#done'); await page.press('#edone', 'Enter'); await tap(page, '#t-history'); expect(await wide(page)).toBeLessThanOrEqual(0);
   await tap(page, '.day >> nth=0'); expect(await wide(page)).toBeLessThanOrEqual(0); await page.goto('./#ex/' + push[0]); await page.reload(); expect(await wide(page)).toBeLessThanOrEqual(0);
 });

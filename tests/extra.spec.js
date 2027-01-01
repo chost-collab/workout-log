@@ -21,7 +21,7 @@ const live = async page => Object.values(await get(page, 'workouts')).find(w => 
 const calm = page => page.waitForTimeout(900);
 const tap = async (page, s) => { await page.tap(s); await calm(page); };
 const plan = async (page, place, areas, min = 0) => { await toPlace(page, place); await tap(page, '#pl-' + place); for (const a of areas) await page.tap('#ar-' + a); await page.tap('#li-' + min); await tap(page, '#makeplan'); };
-const log = async (page, id, r = 1, w = 1) => { await page.tap('#b-x-' + id); await page.tap('#op' + r); await page.tap('#op' + w); await calm(page); };
+const log = async (page, id, r = 1, w = 1) => { await page.tap('#b-x-' + id); await page.tap('#setgo'); await page.tap('#op' + r); await page.tap('#op' + w); await calm(page); };
 
 // Finishes one planned exercise after another, taking the plan's own next one, until the offer shows.
 const nextId = page => page.locator('.box.next .hit').first().getAttribute('data-id');
@@ -49,7 +49,7 @@ test('when everything here is in the workout, it says so', async ({ page }) => {
 test('changing or deleting a set of an added exercise works its plan out again', async ({ page }) => {
   await seed(page, history); await begin(page, 'g', ['Chest']); await toLast(page); await tap(page, '#addmore'); await tap(page, '#ad-x-lat-pulldown');
   const item = async () => (await live(page)).plan.list.find(q => q.ex === 'x-lat-pulldown'), start = await item(); expect(start).toMatchObject({ w: 50, sets: 3 });
-  await page.tap('#b-x-lat-pulldown'); await page.tap('#ot'); await page.fill('#vw', '100'); await page.fill('#vr', '10'); await page.tap('#logother'); await calm(page); expect((await item()).w).toBe(100);
+  await page.tap('#b-x-lat-pulldown'); await page.tap('#setgo'); await page.tap('#ot'); await page.fill('#vw', '100'); await page.fill('#vr', '10'); await page.tap('#logother'); await calm(page); expect((await item()).w).toBe(100);
   await tap(page, '#finish'); await page.locator('.chips button', { hasText: '100 kg' }).tap(); await page.fill('#vw', '50'); await page.tap('#saveset'); expect((await item()).w).toBe(50);
   await page.locator('.chips button', { hasText: '50 kg' }).last().tap(); await page.tap('#delset'); expect(await item()).toEqual(start); expect((await live(page)).plan.log.every(o => o.w !== 100)).toBe(true);
 });

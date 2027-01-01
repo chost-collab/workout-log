@@ -50,7 +50,7 @@ test('an exercise shows its chart, bests and workouts, and when it is stuck', as
 
 test('a new best shows before finishing, but not for a first go or an equal set', async ({ page }) => {
   await seed(page, [[5, C, 40, 10], [5, A, 30, 8]]); await toPlace(page, 'g'); await page.tap('#go-g');
-  const log = async (id, w) => { await page.tap('#b-' + id); await page.tap('#op1'); await page.tap('#op' + w); };
+  const log = async (id, w) => { await page.tap('#b-' + id); await page.tap('#setgo'); await page.tap('#op1'); await page.tap('#op' + w); };
   await log(C, 1); await log(L, 1); await page.tap('#finish'); await expect(page.locator('#newbest')).toHaveCount(0); await page.tap('#keep');
   await log(C, 2); await log(A, 0); await page.tap('#finish'); await expect(page.locator('#newbest')).toHaveText('New personal bestsChest press machine, 42.5 kg × 10Assisted pull-up, 27.5 kg × 8');
 });

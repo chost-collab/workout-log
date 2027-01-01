@@ -20,8 +20,8 @@ const live = async page => Object.values(await get(page, 'workouts')).find(w => 
 const calm = page => page.waitForTimeout(900);
 const tap = async (page, s) => { await page.tap(s); await calm(page); };
 const plan = async (page, place, areas, min = 0) => { await toPlace(page, place); await tap(page, '#pl-' + place); for (const a of areas) await page.tap('#ar-' + a); await page.tap('#li-' + min); await tap(page, '#makeplan'); };
-const log = async (page, id, r = 1, w = 1) => { await page.tap('#b-x-' + id); await page.tap('#op' + r); await page.tap('#op' + w); await calm(page); };
-const other = async (page, id, r) => { await page.tap('#b-x-' + id); await page.tap('#ot'); await page.fill('#vr', String(r)); await page.tap('#logother'); await calm(page); };
+const log = async (page, id, r = 1, w = 1) => { await page.tap('#b-x-' + id); await page.tap('#setgo'); await page.tap('#op' + r); await page.tap('#op' + w); await calm(page); };
+const other = async (page, id, r) => { await page.tap('#b-x-' + id); await page.tap('#setgo'); await page.tap('#ot'); await page.fill('#vr', String(r)); await page.tap('#logother'); await calm(page); };
 const names = page => page.locator('.grid .nm').allTextContents();
 
 test('a plan is made, swapped, started and carried through to History', async ({ page }) => {
@@ -72,7 +72,7 @@ test('what’s next opens when an exercise is done, and only changes the order',
 
 test('weights and sets adjust during a workout, and Undo puts them back', async ({ page }) => {
   await seed(page, history); await plan(page, 'g', ['Chest', 'Back']); await tap(page, '#startplan'); await tap(page, '.rec');
-  await page.tap('#b-x-chest-press-machine'); await expect(page.locator('.same')).toHaveText('8 reps'); await page.tap('#op1'); await expect(page.locator('.same')).toHaveText('42.5 kg'); await page.tap('#bk'); await page.tap('#bk');
+  await page.tap('#b-x-chest-press-machine'); await page.tap('#setgo'); await expect(page.locator('.same')).toHaveText('8 reps'); await page.tap('#op1'); await expect(page.locator('.same')).toHaveText('42.5 kg'); await page.tap('#bk'); await page.tap('#bk'); await page.tap('#setcancel');
   await other(page, 'chest-press-machine', 6); await expect(page.locator('#toast')).toContainText('Next set 40 kg, as that one was heavy');
   await page.tap('#toast button'); await expect(page.locator('.box.next')).toContainText('3 setsTry 42.5 kg');
   await other(page, 'chest-press-machine', 6); await other(page, 'chest-press-machine', 7);

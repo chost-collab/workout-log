@@ -62,7 +62,7 @@ test('only for new exercises, and the result is in a backup', async ({ page }) =
   await page.evaluate(() => go('ex/x-push-up')); await expect(page.locator('h1')).toHaveText('Push-up'); await expect(page.locator('#findrow')).toHaveCount(0);
   expect(await page.evaluate(() => { const q = planItem('x-biceps-curl', 3); return [q.w, q.aim, q.why]; })).toEqual([10, 9, 'found']);
   expect(await page.evaluate(() => readBackup(backupText()).starts)).toEqual({ 'x-biceps-curl': { w: 10, r: 9, u: 'kg', t: 5 } });
-  await page.evaluate(() => { leave(); }); await page.clock.runFor(300); await toPlace(page, 'h'); await tap(page, '#go-h'); await tap(page, '#pt-all'); await tap(page, '#b-x-incline-dumbbell-press'); await tap(page, '#tst'); await expect(page.locator('h1')).toHaveText('Find your start');
+  await page.evaluate(() => { leave(); }); await page.clock.runFor(300); await toPlace(page, 'h'); await tap(page, '#go-h'); await tap(page, '#pt-all'); await tap(page, '#b-x-incline-dumbbell-press'); await page.tap('#setgo'); await tap(page, '#tst'); await expect(page.locator('h1')).toHaveText('Find your start');
 });
 
 test('going back in the middle of a hold test gives it up and lets the screen turn off, and a reload keeps it on', async ({ page }) => {

@@ -23,8 +23,8 @@ const live = async page => Object.values(await get(page, 'workouts')).find(w => 
 const tap = async (page, s) => { await page.tap(s); await page.waitForTimeout(900); };
 const plan = async (page, place, ...areas) => { await toPlace(page, place); await tap(page, '#pl-' + place); for (const a of areas) await page.tap('#ar-' + a); await tap(page, '#makeplan'); };
 const start = async page => { await seed(page, history); await plan(page, 'g', 'Chest', 'Back'); await tap(page, '#startplan'); await tap(page, '.rec'); };
-const log = async (page, id) => { await page.tap('#b-x-' + id); await page.tap('#op1'); await tap(page, '#op1'); };
-const typed = async (page, id, r, w) => { await page.tap('#b-x-' + id); await page.tap('#ot'); await page.fill('#vr', String(r)); await page.fill('#vw', String(w)); await tap(page, '#logother'); };
+const log = async (page, id) => { await page.tap('#b-x-' + id); await page.tap('#setgo'); await page.tap('#op1'); await tap(page, '#op1'); };
+const typed = async (page, id, r, w) => { await page.tap('#b-x-' + id); await page.tap('#setgo'); await page.tap('#ot'); await page.fill('#vr', String(r)); await page.fill('#vw', String(w)); await tap(page, '#logother'); };
 const openSet = async page => { await page.clock.runFor(6500); await tap(page, '#today'); await page.tap('.chips button'); };
 const box = (page, id) => page.locator('#b-x-' + id), today = page => page.locator('#today');
 const order = async page => (await live(page)).plan.list.map(q => q.ex.slice(2)).slice(0, 3);

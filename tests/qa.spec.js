@@ -17,7 +17,7 @@ const ready = page => page.evaluate(async () => { await navigator.serviceWorker.
 const go = async (page, name) => { await toPlace(page, name); await page.tap('[data-a=start]'); };
 const finish = async page => { await page.tap('#finish'); if (await page.locator('#first').count()) return; await page.tap('#done'); await page.press('#edone', 'Enter'); await page.waitForSelector('#first'); };
 async function gym(page, ...ids) { await page.tap('#fg'); for (const id of ids) await page.tap('#a-x-' + id); await page.tap('#saveplace'); await go(page, 'Gym'); }
-async function log(page, id, w, r) { await page.tap('#b-x-' + id); await page.tap('#ot'); await page.fill('#vw', w); await page.fill('#vr', r); await page.tap('#logother'); }
+async function log(page, id, w, r) { await page.tap('#b-x-' + id); await page.tap('#setgo'); await page.tap('#ot'); await page.fill('#vw', w); await page.fill('#vr', r); await page.tap('#logother'); }
 // Sets shown on the Today page. Leaves that page open.
 const todays = async (page, texts) => { await page.tap('#today'); await expect(chips(page)).toHaveText(texts); };
 const openDay = async page => { await page.tap('#t-history'); await page.tap('.day'); };
@@ -31,7 +31,7 @@ async function saveBackup(page) { await page.tap('#t-settings'); const [d] = awa
 
 test('tapping the Log tab while choosing a weight does not lose the set', async ({ page }) => {
   await gym(page, 'leg-press');
-  await page.tap('#b-x-leg-press'); await page.tap('#op1'); await page.tap('#t-home');
+  await page.tap('#b-x-leg-press'); await page.tap('#setgo'); await page.tap('#op1'); await page.tap('#t-home');
   // Either the box closes, or the weights still on screen must work.
   if (await page.locator('.ask').count()) { await page.tap('#op1'); await expect(page.locator('#today')).toContainText('1 set'); }
   expect(errors).toEqual([]);
@@ -39,13 +39,13 @@ test('tapping the Log tab while choosing a weight does not lose the set', async 
 
 test('a light last weight is one of the three choices', async ({ page }) => {
   await gym(page, 'lateral-raise'); await log(page, 'lateral-raise', '2', '10');
-  await page.tap('#b-x-lateral-raise'); await page.tap('#op1');
+  await page.tap('#b-x-lateral-raise'); await page.tap('#setgo'); await page.tap('#op1');
   expect(await choices(page)).toContain('2 kg');
 });
 
 test('a last set of 2 reps is one of the three choices', async ({ page }) => {
   await gym(page, 'leg-press'); await log(page, 'leg-press', '200', '2');
-  await page.tap('#b-x-leg-press');
+  await page.tap('#b-x-leg-press'); await page.tap('#setgo');
   expect(await choices(page)).toContain('2 reps');
 });
 
@@ -90,11 +90,11 @@ test('a workout carries on past midnight', async ({ page }) => {
 
 /* ---------- working today, and must stay that way ---------- */
 
-test('three quick taps in one spot log one set, not several', async ({ page }) => {
+test('three quick taps in one spot only start the set', async ({ page }) => {
   await gym(page, 'leg-press');
   const b = await page.locator('#b-x-leg-press').boundingBox();
   for (let i = 0; i < 3; i++) await page.touchscreen.tap(b.x + b.width / 2, b.y + 130);
-  await expect(page.locator('#today')).toContainText('1 set');
+  await page.waitForTimeout(700); await expect(page.locator('#setgo')).toHaveText('Done'); await expect(page.locator('.ask')).toHaveCount(0); await expect(page.locator('#today')).toContainText('No sets yet');
 });
 
 test('refuses a set with no reps', async ({ page }) => {
@@ -157,7 +157,7 @@ test('an update that finished downloading can be applied with no signal, midway 
   await context.addCookies([{ name: 'release', value: '2', url: 'http://localhost:8321' }]);
   await page.evaluate(async () => (await navigator.serviceWorker.getRegistration()).update());
   await expect(page.locator('#update')).toBeVisible();
-  await context.setOffline(true); await page.tap('#b-x-leg-press'); await page.tap('#update');
+  await context.setOffline(true); await page.tap('#b-x-leg-press'); await page.tap('#setgo'); await page.tap('#update');
   await expect.poll(() => page.evaluate(() => window.release).catch(() => 0)).toBe(2);
   expect(await data(page)).toEqual(before);
   await context.setOffline(false);
@@ -179,7 +179,7 @@ test('data saved by the first release still works and is kept as it was', async 
     put('day.2026-01-02', { a: { p: 'h', ex: 'x-hammer-curl', n: 'Hammer curl', w: 10, r: 8, u: 'kg', t: new Date(2026, 0, 2, 12).getTime() } });
   }, kit);
   await page.reload(); await go(page, 'Home');
-  await page.tap('#b-x-hammer-curl'); await page.tap('#op1');
+  await page.tap('#b-x-hammer-curl'); await page.tap('#setgo'); await page.tap('#op1');
   expect(await choices(page)).toEqual(['4.5 kg', '10 kg', '15 kg']);
   await page.tap('#bk'); await page.tap('#bk'); await finish(page); await kitPage(page);
   await expect(own(page)).toHaveText(['1 kg', '4.5 kg', '10 kg', '15 kg']);

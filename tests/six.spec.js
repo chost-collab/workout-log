@@ -22,7 +22,7 @@ const calm = page => page.waitForTimeout(900), tap = async (page, s) => { await 
 const plan = async (page, areas = ['Chest', 'Back']) => { await toPlace(page, 'g'); await tap(page, '#pl-g'); for (const a of areas) await page.tap('#ar-' + a); await tap(page, '#makeplan'); };
 const names = page => page.locator('.prow .tx b').allInnerTexts(), mins = async page => Number((await page.textContent('#plansum')).match(/About (\d+)/)[1]);
 const begin = async page => { await tap(page, '#startplan'); if (page.url().endsWith('#next')) await tap(page, '.recs .rec'); };
-const next = page => page.locator('.box.next .hit').first().getAttribute('data-id'), log = async page => { await page.locator('.box.next .hit').first().tap(); await page.tap('#op1'); await page.tap('#op1'); await calm(page); };
+const next = page => page.locator('.box.next .hit').first().getAttribute('data-id'), log = async page => { await page.locator('.box.next .hit').first().tap(); await page.tap('#setgo'); await page.tap('#op1'); await page.tap('#op1'); await calm(page); };
 const backup = async page => { await page.tap('#t-settings'); const [d] = await Promise.all([page.waitForEvent('download'), page.tap('#backup')]); return JSON.parse(fs.readFileSync(await d.path(), 'utf8')); };
 const load = async (page, o) => { await page.setInputFiles('#file', { name: 'b.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(o)) }); await expect(page.locator('dialog')).toContainText('Restore this backup?'); };
 
@@ -30,7 +30,7 @@ test('warm-ups stay out of bests, totals, progress, suggestions and the plan', a
   await seed(page); await plan(page, ['Chest']); await begin(page); const first = await next(page), before = (await live(page)).plan;
   await expect(page.locator('#warm')).toContainText('Warm up first'); for (const i of [0, 1]) await tap(page, '#wu-' + i); await expect(page.locator('#warm')).toContainText('Warmed up');
   const sets = Object.values(await today(page)); expect(sets.map(s => [s.ex, s.wu, s.r])).toEqual([[first, 1, 10], [first, 1, 5]]); expect(sets[0].w).toBeLessThan(sets[1].w);
-  expect((await live(page)).plan).toEqual(before); await expect(page.locator('#resting')).toBeHidden(); await expect(page.locator('#finish')).toHaveText('Cancel');
+  expect((await live(page)).plan).toEqual(before); await expect(page.locator('#restsay')).toHaveText('Ready'); await expect(page.locator('#finish')).toHaveText('Cancel');
   const sums = () => page.evaluate(() => JSON.stringify([totalLifted(), days().map(d => listDay(d).length), groups().length, LIB.map(e => last(e.id)?.id)])), was = await sums();
   // A warm-up heavier than anything before must change nothing either.
   await page.evaluate(ex => addSet(ex, 12, 200, 1), first); expect(await sums()).toBe(was); expect((await live(page)).plan).toEqual(before);
@@ -56,7 +56,7 @@ test('cancelling after only warm-ups takes them away, and undo brings them back'
 });
 
 test('warm-ups on an exercise with no other sets still show in the workout', async ({ page }) => {
-  await seed(page); await toPlace(page, 'g'); await tap(page, '#go-g'); await tap(page, '#pt-all'); await page.tap('#b-x-leg-press'); await page.tap('#ot'); await page.tap('#setwu'); await page.tap('#logother'); await calm(page);
+  await seed(page); await toPlace(page, 'g'); await tap(page, '#go-g'); await tap(page, '#pt-all'); await page.tap('#b-x-leg-press'); await page.tap('#setgo'); await page.tap('#ot'); await page.tap('#setwu'); await page.tap('#logother'); await calm(page);
   await tap(page, '#today'); await expect(page.locator('.chips.wu button')).toHaveCount(1); await expect(page.locator('h3')).toContainText('Leg press'); await page.locator('.chips.wu button').tap(); await page.tap('#setwu'); await page.tap('#saveset'); await expect(page.locator('.chips:not(.wu) button')).toHaveCount(1);
 });
 
@@ -113,8 +113,8 @@ test('a finished workout can be saved from History', async ({ page }) => {
 
 test('notes belong to one place', async ({ page }) => {
   await seed(page); await toPlace(page, 'g'); await tap(page, '#go-g'); await tap(page, '#pt-all'); await tap(page, '#h-x-biceps-curl'); await page.tap('#note'); await page.fill('#notein', '<i>Bench 4</i>'); await page.tap('#savenote'); await expect(page.locator('#note')).toContainText('Your note at Gym'); await expect(page.locator('#note b')).toHaveText('<i>Bench 4</i>');
-  await tap(page, '#back'); await page.tap('#b-x-biceps-curl'); await expect(page.locator('.box .nt')).toHaveText('<i>Bench 4</i>'); await tap(page, '#finish');
-  await toPlace(page, 'h'); await tap(page, '#go-h'); await tap(page, '#pt-all'); await page.tap('#b-x-biceps-curl'); await expect(page.locator('.nt')).toHaveCount(0); expect(await get(page, 'notes')).toEqual({ 'x-biceps-curl': { g: '<i>Bench 4</i>' } });
+  await tap(page, '#back'); await page.tap('#b-x-biceps-curl'); await page.tap('#setgo'); await expect(page.locator('.box .nt')).toHaveText('<i>Bench 4</i>'); await tap(page, '#finish');
+  await toPlace(page, 'h'); await tap(page, '#go-h'); await tap(page, '#pt-all'); await page.tap('#b-x-biceps-curl'); await page.tap('#setgo'); await expect(page.locator('.nt')).toHaveCount(0); expect(await get(page, 'notes')).toEqual({ 'x-biceps-curl': { g: '<i>Bench 4</i>' } });
   await page.tap('#bk'); await tap(page, '#finish'); await toPlace(page, 'g'); await tap(page, '#go-g'); await tap(page, '#pt-all'); await tap(page, '#h-x-biceps-curl'); await page.tap('#note'); await page.fill('#notein', ' '); await page.tap('#savenote'); expect(await get(page, 'notes')).toEqual({});
 });
 

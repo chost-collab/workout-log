@@ -27,7 +27,7 @@ test('pausing stops the countdown, over a reload too, and Resume carries on from
 
 test('the next set starts a fresh rest, and Skip works while paused', async ({ page }) => {
   await seed(page); await tap(page, '#go-h'); await log(page); await page.clock.runFor(20000); await tap(page, P); await page.clock.fastForward(60000); await log(page); await expect(say(page)).toHaveText('rest left'); await expect(page.locator(P)).toHaveText('Pause'); await expect(num(page)).toHaveText(/^1:[23]\d$/);
-  await tap(page, P); await tap(page, '#restskip'); await expect(page.locator('#resting')).toBeHidden(); await page.clock.runFor(2000); await expect(page.locator('#resting')).toBeHidden();
+  await tap(page, P); await tap(page, '#restskip'); await expect(page.locator('#restsay')).toHaveText('Ready'); await page.clock.runFor(2000); await expect(page.locator('#restsay')).toHaveText('Ready');
 });
 
 test('changing the rest length keeps it paused, and a rest that counts up pauses too', async ({ page }) => {

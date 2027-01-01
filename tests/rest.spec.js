@@ -28,7 +28,7 @@ test('the rest counts down, can be changed or skipped, and turns orange when it 
   await seed(page); await rest(page, 60); await toPlace(page, 'g'); await tap(page, '#go-g'); await expect(bar(page)).toBeHidden(); await log(page);
   await expect(left(page)).toHaveText(/^(1:00|0:5\d)$/); await expect(bar(page)).toContainText('rest left'); await page.tap('#restmore'); await expect(left(page)).toHaveText(/^1:1\d$/); await page.tap('#restless'); await page.tap('#restless'); await expect(left(page)).toHaveText(/^0:[34]\d$/);
   await page.reload(); await expect(left(page)).toHaveText(/^0:[34]\d$/); // the change is kept too
-  await page.clock.runFor(60000); await expect(bar(page)).toHaveClass(/over/); await expect(bar(page)).toContainText('over. Time for your next set'); await expect(page.locator('#restmore')).toBeHidden();
+  await page.clock.runFor(60000); await expect(bar(page)).toHaveClass(/over/); await expect(bar(page)).toContainText('Rest over'); await expect(page.locator('#restmore')).toBeHidden();
   await page.tap('#restskip'); await expect(bar(page)).toBeHidden(); await page.reload(); await expect(page.locator('#finish')).toBeVisible(); await expect(bar(page)).toBeHidden();
   await log(page); await expect(bar(page)).toBeVisible(); await expect(bar(page)).not.toHaveClass(/over/); await expect(left(page)).toHaveText(/^(1:00|0:5\d)$/); // the next set starts afresh
 });

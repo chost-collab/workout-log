@@ -22,7 +22,7 @@ test('pausing stops the countdown, over a reload too, and Resume carries on from
   await tap(page, P); await expect(say(page)).toHaveText('rest left'); await page.clock.runFor(10000); const s = t => +t.split(':')[0] * 60 + +t.split(':')[1]; const gone = s(at) - s(await num(page).textContent()); expect(gone).toBeGreaterThan(8); expect(gone).toBeLessThan(14);
   // Twice in one rest, and the 15 second buttons still work after it.
   await tap(page, P); await page.clock.fastForward(60000); await tap(page, P); const b = s(await num(page).textContent()); await tap(page, '#restmore'); expect(s(await num(page).textContent()) - b).toBeGreaterThan(11);
-  await page.clock.fastForward(120000); await page.clock.runFor(1500); await expect(say(page)).toContainText('over'); await expect(page.locator(P)).toBeHidden();
+  await page.clock.fastForward(120000); await page.clock.runFor(1500); await expect(say(page)).toHaveText('Rest over'); await expect(page.locator(P)).toBeHidden();
 });
 
 test('the next set starts a fresh rest, and Skip works while paused', async ({ page }) => {
@@ -38,7 +38,7 @@ test('changing the rest length keeps it paused, and a rest that counts up pauses
 
 test('a shorter rest that is already used up ends the pause, instead of leaving it stuck', async ({ page }) => {
   await seed(page, { rest: 120 }); await tap(page, '#go-h'); await log(page); await page.clock.runFor(95000); await tap(page, P); await expect(say(page)).toHaveText('paused');
-  await tap(page, '#oc-wkrest'); await tap(page, '#wr-60'); await expect(say(page)).toContainText('over'); await expect(page.locator(P)).toBeHidden(); await expect(page.locator('#restskip')).toHaveText('Hide');
+  await tap(page, '#oc-wkrest'); await tap(page, '#wr-60'); await expect(say(page)).toHaveText('Rest over'); await expect(page.locator(P)).toBeHidden(); await expect(page.locator('#restskip')).toHaveText('Hide');
   // Back to a longer one: it goes on counting down, not paused.
   await tap(page, '#oc-wkrest'); await tap(page, '#wr-120'); await expect(say(page)).toHaveText('rest left'); await expect(page.locator(P)).toHaveText('Pause');
 });

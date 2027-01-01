@@ -33,7 +33,7 @@ test('starring never logs, and the next workout opens on favourites', async ({ p
 
 test('an exercise starred once is a favourite everywhere', async ({ page }) => {
   await seed(page); await toPlace(page, 'h'); await page.tap('#go-h'); await page.tap('#pt-fav'); await expect(page.locator('#nofav')).toContainText('No favourites yet'); await page.tap('#pt-all');
-  await page.tap('#h-x-biceps-curl'); await page.tap('#fb'); await expect(page.locator('#fb')).toHaveText('Remove from favourites');
+  await page.tap('#h-x-biceps-curl'); await page.tap('#fb'); await expect(page.locator('#fb')).toHaveText('Favourite'); await expect(page.locator('#fb')).toHaveAttribute('aria-pressed', 'true');
   await page.tap('#back'); await leave(page); await toPlace(page, 'g'); await page.tap('#go-g'); await expect(names(page)).toHaveText(['Biceps curl']);
 });
 

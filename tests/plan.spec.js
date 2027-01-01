@@ -57,7 +57,7 @@ test('what’s next opens when an exercise is done, and only changes the order',
   await seed(page, history); await plan(page, 'g', ['Chest', 'Back'], 45); await tap(page, '#startplan'); await tap(page, '#back');
   for (let i = 0; i < 4; i++) await log(page, 'chest-press-machine');
   await expect(page.locator('h1')).toHaveText('What’s next?'); await expect(page.locator('main')).toContainText('Chest press machine done.');
-  await page.clock.runFor(150000); await expect(page.locator('#resting')).toHaveClass(/over/); await expect(page.locator('#restleft')).toHaveText(/1:0\d/); // it carries on past the target
+  await page.clock.runFor(150000); await expect(page.locator('#resting')).toHaveClass(/over/); await expect(page.locator('#restleft')).toHaveText(/^\+1:0\d/); // it carries on past the target
   await expect(page.locator('.rec')).toContainText('Lat pulldown'); await expect(page.locator('.alt').first()).toContainText('Best alternativeSeated cable row');
   await tap(page, '#nx-x-seated-cable-row');
   expect(await names(page)).toEqual(['Seated cable row', 'Lat pulldown', 'Incline dumbbell press', 'Pec fly machine', 'Chest press machine']);

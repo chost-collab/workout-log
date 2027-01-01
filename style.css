@@ -313,3 +313,6 @@ dialog::backdrop{background:#0009}
 .go.hard{flex:none;width:auto;white-space:nowrap;padding:0 14px;min-height:48px;font-size:16px}
 .duo{display:flex;gap:8px;margin-top:10px}.duo .wide{flex:1;margin:0}
 .resting{flex-wrap:wrap;justify-content:flex-end}.resting.paused b{color:var(--soft)}.resting.paused #restpause{background:var(--main);color:var(--on-main);padding:0 18px}.resting.paused i{opacity:.45}
+/* Over: the count, and what comes next beside it. The words for the count are only read out. */
+.resting.over{flex-wrap:nowrap;gap:12px}.resting.over>div:first-child{flex:none}.resting.over #restsay{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+#restnext b{font-size:25px;line-height:1.05;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}#restnext span{display:block;margin-top:2px}#restnext[hidden]{display:none}

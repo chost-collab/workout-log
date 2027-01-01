@@ -18,7 +18,7 @@ const say = page => page.locator('#restsay'), num = page => page.locator('#restl
 test('Pause tapped just as the rest runs out says it is over, and is not left stuck', async ({ page }) => {
   await seed(page); await tap(page, '#go-h'); await log(page); await page.clock.runFor(1000);
   await page.evaluate(() => { const r = resting(); S.rest = { t: r.s.t, add: -r.left - 0.3 }; $('restpause').click(); });
-  await expect(say(page)).toContainText('over'); await expect(page.locator(P)).toBeHidden(); await page.clock.runFor(3000); await expect(num(page)).toHaveText('0:03'); await expect(say(page)).toContainText('over');
+  await expect(say(page)).toHaveText('Rest over'); await expect(page.locator(P)).toBeHidden(); await page.clock.runFor(3000); await expect(num(page)).toHaveText('+0:03'); await expect(say(page)).toHaveText('Rest over');
 });
 
 test('deleting, undoing and changing the last set while paused', async ({ page }) => {

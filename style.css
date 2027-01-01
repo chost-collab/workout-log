@@ -180,7 +180,7 @@ dialog::backdrop{background:#0009}
 /* Rest timer */
 .restpick{padding:0 16px 18px}.restpick h2{font-size:22px;margin-bottom:8px}.restpick div{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}.restpick button{padding:0 4px;background:var(--fill)}.restpick [aria-pressed=true]{background:var(--ink);color:var(--deep)}.prow~.restpick{padding-top:20px}
 .resting{position:fixed;inset:auto 0 calc(111px + env(safe-area-inset-bottom,0px));z-index:1;max-width:640px;margin:auto;display:flex;align-items:center;gap:6px;padding:10px 12px 14px 16px;background:var(--choice);font-variant-numeric:tabular-nums}.resting[hidden]{display:none}
-.resting div{flex:1;min-width:0;line-height:1.15}.resting b{display:block;font:700 40px/1 var(--head)}.resting span{font-size:14px}.resting button{background:var(--deep);padding:0 12px}.resting i{position:absolute;left:0;bottom:0;height:5px;background:var(--bar)}
+.resting div{flex:1;min-width:min-content;line-height:1.15}.resting b{display:block;font:700 40px/1 var(--head)}.resting span{font-size:14px}.resting button{background:var(--deep);padding:0 12px}.resting i{position:absolute;left:0;bottom:0;height:5px;background:var(--bar)}
 .resting.over{background:var(--main);color:var(--on-main)}.resting.over button{background:var(--on-main);color:var(--ink)}.resting.over i{display:none}
 .bare .resting{bottom:0;padding-bottom:calc(14px + env(safe-area-inset-bottom,0px))}.hasrest #app{padding-bottom:210px}.page.bare.hasrest #toast{bottom:calc(92px + env(safe-area-inset-bottom,0px))}
 
@@ -312,4 +312,4 @@ dialog::backdrop{background:#0009}
 .rrow{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:10px 0 2px}.rrow button{padding:0 4px;background:var(--fill);font-size:15.5px}.rrow [aria-pressed=true]{background:var(--ink);color:var(--deep)}
 .go.hard{flex:none;width:auto;white-space:nowrap;padding:0 14px;min-height:48px;font-size:16px}
 .duo{display:flex;gap:8px;margin-top:10px}.duo .wide{flex:1;margin:0}
-.resting.paused b{color:var(--soft)}.resting.paused #restpause{background:var(--main);color:var(--on-main);padding:0 18px}.resting.paused i{opacity:.45}
+.resting{flex-wrap:wrap;justify-content:flex-end}.resting.paused b{color:var(--soft)}.resting.paused #restpause{background:var(--main);color:var(--on-main);padding:0 18px}.resting.paused i{opacity:.45}

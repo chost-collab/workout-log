@@ -95,7 +95,7 @@ function findDone() { const f = S.find, id = f.id, k = findFor(id), t = f.tries.
   f.got = k === 'hold' ? { w: t.w, r: Math.min(60, by5(t.r * .8)) } : k === 'body' ? { w: 0, r: Math.max(1, Math.min(rangeFor(id)[1], t.r)) } : startFrom(id, f.tries, ladder(id)?.filter(Boolean), incOf(id)); f.step = 'done';
   // The sets before the last are logged as warm-ups, and the last one counts.
   const late = !cur(); if (late) begin(here()); // it finished by itself while resting
-  const w = cur(); f.tries.forEach((t, i) => putSet(dayId(), uid(), { p: w.p, s: w.id, ex: id, n: nameOf(id), w: t.w, r: t.r, u: unit(), t: late || !t.at ? Date.now() - (f.tries.length - 1 - i) * 18e4 : t.at, ...(i < f.tries.length - 1 ? { wu: 1 } : {}) }));
+  const w = cur(); setSaved(id); f.tries.forEach((t, i) => putSet(dayId(), uid(), { p: w.p, s: w.id, ex: id, n: nameOf(id), w: t.w, r: t.r, u: unit(), t: late || !t.at ? Date.now() - (f.tries.length - 1 - i) * 18e4 : t.at, ...(i < f.tries.length - 1 ? { wu: 1 } : {}) }));
   put('starts', id, { ...f.got, u: unit(), t: Date.now() });
   if (w.plan?.list.some(q => q.ex === id)) setPlan(w.id, { ...w.plan, list: w.plan.list.map(q => q.ex === id ? { ...q, w: k === 'weight' || f.got.w ? f.got.w : q.w, u: unit(), aim: f.got.r, from: { w: k === 'weight' || f.got.w ? f.got.w : q.w, u: unit(), aim: f.got.r } } : q) }) }
 // Going back in the middle of a hold gives it up, and lets the screen turn off again.

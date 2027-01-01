@@ -126,7 +126,7 @@ const FAIL_ACTS = {
   failtime() { S.fail.at = Date.now() + READY * 1000; render(); scrollTo(0, 0); stayOn() },
   failstop() { const f = S.fail, n = Math.floor((Date.now() - f.at) / 1000); awake?.release().catch(() => {}); f.at = 0; if (n > 0) f.r = Math.min(LONG, n); render() },
   failsave() { const f = S.fail, id = f.id; if (!f.r) return $('flr').focus(); if (!cur()) begin(here()); const hs = failSets(id), high = highOf(hs), hadM = medalOf(hs), w = cur(), sid = uid(), m = medalFor(id, f.w, f.r), set = { p: w.p, s: w.id, ex: id, n: nameOf(id), w: f.w, r: f.r, u: unit(), t: Date.now(), f: 1, ...medalAs(m) }, d = dayId(), plan = w.plan;
-    putSet(d, sid, set); const n = adjust(sid, id); S.failed = { d, sid, plan, done: n?.done, set, m, hadM, high, best: !high || beats(asSet(set), asSet(high)) }; S.fail = null; swap('failed'); scrollTo(0, 0) },
+    putSet(d, sid, set); setSaved(id); const n = adjust(sid, id); S.failed = { d, sid, plan, done: n?.done, set, m, hadM, high, best: !high || beats(asSet(set), asSet(high)) }; S.fail = null; swap('failed'); scrollTo(0, 0) },
   failundo() { const { d, sid, plan, set } = S.failed; if (plan) setPlan(set.s, plan); changeSet(d, sid, null); S.failed = null; S.fail = { id: set.ex, w: conv(set.w, set.u), r: set.r, at: 0 }; swap('fail/' + set.ex); scrollTo(0, 0) },
   failskip() { const w = cur(), id = S.fail.id; setPlan(w.id, { ...w.plan, fail: '' }); S.fail = null; S.part = 'plan'; S.pick = { id }; S.focus = 1; leave() },
   failon() { const id = S.failed.set.ex; if (S.failed.done && canBeBusy(here())) S.then = 'next'; S.failed = null; S.part = going()?.list.some(q => q.ex === id) ? 'plan' : null; leave() },

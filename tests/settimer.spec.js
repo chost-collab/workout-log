@@ -60,3 +60,19 @@ test('a set over midnight is saved on the day it ended, and the bar fits a narro
   }
   await page.setViewportSize({ width: 412, height: 891 }); await page.evaluate(() => { const t = new Date(2026, 5, 5, 23, 59, 50).getTime(); S.set = { ...S.set, at: t - 30000, end: t }; render(); }); await page.clock.setFixedTime(new Date(2026, 5, 6, 0, 0, 20)); await page.evaluate(id => addSet(id, 10, 10), LONG); expect(await page.evaluate(() => Object.keys(setsOf('2026-06-05')).length)).toBe(1);
 });
+
+test('a set that is stopped but has no reps yet is not lost when something else is tapped', async ({ page }) => {
+  const ask = id => page.locator('.ask', { hasText: id }); await seed(page); await start(page); await tap(page, '#b-' + G); await run(page, 30); await tap(page, '#setgo'); await expect(ask('Goblet squat')).toBeVisible();
+  // Another exercise: it says so, and Undo asks for the reps again.
+  await tap(page, '#b-' + R); await expect(page.locator('#toast')).toContainText('Goblet squat wasn’t logged'); await tap(page, '#toast button'); await expect(ask('Goblet squat')).toBeVisible();
+  // A hold, and back: still asking, and not timing the old set again.
+  await tap(page, '#b-' + P); await expect(ask('Plank')).toBeVisible(); await tap(page, '#bk'); await expect(ask('Goblet squat')).toBeVisible(); await expect(page.locator('#restsay')).toHaveText('rest left');
+  // A hold that is logged first: the reps are asked for after it.
+  await add(page, P, 30, 0); await expect(ask('Goblet squat')).toBeVisible(); await add(page, G, 12, 16); await expect(page.locator('.ask')).toHaveCount(0); expect((await sets(page)).map(s => s.ex).sort()).toEqual([G, P].sort());
+});
+
+test('going until failure from a stopped set logs it once, and going back still asks for its reps', async ({ page }) => {
+  await seed(page); await start(page); await add(page, B, 10, 0); await tap(page, '#b-' + B); await run(page, 30); await tap(page, '#setgo'); await tap(page, '#tofail'); expect(page.url()).toContain('#fail/' + B);
+  await page.evaluate(() => leave()); await expect(page.locator('.ask')).toBeVisible(); await tap(page, '#tofail'); await page.evaluate(() => { S.fail.r = 20; A.failsave(); }); expect((await sets(page)).map(s => s.r)).toEqual([10, 20]);
+  await page.evaluate(() => leave()); await expect(page.locator('#b-' + B)).toBeVisible(); await expect(page.locator('.ask')).toHaveCount(0);
+});

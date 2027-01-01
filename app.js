@@ -329,6 +329,8 @@ const restRow=()=>S.opt==='wkrest'?`<div class="rrow" role="group" aria-label="R
 // A set being done: S.set is {id, wk: its workout, at: when it was started, end: when it was stopped}. Once stopped the rest runs from there,
 // while the reps and weight are picked, and the set is saved with that time, so the rest carries on.
 const setNow=()=>{const s=S.set;return s&&s.wk===cur()?.id&&ex(s.id)?s:null};
+// Once a set of id is saved, nothing is being timed any more. One of another exercise, stopped but with no reps yet, is still asked for.
+const setSaved=id=>{if(S.set&&(S.set.id===id||!S.set.end))S.set=null};
 function resting(){const on=setNow(),s=on?on.end&&{t:on.end}:doneNow().at(-1);if(!s)return;const mine=S.rest?.t===s.t?S.rest:{t:s.t,add:0},all=restPref()+mine.add,left=all-((mine.pause||Date.now())-s.t-(mine.off||0))/1000;return mine.skip||left<(restPref()?-600:-3600)?null:{s,all,left,mine,paused:!!mine.pause}}
 // Between the two halves of a superset there is no rest: the bar names the other one instead.
 function straight(){const on=setNow(),l=on?{ex:on.id}:doneNow().at(-1),g=l&&going(),m=g&&mate(g.pairs,l.ex),q=m&&g.left.find(q=>q.ex===m);return q&&q.done<doneOf(doneNow(),l.ex)+(on?1:0)?m:''}
@@ -973,7 +975,7 @@ function toast(m,u,label='Undo',more=''){undo=u;$('toast').innerHTML=`<span>${es
 const vals=()=>S.sheet.v;
 const parse=(k,t)=>{const n=parseFloat(t.replace(',','.'));return isFinite(n)&&n>=0?Math.min(9999,k==='w'?Math.round(n*100)/100:Math.round(n)):null};
 
-function addSet(e,r,w,wu){const now=cur();if(!now){S.pick=null;render();return toast('That workout had already finished, so this set was not logged. Start a new one first.')}const on=setNow(),timed=!wu&&on?.end&&on.id===e,t=timed?on.end:Date.now(),x=ex(e),d=dayId(new Date(t)),id=uid();putSet(d,id,{p:now.p,s:now.id,ex:e,n:x.name,w,r,u:unit(),t,...(timed?{lt:Math.min(3600,Math.max(1,Math.round((t-on.at)/1000)))}:{}),...(wu?{wu:1}:{})});S.pick=null;if(!wu||on?.end)S.set=null;
+function addSet(e,r,w,wu){const now=cur();if(!now){S.pick=null;render();return toast('That workout had already finished, so this set was not logged. Start a new one first.')}const on=setNow(),timed=!wu&&on?.end&&on.id===e,timedWu=wu&&on?.end&&on.id===e,t=timed?on.end:Date.now(),x=ex(e),d=dayId(new Date(t)),id=uid();putSet(d,id,{p:now.p,s:now.id,ex:e,n:x.name,w,r,u:unit(),t,...(timed?{lt:Math.min(3600,Math.max(1,Math.round((t-on.at)/1000)))}:{}),...(wu?{wu:1}:{})});S.pick=null;if(!wu||timedWu)setSaved(e);
   if(wu){render();return toast('Warm-up, '+fmt({ex:e,w,r,u:unit()}),()=>putSet(d,id,null))}
   const n=adjust(id,e);if(n?.done&&canBeBusy(here()))go('next');else{render();if(n?.done)scrollTo(0,0);else $('b-'+e)?.focus({preventScroll:true})}
   toast(x.name+', '+fmt({ex:e,w,r,u:unit()}),()=>{if(now.plan)setPlan(now.id,now.plan);changeSet(d,id,null);if(route()==='next')leave(1)},'Undo',n?.told);if(!H)celebrate(d,id);return{d,id}}
@@ -1176,15 +1178,15 @@ const A={...MAT_ACTS,...SHOP_ACTS,...FIND_ACTS,...FAIL_ACTS,
   if(failNow(going()?.list.find(q=>q.ex===id)))return A.failgo(b);if(holds(id))return A.pick(b);
   if(busy&&on.id===id){S.set={...on,end:Date.now()};return A.pick(b)}
   S.pick=null;S.set={id,wk:w.id,at:Date.now()};render();$('b-'+id)?.focus({preventScroll:true});
-  if(busy)toast('Now timing '+nameOf(id),()=>{S.set=on;S.pick=null},'Undo')},
+  if(on)toast(busy?'Now timing '+nameOf(id):nameOf(on.id)+' wasn’t logged',()=>{S.set=on;S.pick=null},'Undo')},
  setgo(){const on=setNow(),id=on&&!on.end?on.id:straight()||upNext().id;if(!id)return;const part=going()?.list.some(q=>q.ex===id)?'plan':null;
   if(route()){S.part=part;S.set={...on,end:Date.now()};S.pick={id};S.focus=1;return leave()}
   if(!$('b-'+id)){S.part=part;render()}A.tile({id});($('op1')||$('b-'+id))?.scrollIntoView({block:'center'})},
  setcancel(){const on=setNow();S.set=null;render();if(on)toast('Set cancelled',()=>{S.set=on},'Undo')},
- unpick(b){const on=setNow();if(on?.end){const{end,r,...o}=on;S.set=o}S.pick=null;render();$('b-'+b.id)?.focus({preventScroll:true})},
+ unpick(b){const on=setNow();if(on?.end&&on.id===b.id){const{end,r,...o}=on;S.set=o}S.pick=null;render();$('b-'+b.id)?.focus({preventScroll:true})},
  reps(b){const v=base(b.id),o=weights(b.id,v).o;if(holds(b.id)&&ex(b.id).body)return startHold(b.id,+b.n,v.w);if(o.length===1)return holds(b.id)?startHold(b.id,+b.n,o[0]):addSet(b.id,+b.n,o[0]);S.pick={id:b.id,r:+b.n};if(setNow()?.end&&S.set.id===b.id)S.set.r=+b.n;render()},
  log(b){if(S.pick)(holds(b.id)?startHold:addSet)(b.id,S.pick.r,+b.n)},
- logthis(b){S.part=going()?.list.some(q=>q.ex===b.id)?'plan':null;const on=setNow();if(on)S.set=on.id===b.id?{...on,end:on.end||Date.now()}:null;S.pick={id:b.id};S.focus=1;leave()},
+ logthis(b){S.part=going()?.list.some(q=>q.ex===b.id)?'plan':null;const on=setNow();if(on)S.set=on.id===b.id?{...on,end:on.end||Date.now()}:on.end?on:null;S.pick={id:b.id};S.focus=1;leave()},
  other(b){const v=base(b.id);S.sheet={t:'other',id:b.id,v:{r:S.pick?.r??v.r,w:weights(b.id,v).cur}};sheet()},
  logother(){const{id,v}=S.sheet;if(!v.r)return $('vr').focus();const wu=S.sheet.wu;S.sheet=null;sheet();addSet(id,v.r,v.w,wu)},
  setw(b){S.sheet.v.w=+b.n;sheet()},

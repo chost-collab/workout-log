@@ -19,7 +19,7 @@ const visit = async (page, url) => { await page.goto('about:blank'); await page.
 
 test('every exercise has a body part, steps and a picture that moves', async ({ page }) => {
   const bad = await page.evaluate(() => {
-    const broken = id => !drawn(id) || [0, .3, .7, 1].some(t => /NaN|undefined|Infinity/.test(Object.values(moveViews(id)).map(v => drawMove(id, t, v, { arrows: !t })).join(''))) || !Object.keys(moveViews(id)).length || drawMove(id, 0) === drawMove(id, 1), known = { ...WK, ...GEAR, ...ANGLES, machine: 1 };
+    const broken = id => !drawn(id) || [0, .3, .7, 1].some(t => /NaN|undefined|Infinity/.test(Object.values(moveViews(id)).map(v => drawMove(id, t, v, { arrows: !t })).join(''))) || !Object.keys(moveViews(id)).length || drawMove(id, 0) === drawMove(id, movePace(id)?.[0] === 'round' ? .3 : 1), known = { ...WK, ...GEAR, ...ANGLES, machine: 1 };
     return EX.filter(e => !PARTS.includes(e.part) || e.steps.length !== 3 || !e.avoid || !e.works || broken(e.id) || P[e.id] == null
       || (e.needs || '').split(/[+|]/).some(n => n && !known[n])).map(e => e.id).concat(EX.length === new Set(EX.map(e => e.id)).size ? [] : ['duplicate']);
   });

@@ -240,16 +240,18 @@ function player(id){
   return `<div class="views${l.length<2?' one':''}" id="fig">${l.map(n=>`<button class="v" data-view="${n}" ${l.length>1?`data-a="view" data-k="${n}" aria-label="${n} view, tap to enlarge"`:`aria-label="${n} view, drag to turn"`}><span>${f.turned?'Turned':n}</span><svg viewBox="0 0 100 100" aria-hidden="true"></svg></button>`).join('')}</div>
    <div class="vbar">${(all.length>1?['Both',...all]:[]).map(n=>`<button data-a="view" data-k="${n}" id="vw-${n.replace(' ','-')}" aria-pressed="${n===f.view&&!f.turned}">${n}</button>`).join('')}<button data-a="play" id="play">${f.play?'Pause':'Play'}</button></div>
    ${note?`<p class="mnote" id="mnote">${esc(note)}</p>`:''}${l.length<2?'<p class="soft small mnote">Drag the picture to turn it.</p>':''}`}
-function drawFig(){const f=FIG,V=moveViews(f.id);for(const b of document.querySelectorAll('#fig .v')){const n=b.dataset.view,soft=f.soft[n]??={};soft.now=performance.now();b.querySelector('svg').innerHTML=drawMove(f.id,f.t,f.turned||V[n],{arrows:f.t<.02&&!f.turned,soft})}}
-// Hold the start, move, hold the finish, return more slowly. A burpee is a lot to fit in, so it gets longer.
+function drawFig(){const f=FIG,V=moveViews(f.id);for(const b of document.querySelectorAll('#fig .v')){const n=b.dataset.view,soft=f.soft[n]??={};soft.now=performance.now();b.querySelector('svg').innerHTML=drawMove(f.id,f.t,f.turned||V[n],{arrows:f.t<.02&&!f.turned&&(!movePace(f.id)||f.clock<=WAIT),soft})}}
+// Hold the start, move, hold the finish, return more slowly.
 // stay: longer at the finish, for stretches.
-function phase(ms,k=1,stay=0){const s=ms/1000/k%(4.6+stay),ease=t=>t*t*(3-2*t);return s<.6?0:s<2.1?ease((s-.6)/1.5):s<2.8+stay?1:1-ease((s-2.8-stay)/1.8)}
+function phase(ms,stay=0){const s=ms/1000%(4.6+stay),ease=t=>t*t*(3-2*t);return s<.6?0:s<2.1?ease((s-.6)/1.5):s<2.8+stay?1:1-ease((s-2.8-stay)/1.8)}
+// Some moves never stop: a swing keeps swinging and a sled keeps going forwards. They wait at the start once, with the arrow.
+const WAIT=600,stepOf=f=>{const p=movePace(f.id);if(!p)return phase(f.clock,f.id.startsWith('st-')?1.8:0);const s=Math.max(0,f.clock-WAIT)/1000/p[1];return p[0]==='flow'?.5-.5*Math.cos(s*2*Math.PI):s%1};
 function animate(){
   clearInterval(figT);if(!$('fig')||!FIG)return;let last=performance.now();drawFig();
   figT=setInterval(()=>{
     const f=FIG,e=$('fig'),now=performance.now(),d=Math.min(80,now-last);last=now;if(!f||!e)return clearInterval(figT);
     if(!f.play||document.hidden||e.getBoundingClientRect().bottom<0)return;
-    f.clock+=d;const t=phase(f.clock,f.id==='burpee'?1.6:1,f.id.startsWith('st-')?1.8:0);if(t!==f.t||Object.values(f.soft).some(q=>q.old&&now-q.since<200)){f.t=t;drawFig()}},33)}
+    f.clock+=d;const t=stepOf(f);if(t!==f.t||Object.values(f.soft).some(q=>q.old&&now-q.since<200)){f.t=t;drawFig()}},33)}
 function turn(by,from){FIG.turned=[from[0]-by,from[1]];document.querySelector('#fig .v span').textContent='Turned';for(const b of document.querySelectorAll('.vbar [aria-pressed=true]'))b.setAttribute('aria-pressed',false);drawFig()}
 
 /* ---------- pages ----------

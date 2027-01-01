@@ -42,7 +42,7 @@ const blob = (list) => poly(hull(list.flatMap(([p, r]) => Array.from({ length: 2
 function taper(p, q, r, s) {
   const d = Math.hypot(q[0] - p[0], q[1] - p[1]); if (d <= Math.abs(r - s) + 0.05) return r > s ? ring(p, r) : ring(q, s);
   const a = Math.atan2(q[1] - p[1], q[0] - p[0]), k = Math.acos((r - s) / d), at = (c, w, b) => `${f2(c[0] + Math.cos(b) * w)} ${f2(c[1] + Math.sin(b) * w)}`;
-  return `M${at(p, r, a + k)}A${f2(r)} ${f2(r)} 0 1 1 ${at(p, r, a - k)}L${at(q, s, a - k)}A${f2(s)} ${f2(s)} 0 0 1 ${at(q, s, a + k)}Z`;
+  return `M${at(p, r, a + k)}A${f2(r)} ${f2(r)} 0 ${r < s ? 0 : 1} 1 ${at(p, r, a - k)}L${at(q, s, a - k)}A${f2(s)} ${f2(s)} 0 ${r < s ? 1 : 0} 1 ${at(q, s, a + k)}Z`;
 }
 const fill = (d, c) => `<path d="${d}" fill="${c}"/>`, edge = (d) => `<path d="${d}" fill="none" stroke="${C.edge}" stroke-width="3" stroke-linejoin="round"/>`, solid = (d, c, w = 1.1) => `<path d="${d}" fill="${c}" stroke="${C.edge}" stroke-width="${w}" stroke-linejoin="round"/>`;
 const stroke = (d, w, c) => `<path d="${d}" fill="none" stroke="${c}" stroke-width="${f2(w)}" stroke-linecap="round" stroke-linejoin="round"/>`;
@@ -170,7 +170,7 @@ function drawBody(id, t, view, { arrows = false, scale, list = false, soft } = {
     const h = add(l.ha, l.f, 0.8), fing = add(h, l.palm, 1.7), th = add(add(h, l.thumb, 2.4), l.palm, 1.2), hd = ring(V(h), 3 * k), fingers = solid(blob([sq(add(fing, l.thumb, 1.4), 1.9), sq(add(fing, l.thumb, -1.6), 1.7)]), C.palm, 0.9), thumb = solid(taper(V(add(h, l.thumb, 1.6)), V(th), 1.4 * k, 1.2 * k), C.skin, 0.9), fade = (q, g) => (q > 0 ? `<g opacity="${f2(q)}">${g}</g>` : '');
     put(V(h)[2], thumb + (m.open ? '' : fingers) + edge(hd) + fill(hd, C.skin) + (m.open ? '' : fade(ramp(toView(l.palm) / k, 0, 0.4), fingers)) + fade(ramp(toView(sub(th, h)) / k, -0.4, 0.6), thumb), [rod(h, h, 3)], { tag: 'hand' + id, over: ['grip' + id, 'gripBoth', 'fore' + id], lift: 5 * k });
   }
-  const kit = { V, k, put, j, p, t, view, post: (...a) => post(V, k, ...a), board: (...a) => board(V, ...a), rod, tail: [], ...parts(V, k, items, toView, n), dumbbell: (at, axis, hand, over) => dumbbell(V, k, at, axis, 'grip' + hand, over).forEach((q) => items.push(q)), toView };
+  const kit = { V, k, put, j, p, t, view, post: (...a) => post(V, k, ...a), board: (...a) => board(V, ...a), rod, tail: [], ...parts(V, k, items, toView, n), dumbbell: (at, axis, hand, over, more) => dumbbell(V, k, at, axis, 'grip' + hand, over).forEach((q) => items.push({ ...q, ...more })), toView };
   kit.tail = kit.last; const under = m.under ? m.under(kit) : '';
   if (m.held) m.held(kit);
   if (list) return items; memo.settled ??= settle(Array.from({ length: 17 }, (_, i) => drawBody(id, i / 16, view, { list: true })));
@@ -210,7 +210,7 @@ const move = (ids, m) => { for (const id of ids.split(' ')) MOVES[id] = { at: [4
 const PRON = [0, 0, -1], SUP = [0, 0, 1], NEUT = [1, 0, 0], hand = (l) => (l.s > 0 ? 'R' : 'L');
 const bells = (g) => g.j.limbs.forEach((l) => g.dumbbell(add(l.ha, l.f, 0.8), l.thumb, hand(l))), bellR = (g) => { const l = g.j.limbs[0]; g.dumbbell(add(l.ha, l.f, 0.8), l.thumb, 'R'); };
 const mid = (g) => lerp(g.j.limbs[0].ha, g.j.limbs[1].ha, 0.5), barHeld = (o) => (g) => g.bar(add(mid(g), g.j.limbs[0].f, 0.8), o);
-const hangs = (g) => { const [R, L] = g.j.limbs, f = unit(add(R.f, L.f)); g.dumbbell(add(add(lerp(R.ha, L.ha, 0.5), f, 1.5), [0, 1, 0], 5.5), [0, 1, 0], 'Both', []); };
+const hangs = (g, more) => { const [R, L] = g.j.limbs, f = unit(add(R.f, L.f)); g.dumbbell(add(add(lerp(R.ha, L.ha, 0.5), f, 1.5), [0, 1, 0], 5.5), [0, 1, 0], 'Both', [], more); };
 const both = (g, axis, off = 4) => { const [R, L] = g.j.limbs, f = unit(add(R.f, L.f)); g.dumbbell(add(lerp(R.ha, L.ha, 0.5), f, off), axis || f, 'Both', []); };
 
 // Bodies
@@ -292,8 +292,8 @@ move('concentration-curl', { ...curls, at: [46, 60, 0], scale: 1, views: { Front
 move('biceps-curl-machine', { ...curls, at: [50, 56, 0], scale: 0.92, views: { Side: [40, 14] }, pose: (t) => { const a = lerp(-46, 84, t); return { hip: [32, 68, 0], back: -80, head: -84, leg: { to: [54, 90, 9], pole: [1, -1, 0.1] }, arm: { up: [0.72, 0.68, 0], fore: [Math.cos(rad(a)), -Math.sin(rad(a)), 0], palm: [-Math.sin(rad(a)), -Math.cos(rad(a)), 0] } }; }, under: (g) => { CHAIR(32, false)(g); g.under([54, 95, 0], [47, 60, 0], 3.6); g.under([54, 95, 0], [90, 95, 0]); }, held: (g) => { g.stack(88, 16 * g.t); g.pad([45.5, 57.5, 0], [0.72, 0.68, 0], [0.68, -0.72, 0], [8, 17, 2]); const m = add(mid(g), g.j.limbs[0].f, 0.8); g.rail([48, 54, 0], m, 2.8); g.rail(add(m, [0, 0, -16]), add(m, [0, 0, 16]), 3.4, C.hot, { edge: true, tag: 'gripBoth', over: ['foreR', 'foreL'] }); } });
 
 // Triceps
-const ONEBELL = { Side: [16, 8], Front: [72, 8] };
-move('overhead-triceps-extension', { at: [46, 44, 0], scale: 0.8, views: ONEBELL, note: 'Keep your elbows close to your head', pose: K({ ...stand(), arm: { up: [0.06, -1, -0.12], fore: [-0.78, 0.42, -0.62], palm: [0, -1, -0.3] } }, { arm: { up: [0.02, -1, -0.12], fore: [0.02, -1, -0.68], palm: [0, 0.3, -1] } }), held: hangs, arrows: [curve((q) => { const a = rad(205 - 95 * q); return [40 + Math.cos(a) * 26, 12 - Math.sin(a) * 26, 0]; })] });
+const ONEBELL = { Side: [16, 8], Back: [250, 8] };
+move('overhead-triceps-extension', { at: [46, 44, 0], scale: 0.8, views: ONEBELL, note: 'Keep your elbows close to your head', pose: K({ ...stand(), arm: { up: [0.06, -1, -0.12], fore: [-0.78, 0.42, -0.62], palm: [0, -1, -0.3] } }, { arm: { up: [-0.08, -1, -0.12], fore: [-0.22, -1, -0.68], palm: [0, 0.3, -1] } }), held: (g) => hangs(g, g.toView([1, 0, 0]) > 0 ? { under: ['body', 'neck', 'head', 'armR', 'armL'] } : {}), arrows: [curve((q) => { const a = rad(205 - 95 * q); return [40 + Math.cos(a) * 26, 12 - Math.sin(a) * 26, 0]; })] });
 const SKULL = (body) => K({ ...body, arm: { up: [-0.1, -1, 0.02], fore: [-0.9, 0.42, 0.02], palm: [0, 0, -1] } }, { arm: { up: [-0.04, -1, 0.01], fore: [-0.03, -1, 0] } });
 const skull = { views: { Side: [16, 8], Front: [64, 18] }, held: bells, note: 'Keep your upper arms still' };
 move('lying-triceps-extension', { ...skull, at: [46, 72, 0], pose: SKULL(MAT), under: MATT(), track: { by: [-9, -8, 13], from: 0, to: 0.95 } });

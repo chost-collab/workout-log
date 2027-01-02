@@ -14,34 +14,52 @@ const seed = async (page, kit, lifts = {}, main = {}) => { await page.evaluate((
 const keys = page => page.evaluate(() => shopFor(places().find(c => c.kit)).map(g => g.key));
 const mine = { w: { dumbbell: [5, 10, 16] }, has: ['bench', 'bench-flat', 'bench-mid'] };
 
-test('it picks weights from the gaps and the sets, and equipment from what it adds', async ({ page }) => {
-  await seed(page, mine, { 'overhead-press': [10, 12], 'biceps-curl': [10, 15], 'dumbbell-row': [16, 12], 'lateral-raise': [5, 15] });
-  const l = await keys(page); expect(l.slice(0, 4).sort()).toEqual(['bar', 'db-12.5', 'db-20', 'db-7.5']); expect(l).not.toContain('bench'); expect(l.at(-1)).not.toBe('bar');
-  await seed(page, { w: { dumbbell: [10, 12.5, 15] }, has: ['bar', 'step', 'band', 'dips', 'bench'] }, { 'biceps-curl': [10, 8] }); expect(await keys(page)).toEqual(['barbell', 'kettlebell']);
+const all = page => page.evaluate(() => shopFor(places().find(c => c.kit)).map(({ key, tier, helps, need, now, why }) => ({ key, tier, helps, need, now, why }))), tier = async (page, t) => (await all(page)).filter(g => g.tier === t).map(g => g.key);
+
+test('a weight is only suggested once it can be lifted, and until then it says what it takes', async ({ page }) => {
+  // 10 kg x 12 is about 4 reps with 12.5, and 15 x 12 about 6 with 17.5.
+  await seed(page, { w: { dumbbell: [4, 10, 15] }, has: ['bench', 'bench-flat', 'bench-mid'] }, { 'overhead-press': [10, 12], 'incline-dumbbell-press': [15, 12], 'reverse-fly': [10, 6], 'incline-fly': [10, 8] });
+  let l = await all(page); expect(await tier(page, 'now')).toEqual(['bar', 'db-8']); expect(l.find(g => g.key === 'db-8').helps).toEqual(expect.arrayContaining(['x-reverse-fly', 'x-incline-fly'])); expect(l.find(g => g.key === 'db-8').why).toContain('6 reps of reverse fly with 10 kg');
+  expect(l.filter(g => g.tier === 'later').map(g => [g.key, g.now, g.need])).toEqual([['db-17.5', 12, 15], ['db-12.5', 12, 18]]);
+  await seed(page, { w: { dumbbell: [4, 10, 15] }, has: ['bench', 'bench-flat', 'bench-mid', 'bar'] }, { 'overhead-press': [10, 19], 'incline-dumbbell-press': [15, 17] }); l = await all(page); // strong enough now
+  for (const [k, id] of [['db-12.5', 'x-overhead-press'], ['db-17.5', 'x-incline-dumbbell-press']]) { const g = l.find(g => g.key === k); expect(g.tier).toBe('now'); expect(g.helps).toContain(id); expect(g.why).toContain('ready for more'); }
+});
+
+test('equipment goes by what it adds', async ({ page }) => {
+  await seed(page, mine, { 'biceps-curl': [10, 15] }); expect((await tier(page, 'now'))[0]).toBe('bar'); expect((await tier(page, 'skip')).sort()).toEqual(['band', 'barbell', 'dips', 'kettlebell', 'step']); expect(await keys(page)).not.toContain('bench');
+  await seed(page, mine); expect((await keys(page)).filter(k => /^db/.test(k))).toEqual([]); // nothing lifted, so nothing to go by
   await seed(page, {}); expect((await keys(page))[0]).toBe('db-7.5'); // nothing yet: dumbbells first
   await seed(page, {}, {}, { unit: 'lb' }); expect((await keys(page))[0]).toBe('db-15');
 });
 
-test('the page says why and what it unlocks, with no links or prices', async ({ page }) => {
-  await seed(page, mine, { 'overhead-press': [10, 12], 'biceps-curl': [10, 15] }); await toPlace(page, 'h'); await page.tap('#ed-h'); await expect(page.locator('#shoprow')).toContainText('First pick: pull-up bar'); await page.tap('#shoprow'); await page.tap('[id="by-db-12_5"]');
-  await expect(page.locator('.bd')).toContainText('from 10 straight to 16 kg, which is 60% more'); await page.tap('#by-bar'); await expect(page.locator('.unl button')).toHaveCount(4); await expect(page.locator('.bd')).toHaveCount(1);
-  expect(await page.locator('main a').count()).toBe(0); expect(await page.locator('main').innerText()).not.toMatch(/£|\$/); await page.tap('#by-step'); await expect(page.locator('.bd')).toContainText('bottom stair');
-  await page.tap('#un-x-step-up'); await expect(page.locator('h1')).toHaveText('Step-up');
+test('the page says why and what it unlocks, with no links or prices, and fits', async ({ page }) => {
+  await seed(page, mine, { 'overhead-press': [10, 12], 'biceps-curl': [10, 15] }); await toPlace(page, 'h'); await page.tap('#ed-h'); await expect(page.locator('#shoprow')).toContainText('First pick: pull-up bar'); await page.tap('#shoprow');
+  await expect(page.locator('.bd')).toContainText('pull down from above'); await expect(page.locator('.unl button')).toHaveCount(3); await page.tap('[id="by-db-12_5"]'); await expect(page.locator('.bd')).toHaveCount(1); await expect(page.locator('.bd')).toContainText('too few to build on'); await expect(page.locator('#skips')).toContainText('Each adds one exercise');
+  expect(await page.locator('main a').count()).toBe(0); expect(await page.locator('main').innerText()).not.toMatch(/£|\$/);
+  for (const w of [330, 412]) { await page.setViewportSize({ width: w, height: 800 }); expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0); }
+  await page.tap('#by-bar'); await page.tap('#un-x-chin-up'); await expect(page.locator('h1')).toHaveText('Chin-up');
 });
 
-test('having it adds it and its exercises, and it can be hidden, undone and kept in a backup', async ({ page }) => {
-  await seed(page, mine, { 'biceps-curl': [10, 15] }); await page.evaluate(() => go('shop/h')); const kit = () => page.evaluate(() => { const c = places().find(c => c.id === 'h'); return [c.kit.has.includes('bar'), c.items.includes('x-pull-up'), kitList(c.kit, 'dumbbell').map(x => conv(...x))]; });
-  await page.evaluate(() => { S.buy = 'bar'; render(); }); await page.tap('#bought'); expect(await kit()).toEqual([true, true, [5, 10, 16]]); await expect(page.locator('#toast')).toContainText('4 new exercises'); expect(await keys(page)).not.toContain('bar');
+test('having it adds it and its exercises, with Undo', async ({ page }) => {
+  await seed(page, mine, { 'overhead-press': [10, 12] }); await page.evaluate(() => go('shop/h')); const kit = () => page.evaluate(() => { const c = places().find(c => c.id === 'h'); return [c.kit.has.includes('bar'), c.items.includes('x-pull-up'), kitList(c.kit, 'dumbbell').map(x => conv(...x))]; });
+  await page.tap('#bought'); expect(await kit()).toEqual([true, true, [5, 10, 16]]); await expect(page.locator('#toast')).toContainText('3 new exercises'); expect(await keys(page)).not.toContain('bar');
   await page.tap('#toast button'); expect(await kit()).toEqual([false, false, [5, 10, 16]]);
   await page.evaluate(() => { S.buy = 'db-12.5'; render(); }); await page.tap('#bought'); expect((await kit())[2]).toEqual([5, 10, 12.5, 16]); expect(await keys(page)).not.toContain('db-12.5');
-  await page.evaluate(() => { S.buy = 'bar'; render(); }); await page.tap('#notbuy'); expect(await keys(page)).not.toContain('bar'); expect(await page.evaluate(() => readBackup(backupText()).collections.h.skip)).toEqual(['bar']);
-  await page.tap('#buyall'); expect(await keys(page)).toContain('bar');
-  await page.evaluate(() => { S.buy = 'kettlebell'; render(); }); await page.tap('#bought'); await expect(page.locator('#kit-kettlebell')).toBeVisible(); // which weights?
+  await page.evaluate(() => A.bought({ k: 'kettlebell' })); await expect(page.locator('#kit-kettlebell')).toBeVisible(); // which weights?
+});
+
+test('anything can go to the bottom, stays there and comes back', async ({ page }) => {
+  await seed(page, { w: { dumbbell: [4, 10, 15] }, has: ['bench', 'bench-flat', 'bench-mid'] }, { 'reverse-fly': [10, 6], 'incline-fly': [10, 8] }); await page.evaluate(() => go('shop/h')); await expect(page.locator('.bestbuy')).toContainText('Pull-up bar');
+  await page.tap('#notbuy'); await expect(page.locator('.bestbuy')).toContainText('8 kg dumbbells'); await expect(page.locator('.buy').last()).toContainText('Pull-up bar'); await expect(page.locator('#toast')).toContainText('Moved to the bottom'); await page.reload(); await expect(page.locator('#bk-bar')).toBeVisible();
+  expect(await page.evaluate(() => [readBackup(backupText()).collections.h.skip, shopLine(places().find(c => c.id === 'h'))])).toEqual([['bar'], 'First pick: a pair of 8 kg dumbbells']);
+  await page.tap('#notbuy'); expect(await tier(page, 'now')).toEqual([]); await expect(page.locator('main')).toContainText('You’re well set up'); await expect(page.locator('.mvb')).toHaveCount(2); // no other weight for that gap takes its place
+  await page.evaluate(() => { const c = all('collections').h; put('collections', 'h', { ...c, skip: ['bar', 'db-6'] }); render(); }); await expect(page.locator('.mvb')).toHaveCount(2); // one hidden before the sums changed
+  await page.tap('#bk-db-8'); await expect(page.locator('.bestbuy')).toContainText('8 kg'); await page.tap('#bk-bar'); await expect(page.locator('.bestbuy')).toContainText('Pull-up bar'); await expect(page.locator('.mvb')).toHaveCount(0); await page.tap('#toast button'); await expect(page.locator('#bk-bar')).toBeVisible();
 });
 
 test('it is only for places with an equipment list, and works during a workout somewhere else', async ({ page }) => {
   await seed(page, mine, { 'biceps-curl': [10, 15] }); await toPlace(page, 'g'); await page.tap('#ed-g'); await expect(page.locator('#e-kit')).toBeVisible(); await expect(page.locator('#shoprow')).toHaveCount(0); await page.tap('#back');
-  await toPlace(page, 'g'); await page.tap('#go-g'); await page.tap('#t-progress'); await page.tap('#shop-h'); await expect(page.locator('h1')).toHaveText('What to buy next'); await page.evaluate(() => { S.buy = 'barbell'; render(); }); await page.tap('#bought'); await expect(page.locator('#toast')).toContainText('Finish this workout first');
+  await toPlace(page, 'g'); await page.tap('#go-g'); await page.tap('#t-progress'); await page.tap('#shop-h'); await expect(page.locator('h1')).toHaveText('What to buy next'); await page.evaluate(() => A.bought({ k: 'barbell' })); await expect(page.locator('#toast')).toContainText('Finish this workout first');
 });
 
 test('a plan at your own place never asks what is busy, and a gym still does', async ({ page }) => {

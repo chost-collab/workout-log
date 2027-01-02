@@ -319,3 +319,4 @@ dialog::backdrop{background:#0009}
 .resting.doing #restleft{color:var(--hot)}#setgo{min-width:72px}.resting:not(.over) #setgo{background:var(--main);color:var(--on-main)}
 #setcancel i{display:none;position:static;height:auto;background:none;font-style:normal}@media(max-width:400px){#setcancel span{display:none}#setcancel i{display:block}#setcancel{min-width:44px}.resting.named{gap:8px}}
 #setcancel span{font-size:inherit}
+.pg{display:block;height:8px;border-radius:4px;background:var(--choice);margin:8px 0 4px;overflow:hidden}.pg i{display:block;height:100%;background:var(--main)}.buy small{white-space:normal}.skips{padding:0 4px}.mvb{flex:none;padding:0 14px;min-height:48px;background:var(--choice)}

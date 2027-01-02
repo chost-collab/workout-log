@@ -76,3 +76,7 @@ test('going until failure from a stopped set logs it once, and going back still 
   await page.evaluate(() => leave()); await expect(page.locator('.ask')).toBeVisible(); await tap(page, '#tofail'); await page.evaluate(() => { S.fail.r = 20; A.failsave(); }); expect((await sets(page)).map(s => s.r)).toEqual([10, 20]);
   await page.evaluate(() => leave()); await expect(page.locator('#b-' + B)).toBeVisible(); await expect(page.locator('.ask')).toHaveCount(0);
 });
+
+test('a skipped rest stays skipped after a reload', async ({ page }) => {
+  const say = page.locator('#restsay'); await seed(page); await start(page); await add(page, G, 12, 16); await expect(say).toHaveText('rest left'); await tap(page, '#restskip'); await expect(say).toHaveText('Ready'); await page.reload(); await expect(say).toHaveText('Ready');
+});
